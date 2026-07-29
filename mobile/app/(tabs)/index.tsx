@@ -3,6 +3,7 @@ import {
   ActivityIndicator,
   Alert,
   Animated,
+  Easing,
   Keyboard,
   KeyboardAvoidingView,
   Platform,
@@ -16,7 +17,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
@@ -44,63 +45,82 @@ const MOOD_LINES: Record<MoodKey, string> = {
   sad: "Some days are heavier than others, and that's okay.",
 };
 
-type Recommendation = { key: string; emoji: string; label: string; route?: string };
+type Recommendation = {
+  key: string;
+  emoji: string;
+  label: string;
+  route?: string;
+  action?: 'scrollToDaily' | 'comingSoon';
+};
+
+const SPECIALISTS_ROUTE = '/(tabs)/specialists';
+const JOURNAL_ROUTE = '/selfcare/journal';
+const GROUNDING_ROUTE = '/selfcare/grounding';
+const AFFIRMATION_ROUTE = '/selfcare/affirmation';
+const BREATHING = (mins: 1 | 3 | 5) => `/selfcare/breathing?duration=${mins}`;
 
 const MOOD_RECOMMENDATIONS: Record<MoodKey, Recommendation[]> = {
   happy: [
-    { key: 'gratitude', emoji: '💛', label: 'Practice gratitude', route: '/selfcare/journal' },
-    { key: 'mindfulness', emoji: '🌿', label: 'Mindfulness in 5 minutes', route: '/(tabs)/selfcare' },
-    { key: 'kindness', emoji: '❤️', label: 'Share kindness with someone' },
+    { key: 'gratitude', emoji: '💛', label: 'Practice gratitude', route: JOURNAL_ROUTE },
+    { key: 'mindfulness', emoji: '🌿', label: 'Mindfulness in 5 minutes', route: BREATHING(5) },
+    // future feature: kindness prompts
+    { key: 'kindness', emoji: '❤️', label: 'Share kindness with someone', action: 'comingSoon' },
     {
       key: 'specialist',
       emoji: '👩‍⚕️',
       label: 'Connect with a specialist to build lifelong emotional resilience.',
+      route: SPECIALISTS_ROUTE,
     },
   ],
   calm: [
-    { key: 'selfcare', emoji: '🌿', label: 'Self-care break', route: '/(tabs)/selfcare' },
-    { key: 'journal', emoji: '📝', label: 'Reflect in your journal', route: '/selfcare/journal' },
-    { key: 'learn', emoji: '📚', label: 'Learn something new' },
+    { key: 'selfcare', emoji: '🌿', label: 'Self-care break', route: BREATHING(3) },
+    { key: 'journal', emoji: '📝', label: 'Reflect in your journal', route: JOURNAL_ROUTE },
+    // future feature: learning nuggets
+    { key: 'learn', emoji: '📚', label: 'Learn something new', action: 'comingSoon' },
     {
       key: 'specialist',
       emoji: '👩‍⚕️',
       label: 'Discover practical strategies from our specialists.',
+      route: SPECIALISTS_ROUTE,
     },
   ],
   okay: [
-    { key: 'breathing', emoji: '🌬️', label: '3-minute breathing', route: '/selfcare/breathing?duration=3' },
-    { key: 'journal-prompt', emoji: '📝', label: 'Journal prompt', route: '/selfcare/journal' },
-    { key: 'tip', emoji: '💡', label: 'Daily wellness tip' },
+    { key: 'breathing', emoji: '🌬️', label: '3-minute breathing', route: BREATHING(3) },
+    { key: 'journal-prompt', emoji: '📝', label: 'Journal prompt', route: JOURNAL_ROUTE },
+    { key: 'tip', emoji: '💡', label: 'Daily wellness tip', action: 'scrollToDaily' },
     {
       key: 'specialist',
       emoji: '👩‍⚕️',
       label: 'A conversation with a specialist can help you move from okay to thriving.',
+      route: SPECIALISTS_ROUTE,
     },
   ],
   overwhelmed: [
-    { key: 'relax', emoji: '🧘', label: '5-minute guided relaxation', route: '/selfcare/breathing?duration=5' },
-    { key: 'grounding', emoji: '🌿', label: 'Grounding exercise', route: '/selfcare/grounding' },
-    { key: 'tip', emoji: '📖', label: "Read today's wellness tip" },
+    { key: 'relax', emoji: '🧘', label: '5-minute guided relaxation', route: BREATHING(5) },
+    { key: 'grounding', emoji: '🌿', label: 'Grounding exercise', route: GROUNDING_ROUTE },
+    { key: 'tip', emoji: '📖', label: "Read today's wellness tip", action: 'scrollToDaily' },
     {
       key: 'specialist',
       emoji: '👩‍⚕️',
       label: 'Talk to a specialist for practical guidance and emotional support.',
+      route: SPECIALISTS_ROUTE,
     },
   ],
   anxious: [
-    { key: 'breathing', emoji: '🌬️', label: '3-minute breathing', route: '/selfcare/breathing?duration=3' },
-    { key: 'journal', emoji: '📝', label: 'Journal', route: '/selfcare/journal' },
-    { key: 'grounding', emoji: '🌿', label: 'Grounding exercise', route: '/selfcare/grounding' },
-    { key: 'specialist', emoji: '👩‍⚕️', label: 'Talk to a specialist' },
+    { key: 'breathing', emoji: '🌬️', label: '3-minute breathing', route: BREATHING(3) },
+    { key: 'journal', emoji: '📝', label: 'Journal', route: JOURNAL_ROUTE },
+    { key: 'grounding', emoji: '🌿', label: 'Grounding exercise', route: GROUNDING_ROUTE },
+    { key: 'specialist', emoji: '👩‍⚕️', label: 'Talk to a specialist', route: SPECIALISTS_ROUTE },
   ],
   sad: [
-    { key: 'mindfulness', emoji: '🌿', label: 'Mindfulness practice', route: '/(tabs)/selfcare' },
-    { key: 'affirmation', emoji: '❤️', label: 'Positive affirmation', route: '/selfcare/affirmation' },
-    { key: 'read-affirmation', emoji: '📖', label: "Read today's affirmation", route: '/selfcare/affirmation' },
+    { key: 'mindfulness', emoji: '🌿', label: 'Mindfulness practice', route: BREATHING(3) },
+    { key: 'affirmation', emoji: '❤️', label: 'Positive affirmation', route: AFFIRMATION_ROUTE },
+    { key: 'read-affirmation', emoji: '📖', label: "Read today's affirmation", route: AFFIRMATION_ROUTE },
     {
       key: 'specialist',
       emoji: '👩‍⚕️',
       label: "Reach out to one of our specialists if you'd like someone to walk alongside you.",
+      route: SPECIALISTS_ROUTE,
     },
   ],
 };
@@ -268,16 +288,48 @@ export default function HomeScreen() {
     Keyboard.dismiss();
   }, [nameDraft]);
 
-  // TODO(wellness-tools): specialist buttons still route to Coming Soon until Phase 3 booking.
+  // Scroll-to-daily support (triggered by "Daily wellness tip" recommendation buttons)
+  const scrollRef = useRef<ScrollView | null>(null);
+  const [dailyCardY, setDailyCardY] = useState(0);
+  const [pulseNonce, setPulseNonce] = useState(0);
+  const params = useLocalSearchParams<{ scrollTo?: string }>();
+
+  const scrollToDailyAndPulse = useCallback(() => {
+    if (scrollRef.current) {
+      scrollRef.current.scrollTo({
+        y: Math.max(0, dailyCardY - 24),
+        animated: true,
+      });
+    }
+    setPulseNonce((n) => n + 1);
+  }, [dailyCardY]);
+
+  // React to deep link ?scrollTo=daily
+  useEffect(() => {
+    if (params?.scrollTo === 'daily' && dailyCardY > 0) {
+      // small delay to allow layout to settle
+      const timer = setTimeout(() => scrollToDailyAndPulse(), 250);
+      return () => clearTimeout(timer);
+    }
+  }, [params?.scrollTo, dailyCardY, scrollToDailyAndPulse]);
+
   const onRecommendationPress = useCallback(
     (rec: Recommendation) => {
-      if (rec.route) {
-        router.push(rec.route as any);
+      if (rec.action === 'scrollToDaily') {
+        scrollToDailyAndPulse();
         return;
       }
-      Alert.alert(rec.label, "Coming soon — we'll bring this to life in the next update ✨");
+      if (rec.action === 'comingSoon' || (!rec.route && !rec.action)) {
+        // Only "Share kindness with someone" and "Learn something new" hit this branch.
+        // TODO(kindness-feature) / TODO(learning-nuggets): route to real screens later.
+        Alert.alert(rec.label, "Coming soon — we'll bring this to life in the next update ✨");
+        return;
+      }
+      if (rec.route) {
+        router.push(rec.route as any);
+      }
     },
-    [router],
+    [router, scrollToDailyAndPulse],
   );
 
   const buttonLabel = saved ? "Update today's check-in" : "Save today's check-in";
@@ -295,6 +347,7 @@ export default function HomeScreen() {
         style={{ flex: 1 }}
       >
         <ScrollView
+          ref={scrollRef}
           testID="home-screen"
           contentContainerStyle={[styles.container, { paddingTop: insets.top + spacing.lg }]}
           showsVerticalScrollIndicator={false}
@@ -318,7 +371,7 @@ export default function HomeScreen() {
             <View style={styles.nameCard} testID="name-prompt">
               <Text style={styles.nameHeading}>What should we call you?</Text>
               <Text style={styles.nameSub}>
-                We'll personalise your check-ins. You can update this anytime.
+                {"We'll personalise your check-ins. You can update this anytime."}
               </Text>
               <View style={styles.nameRow}>
                 <TextInput
@@ -438,7 +491,7 @@ export default function HomeScreen() {
                       },
                     ]}
                   >
-                    <Text style={styles.moodEmoji}>{m.emoji}</Text>
+                    <AnimatedMoodEmoji moodId={m.key} emoji={m.emoji} />
                     <Text style={styles.moodLabel}>{m.label}</Text>
                   </Pressable>
                 );
@@ -542,7 +595,7 @@ export default function HomeScreen() {
                 >
                   <Ionicons name="checkmark-circle" size={14} color={colors.ink} />
                   <Text style={styles.confirmText}>
-                    You've checked in today. Come back tomorrow 🌸
+                    {"You've checked in today. Come back tomorrow 🌸"}
                   </Text>
                 </View>
               </View>
@@ -554,33 +607,36 @@ export default function HomeScreen() {
           </View>
 
           {/* ------------------ Daily wellness cards ------------------ */}
-          <DailyBadge
-            tone="mint"
-            eyebrow="TODAY'S PARENTING INSIGHT"
-            body={daily?.parenting_insight}
-            itemType="parenting_insight"
-            dateKey={dateKey}
-            deviceId={deviceId}
-            testID="daily-parenting"
-          />
-          <DailyBadge
-            tone="lavender"
-            eyebrow="TODAY'S MOTIVATION"
-            body={daily?.motivation}
-            itemType="motivation"
-            dateKey={dateKey}
-            deviceId={deviceId}
-            testID="daily-motivation"
-          />
-          <DailyBadge
-            tone="blush"
-            eyebrow="TODAY'S AFFIRMATION"
-            body={daily?.affirmation ? `🤍  ${daily.affirmation}` : undefined}
-            itemType="affirmation"
-            dateKey={dateKey}
-            deviceId={deviceId}
-            testID="daily-affirmation"
-          />
+          <View onLayout={(e) => setDailyCardY(e.nativeEvent.layout.y)}>
+            <DailyBadge
+              tone="mint"
+              eyebrow="TODAY'S PARENTING INSIGHT"
+              body={daily?.parenting_insight}
+              itemType="parenting_insight"
+              dateKey={dateKey}
+              deviceId={deviceId}
+              pulseNonce={pulseNonce}
+              testID="daily-parenting"
+            />
+            <DailyBadge
+              tone="lavender"
+              eyebrow="TODAY'S MOTIVATION"
+              body={daily?.motivation}
+              itemType="motivation"
+              dateKey={dateKey}
+              deviceId={deviceId}
+              testID="daily-motivation"
+            />
+            <DailyBadge
+              tone="blush"
+              eyebrow="TODAY'S AFFIRMATION"
+              body={daily?.affirmation ? `🤍  ${daily.affirmation}` : undefined}
+              itemType="affirmation"
+              dateKey={dateKey}
+              deviceId={deviceId}
+              testID="daily-affirmation"
+            />
+          </View>
 
           {/* ------------------ Entry cards ------------------ */}
           <View style={styles.grid}>
@@ -632,6 +688,104 @@ export default function HomeScreen() {
   );
 }
 
+// ---------- Animated mood emoji (continuous idle loops per mood) ----------
+function AnimatedMoodEmoji({ moodId, emoji }: { moodId: MoodKey; emoji: string }) {
+  const anim = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    let loop: Animated.CompositeAnimation | null = null;
+
+    if (moodId === 'overwhelmed') {
+      // continuous linear rotation
+      loop = Animated.loop(
+        Animated.timing(anim, {
+          toValue: 1,
+          duration: 4200,
+          easing: Easing.linear,
+          useNativeDriver: true,
+        }),
+      );
+    } else if (moodId === 'happy') {
+      // laugh bounce — 0 → 1 (up + tilt right) → 0 (down + tilt left) → cycles
+      loop = Animated.loop(
+        Animated.sequence([
+          Animated.timing(anim, { toValue: 1, duration: 175, easing: Easing.out(Easing.quad), useNativeDriver: true }),
+          Animated.timing(anim, { toValue: 0, duration: 175, easing: Easing.in(Easing.quad), useNativeDriver: true }),
+          Animated.timing(anim, { toValue: -1, duration: 175, easing: Easing.out(Easing.quad), useNativeDriver: true }),
+          Animated.timing(anim, { toValue: 0, duration: 175, easing: Easing.in(Easing.quad), useNativeDriver: true }),
+        ]),
+      );
+    } else if (moodId === 'calm') {
+      // slow breath — 0 ↔ 1
+      loop = Animated.loop(
+        Animated.sequence([
+          Animated.timing(anim, { toValue: 1, duration: 1300, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
+          Animated.timing(anim, { toValue: 0, duration: 1300, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
+        ]),
+      );
+    } else if (moodId === 'okay') {
+      // subtle sway — -1 → 1 → -1
+      anim.setValue(-1);
+      loop = Animated.loop(
+        Animated.sequence([
+          Animated.timing(anim, { toValue: 1, duration: 1600, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
+          Animated.timing(anim, { toValue: -1, duration: 1600, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
+        ]),
+      );
+    } else if (moodId === 'anxious') {
+      // tremble — -1 ↔ 1 very quick
+      anim.setValue(-1);
+      loop = Animated.loop(
+        Animated.sequence([
+          Animated.timing(anim, { toValue: 1, duration: 110, easing: Easing.linear, useNativeDriver: true }),
+          Animated.timing(anim, { toValue: -1, duration: 110, easing: Easing.linear, useNativeDriver: true }),
+        ]),
+      );
+    } else if (moodId === 'sad') {
+      // gentle sink — 0 ↔ 1
+      loop = Animated.loop(
+        Animated.sequence([
+          Animated.timing(anim, { toValue: 1, duration: 1400, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
+          Animated.timing(anim, { toValue: 0, duration: 1400, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
+        ]),
+      );
+    }
+
+    loop?.start();
+    return () => {
+      loop?.stop();
+    };
+  }, [moodId, anim]);
+
+  // Map the shared anim value to per-mood transforms
+  const transform: any[] = (() => {
+    switch (moodId) {
+      case 'happy':
+        return [
+          { translateY: anim.interpolate({ inputRange: [-1, 0, 1], outputRange: [0, 0, -3] }) },
+          { rotate: anim.interpolate({ inputRange: [-1, 0, 1], outputRange: ['-4deg', '0deg', '4deg'] }) },
+        ];
+      case 'calm':
+        return [{ scale: anim.interpolate({ inputRange: [0, 1], outputRange: [1, 1.08] }) }];
+      case 'okay':
+        return [{ rotate: anim.interpolate({ inputRange: [-1, 1], outputRange: ['-3deg', '3deg'] }) }];
+      case 'overwhelmed':
+        return [{ rotate: anim.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] }) }];
+      case 'anxious':
+        return [{ translateX: anim.interpolate({ inputRange: [-1, 1], outputRange: [-1, 1] }) }];
+      case 'sad':
+        return [
+          { translateY: anim.interpolate({ inputRange: [0, 1], outputRange: [0, 2] }) },
+          { scale: anim.interpolate({ inputRange: [0, 1], outputRange: [1, 0.98] }) },
+        ];
+      default:
+        return [];
+    }
+  })();
+
+  return <Animated.Text style={[styles.moodEmoji, { transform }]}>{emoji}</Animated.Text>;
+}
+
 // ---------- Daily wellness card ----------
 function DailyBadge({
   tone,
@@ -640,6 +794,7 @@ function DailyBadge({
   itemType,
   dateKey,
   deviceId,
+  pulseNonce,
   testID,
 }: {
   tone: Tone;
@@ -648,6 +803,7 @@ function DailyBadge({
   itemType: DailyItemType;
   dateKey: string;
   deviceId: string | null;
+  pulseNonce?: number;
   testID?: string;
 }) {
   const t = tones[tone];
@@ -655,6 +811,18 @@ function DailyBadge({
   const [reaction, setReaction] = useState<ReactionKind | null>(null);
   const [hydrated, setHydrated] = useState(false);
   const scale = useRef(new Animated.Value(1)).current;
+  const pulse = useRef(new Animated.Value(0)).current;
+
+  // Pulse border when parent triggers via pulseNonce change
+  useEffect(() => {
+    if (!pulseNonce) return;
+    Animated.sequence([
+      Animated.timing(pulse, { toValue: 1, duration: 250, useNativeDriver: false }),
+      Animated.timing(pulse, { toValue: 0, duration: 550, useNativeDriver: false }),
+      Animated.timing(pulse, { toValue: 1, duration: 250, useNativeDriver: false }),
+      Animated.timing(pulse, { toValue: 0, duration: 450, useNativeDriver: false }),
+    ]).start();
+  }, [pulseNonce, pulse]);
 
   useEffect(() => {
     (async () => {
@@ -711,10 +879,15 @@ function DailyBadge({
     [reaction, bounce, storageKey, deviceId, dateKey, itemType],
   );
 
+  const animatedBorderColor = pulse.interpolate({
+    inputRange: [0, 1],
+    outputRange: [t.border, t.deep],
+  });
+
   return (
-    <View
+    <Animated.View
       testID={testID}
-      style={[styles.dailyCard, { backgroundColor: t.base, borderColor: t.border }]}
+      style={[styles.dailyCard, { backgroundColor: t.base, borderColor: animatedBorderColor, borderWidth: 2 }]}
     >
       <Text style={[styles.dailyEyebrow, { color: t.onBase }]}>{eyebrow}</Text>
       {body ? (
@@ -747,7 +920,7 @@ function DailyBadge({
           ) : null}
         </View>
       ) : null}
-    </View>
+    </Animated.View>
   );
 }
 
