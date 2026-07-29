@@ -55,6 +55,7 @@ export default function BookingsScreen() {
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [err, setErr] = useState<string | null>(null);
   const [toast, setToast] = useState<{ tone: 'sage' | 'rose'; text: string } | null>(null);
+  const [reviewMap, setReviewMap] = useState<Record<string, { stars: number }>>({});
 
   // Reschedule modal state
   const [rescheduleFor, setRescheduleFor] = useState<Booking | null>(null);
@@ -66,6 +67,14 @@ export default function BookingsScreen() {
       try {
         const res = await api.listBookings({ role_view: 'client', tab: t });
         setBookings(res.bookings);
+        if (t === 'past') {
+          try {
+            const r = await api.myReviews();
+            const map: Record<string, { stars: number }> = {};
+            r.reviews.forEach((rv) => { map[rv.booking_id] = { stars: rv.stars }; });
+            setReviewMap(map);
+          } catch { /* ignore */ }
+        }
       } catch (e: any) {
         setErr(e?.message ?? 'Could not load bookings');
       } finally {
@@ -192,11 +201,13 @@ export default function BookingsScreen() {
                 key={b.id}
                 b={b}
                 tab={tab}
+                review={reviewMap[b.id]}
                 onCancel={() => doCancel(b)}
                 onReschedule={() => setRescheduleFor(b)}
                 onBookAgain={() =>
                   router.push(`/booking/start?serviceId=${encodeURIComponent(b.service_id)}&therapistId=${encodeURIComponent(b.therapist_id)}` as any)
                 }
+                onRate={() => router.push(`/review/${encodeURIComponent(b.id)}` as any)}
               />
             ))}
           </View>
@@ -238,15 +249,19 @@ function EmptyState({ tab }: { tab: Tab }) {
 function BookingCard({
   b,
   tab,
+  review,
   onCancel,
   onReschedule,
   onBookAgain,
+  onRate,
 }: {
   b: Booking;
   tab: Tab;
+  review?: { stars: number };
   onCancel: () => void;
   onReschedule: () => void;
   onBookAgain: () => void;
+  onRate: () => void;
 }) {
   const st = STATUS_TONE[b.status] ?? { tone: 'mist' as any, label: b.status };
   const statusTone = (tones as any)[st.tone] ?? tones.blush;
@@ -320,6 +335,23 @@ function BookingCard({
         </View>
       ) : tab === 'past' ? (
         <View style={styles.actionsRow}>
+          {review ? (
+            <Pressable
+              testID={`booking-review-stars-${b.id}`}
+              onPress={onRate}
+              style={[styles.reviewChip, { backgroundColor: tones.dustyLilac.base, borderColor: tones.dustyLilac.deep }]}
+            >
+              <Text style={styles.reviewChipStars}>{'⭐'.repeat(review.stars)}{'☆'.repeat(5 - review.stars)}</Text>
+            </Pressable>
+          ) : (
+            <Pressable
+              testID={`booking-rate-${b.id}`}
+              onPress={onRate}
+              style={[styles.actionBtn, { backgroundColor: tones.dustyLilac.base, borderColor: tones.dustyLilac.deep }]}
+            >
+              <Text style={styles.actionText}>⭐ Rate</Text>
+            </Pressable>
+          )}
           <Pressable
             testID={`booking-book-again-${b.id}`}
             onPress={onBookAgain}
@@ -548,6 +580,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999, borderWidth: 1,
   },
   actionText: { fontFamily: font.bold, fontSize: 12, color: colors.ink },
+  reviewChip: {
+    paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999, borderWidth: 1,
+  },
+  reviewChipStars: { fontFamily: font.bold, fontSize: 12, color: colors.ink, letterSpacing: 1 },
   infoPill: {
     paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999, borderWidth: 1,
   },

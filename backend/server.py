@@ -35,7 +35,10 @@ from chat import (
     build_uploads_router,
     ensure_chat_indexes,
     register_chat_websocket,
+    close_thread_for_booking,
 )
+from chat import MANAGER as CHAT_MANAGER
+from reviews import build_reviews_router, ensure_review_indexes, rating_summary_for
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
@@ -58,6 +61,7 @@ api_router.include_router(build_auth_router(lambda: db))
 api_router.include_router(build_bookings_router(lambda: db))
 api_router.include_router(build_chat_router(lambda: db))
 api_router.include_router(build_uploads_router(lambda: db))
+api_router.include_router(build_reviews_router(lambda: db))
 
 
 # ---------- Pydantic response models ----------
@@ -132,18 +136,23 @@ async def get_service(service_id: str):
     return doc
 
 
-@api_router.get("/therapists", response_model=list[Therapist])
+@api_router.get("/therapists")
 async def list_therapists():
     docs = await db.therapists.find({}, {"_id": 0}).sort("order", 1).to_list(100)
-    return docs
+    out = []
+    for d in docs:
+        summary = await rating_summary_for(db, d["id"])
+        out.append({**d, "rating_summary": {"avg_stars": summary["avg_stars"], "count": summary["count"]}})
+    return out
 
 
-@api_router.get("/therapists/{therapist_id}", response_model=Therapist)
+@api_router.get("/therapists/{therapist_id}")
 async def get_therapist(therapist_id: str):
     doc = await db.therapists.find_one({"id": therapist_id}, {"_id": 0})
     if not doc:
         raise HTTPException(status_code=404, detail="Therapist not found")
-    return doc
+    summary = await rating_summary_for(db, therapist_id)
+    return {**doc, "rating_summary": {"avg_stars": summary["avg_stars"], "count": summary["count"]}}
 
 
 # ---------- Mood tracker ----------
@@ -526,6 +535,10 @@ async def on_startup():
         await ensure_chat_indexes(db)
     except Exception as e:
         logger.exception("Chat setup failed: %s", e)
+    try:
+        await ensure_review_indexes(db)
+    except Exception as e:
+        logger.exception("Reviews setup failed: %s", e)
 
 
 @app.on_event("shutdown")

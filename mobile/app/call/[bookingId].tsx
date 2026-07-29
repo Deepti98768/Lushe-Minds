@@ -198,6 +198,7 @@ export default function CallScreen() {
       ) : (
         <ClosedState
           onBack={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)' as any))}
+          onRate={() => router.push(`/review/${encodeURIComponent(bookingId as string)}` as any)}
         />
       )}
     </View>
@@ -323,7 +324,7 @@ function OpenState({
   );
 }
 
-function ClosedState({ onBack }: { onBack: () => void }) {
+function ClosedState({ onBack, onRate }: { onBack: () => void; onRate: () => void }) {
   return (
     <View style={styles.centerWrap}>
       <View style={[styles.centerCard, { backgroundColor: tones.sage.base, borderColor: tones.sage.deep }]} testID="call-closed">
@@ -334,10 +335,7 @@ function ClosedState({ onBack }: { onBack: () => void }) {
       <View style={{ height: spacing.md }} />
       <Pressable
         testID="call-rate"
-        onPress={() =>
-          // Placeholder — Phase 5 wires this to the real reviews screen.
-          onBack()
-        }
+        onPress={onRate}
         style={[styles.rateBtn, { backgroundColor: tones.dustyLilac.base, borderColor: tones.dustyLilac.deep }]}
       >
         <Text style={styles.rateText}>Rate this session</Text>

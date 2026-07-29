@@ -400,3 +400,81 @@ Added `api.getSessionUrl(bookingId)` returning `SessionUrlResponse`.
 ## Explicitly out of scope for Phase 4
 - Recording, screen-share, background audio, tokened Jitsi rooms (JWT), in-app custom controls, peer-presence hooks.
 - Rate-this-session button is a placeholder pending Phase 5 (Reviews).
+
+---
+
+# Phase 5 — Reviews & Ratings + Therapist Reject (DONE)
+
+## Backend
+
+### New module `/app/backend/reviews.py`
+- Collection `reviews`: `{ id, booking_id (unique), client_user_id, therapist_profile_id, stars 1-5, text ≤500, created_at_iso, updated_at_iso }` with unique index on `booking_id` and secondary index on `therapist_profile_id`.
+- Endpoints:
+  - `POST /api/reviews` (Bearer client) — eligible only when `status='completed'` OR window has ended (scheduled + duration + 15min). Duplicate → 409. Lazy completion flips `confirmed → completed` on first review.
+  - `PATCH /api/reviews/{booking_id}` — editable within 7 days.
+  - `GET /api/reviews/mine` — caller's reviews newest first.
+  - `GET /api/reviews/booking/{booking_id}` — participant-only (client/therapist).
+  - `GET /api/therapists/{id}/reviews?limit&before` — PUBLIC, paginated, with masked names (`A.`).
+  - `GET /api/therapists/{id}/rating-summary` — PUBLIC: `{ avg_stars, count, distribution }`.
+- `/api/therapists` + `/api/therapists/{id}` now inline `rating_summary: { avg_stars, count }` (rounded to 1 decimal).
+
+### Extended `POST /api/bookings/{id}/cancel`
+- Body accepts `by_therapist: bool`. When caller is the assigned therapist AND `by_therapist=true`, the backend:
+  - Sets `refund_amount_paise = amount_paise` (**FULL REFUND regardless of the 2h client-side rule**).
+  - Stores `cancellation_reason = "therapist_reject: {reason}"` so the mobile UI can distinguish "You declined" vs "Client cancelled" on the therapist dashboard.
+- For chat-mode bookings, additionally broadcasts a `{ type:'window', status:'closed' }` frame to any open chat sockets so the client's chat UI reflects the closure live.
+
+## Curl smoke transcript (all pass)
+1. Submit review for past booking → returns review + lazy `completed` flip. ✅
+2. Duplicate review → 409 "You've already reviewed this session." ✅
+3. Review on booking whose window hasn't ended → 400 "You can rate this session once it's over." ✅
+4. `GET /api/therapists/{id}/rating-summary` → `{ avg_stars:5.0, count:1, distribution:{"5":1,...} }`. ✅
+5. `GET /api/therapists` inlines the updated rating summary. ✅
+6. `GET /api/therapists/{id}/reviews` returns masked `A.` names + relative timestamps. ✅
+7. PATCH within 7 days → 200 with updated review. ✅
+8. Therapist declines confirmed booking → `status=cancelled`, `refund_amount_paise=amount_paise`, reason prefixed `therapist_reject:`. ✅
+9. Chat booking cancelled by therapist → chat thread window forced closed. ✅
+10. `/api/reviews/mine` returns caller's list newest first. ✅
+
+## Mobile
+
+### `/app/mobile/app/review/[bookingId].tsx` (new)
+Dusty-lilac tone. Star selector (⭐×5) with contextual labels (`Not great`, `Could be better`, `It was okay`, `Really helpful`, `Life-changing 🌸`). Multi-line text input, 500-char counter. Auto-loads existing review; button switches to `Update review`. On success shows sage confirmation card ("Thank you 🌸 Your review helps our specialists grow.") + `Back to bookings`. Friendly toast on 409/400.
+
+### Entry points
+- `/call/[bookingId]` closed state → `Rate this session` pill routes to `/review/{id}`.
+- `/chat/[bookingId]` closed footer → adds `⭐ Rate this session` dusty-lilac pill next to the read-only note.
+- `/profile/bookings` Past tab:
+  - If no review → `⭐ Rate` dusty-lilac chip.
+  - If review exists → `⭐⭐⭐⭐⭐` chip (filled per stars) that opens the same route in edit mode.
+  - `/api/reviews/mine` fetched alongside `bookings` when the Past tab is loaded.
+- `/booking/success` unchanged (existing chat/session banners).
+
+### Therapist profile & specialists list
+- `/therapist/[id]` — new `RATINGS & REVIEWS` section: big `4.8 ⭐` + `Based on N reviews` + list of 5 latest reviews (masked `A.` names, relative time). If count=0: `No reviews yet.`
+- `/(tabs)/specialists` — dusty-lilac `⭐ 4.8` chip added inline with the specialist meta row. Chip hidden entirely when `count == 0`.
+
+### Therapist Dashboard — Decline flow
+- New rose ghost `⊘ Decline` chip on every `Upcoming + confirmed` card.
+- Cross-platform confirm (`window.confirm` on web / `Alert.alert` on native) with the message: `Decline this session? A full refund will be issued to the client.`
+- On confirm → bottom-sheet with three reason presets: `🚨 Emergency`, `📆 Schedule conflict`, `💭 Other`, plus `Not now`. Tap → `POST /api/bookings/{id}/cancel { reason, by_therapist:true }`. On success the tab is reloaded.
+- `Cancelled` tab now tags each row:
+  - Rose-wash pill `You declined` when reason starts with `therapist_reject:`.
+  - Neutral mist pill `Client cancelled` otherwise.
+- Footer note updated: "Session declines issue a full refund automatically. More workspace tools coming soon ✨"
+
+### API client
+Added: `createReview`, `updateReview`, `myReviews`, `reviewByBooking`, `therapistReviews`, `therapistRatingSummary`, and extended `cancelBooking(id, reason?, by_therapist?)`. `Therapist` type now carries `rating_summary`.
+
+## Verified spot checks (targeted Playwright)
+- Review form → empty state, filled state (5⭐ + text), success confirmation card. ✅
+- Therapist profile → `5.0 ⭐ Based on 1 review` + review card ("Really warm and insightful…" — A. · just now). ✅
+- LM Specialists list → Deepthi shows `⭐ 5.0` chip, Anuradha (no reviews) shows no chip. ✅
+- Therapist Dashboard → `⊘ Decline` chip on every upcoming confirmed card; tapping surfaces the reason modal with three pastel options + Not now. ✅
+- Chat/Call closed states → both surface the new Rate button. ✅ (verified via component wiring; PRD Phase 4 spot checks preserved.)
+
+## Deviations
+- None from your spec.
+
+## Explicitly out of scope for Phase 5
+- Therapist responses to reviews, admin moderation, review helpful/report actions, notifications to therapists on new reviews, average-star bumps in the client home upcoming card. Reserved for later.

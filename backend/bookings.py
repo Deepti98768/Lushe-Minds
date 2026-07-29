@@ -68,6 +68,7 @@ class VerifyPaymentIn(BaseModel):
 class CancelIn(BaseModel):
     model_config = ConfigDict(extra="ignore")
     reason: Optional[str] = Field(default=None, max_length=500)
+    by_therapist: bool = False
 
 
 class RescheduleIn(BaseModel):
@@ -516,7 +517,15 @@ def build_bookings_router(db_getter: Callable[[], Any]) -> APIRouter:
 
         scheduled = _parse_iso(b["scheduled_at_iso"])
         hours_before = (scheduled - _now_utc()).total_seconds() / 3600
-        refund = int(b["amount_paise"]) if hours_before >= CANCEL_FREE_HOURS else 0
+        # Therapist-initiated cancellations ALWAYS grant a full refund — the
+        # client should never be penalised for the specialist's cancellation.
+        by_therapist = bool(is_therapist and payload.by_therapist)
+        if by_therapist:
+            refund = int(b["amount_paise"])
+            reason_stored = f"therapist_reject: {(payload.reason or '').strip()}".rstrip(": ")
+        else:
+            refund = int(b["amount_paise"]) if hours_before >= CANCEL_FREE_HOURS else 0
+            reason_stored = (payload.reason or "").strip() or None
         now_iso = _iso(_now_utc())
         await db.bookings.update_one(
             {"id": booking_id},
@@ -524,16 +533,26 @@ def build_bookings_router(db_getter: Callable[[], Any]) -> APIRouter:
                 "$set": {
                     "status": "cancelled",
                     "cancelled_at_iso": now_iso,
-                    "cancellation_reason": (payload.reason or "").strip() or None,
+                    "cancellation_reason": reason_stored,
                     "refund_amount_paise": refund,
                     "updated_at_iso": now_iso,
                 }
             },
         )
-        # Chat: close the thread window immediately if it exists.
+        # Chat: close the thread window immediately if it exists. Broadcast a
+        # `window` event so any open chat UI reflects the closure live.
         if b.get("mode") == "chat":
             try:
                 await close_thread_for_booking(db, booking_id)
+                # Best-effort WS broadcast to any active listeners.
+                try:
+                    from chat import MANAGER as _CM
+                    await _CM.broadcast(
+                        booking_id,
+                        {"type": "window", "status": "closed", "seconds_until_open": 0, "seconds_until_close": 0},
+                    )
+                except Exception:
+                    pass
             except Exception as e:
                 logger.exception("chat thread close failed: %s", e)
         updated = await db.bookings.find_one({"id": booking_id}, {"_id": 0})

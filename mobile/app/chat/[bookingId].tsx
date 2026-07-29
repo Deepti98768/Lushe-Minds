@@ -659,6 +659,13 @@ export default function ChatScreen() {
         {windowStatus === 'closed' ? (
           <View style={[styles.footerNote, { paddingBottom: insets.bottom + spacing.md }]} testID="chat-closed-note">
             <Text style={styles.footerNoteText}>Session ended. You can still read your history here.</Text>
+            <Pressable
+              testID="chat-rate"
+              onPress={() => router.push(`/review/${encodeURIComponent(bookingId as string)}` as any)}
+              style={[styles.chatRateBtn, { backgroundColor: tones.dustyLilac.base, borderColor: tones.dustyLilac.deep }]}
+            >
+              <Text style={styles.chatRateText}>⭐ Rate this session</Text>
+            </Pressable>
           </View>
         ) : (
           <View
@@ -992,6 +999,12 @@ const styles = StyleSheet.create({
     alignItems: 'center', backgroundColor: '#FFFFFF',
   },
   footerNoteText: { fontFamily: font.semibold, fontSize: 12, color: colors.mist, paddingVertical: 4 },
+  chatRateBtn: {
+    marginTop: 6,
+    paddingHorizontal: 14, paddingVertical: 8,
+    borderRadius: 999, borderWidth: 1,
+  },
+  chatRateText: { fontFamily: font.bold, fontSize: 12, color: colors.ink },
 
   sheetOverlay: {
     flex: 1, backgroundColor: 'rgba(0,0,0,0.35)',

@@ -71,6 +71,7 @@ export type Therapist = {
   emoji_avatar: string;
   tone: string;
   order: number;
+  rating_summary?: { avg_stars: number; count: number };
 };
 
 export type MoodKey = 'happy' | 'calm' | 'okay' | 'overwhelmed' | 'anxious' | 'sad';
@@ -189,8 +190,11 @@ export const api = {
   },
   getBooking: (id: string) => request<{ booking: Booking }>(`/bookings/${id}`),
   nextUpcoming: () => request<{ booking: Booking | null }>(`/bookings/upcoming/next`),
-  cancelBooking: (id: string, reason?: string) =>
-    postJson<{ booking: Booking }>(`/bookings/${id}/cancel`, { reason: reason ?? null }),
+  cancelBooking: (id: string, reason?: string, by_therapist?: boolean) =>
+    postJson<{ booking: Booking }>(`/bookings/${id}/cancel`, {
+      reason: reason ?? null,
+      by_therapist: !!by_therapist,
+    }),
   rescheduleBooking: (id: string, newIso: string) =>
     postJson<{ booking: Booking }>(`/bookings/${id}/reschedule`, {
       new_scheduled_at_iso: newIso,
@@ -216,6 +220,48 @@ export const api = {
   // ---------- Session URL (voice/video) ----------
   getSessionUrl: (bookingId: string) =>
     request<SessionUrlResponse>(`/bookings/${bookingId}/session-url`),
+
+  // ---------- Reviews ----------
+  createReview: (body: { booking_id: string; stars: number; text?: string | null }) =>
+    postJson<Review>(`/reviews`, body),
+  updateReview: (bookingId: string, body: { stars?: number; text?: string | null }) =>
+    postJson<Review>(`/reviews/${bookingId}`, body, { method: 'PATCH' } as any),
+  myReviews: () => request<{ reviews: Review[] }>(`/reviews/mine`),
+  reviewByBooking: (bookingId: string) =>
+    request<Review>(`/reviews/booking/${bookingId}`),
+  therapistReviews: (id: string, params?: { limit?: number; before?: string }) => {
+    const qs = new URLSearchParams();
+    if (params?.limit) qs.set('limit', String(params.limit));
+    if (params?.before) qs.set('before', params.before);
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return request<{ reviews: PublicReview[] }>(`/therapists/${id}/reviews${suffix}`);
+  },
+  therapistRatingSummary: (id: string) =>
+    request<RatingSummary>(`/therapists/${id}/rating-summary`),
+};
+
+export type Review = {
+  id: string;
+  booking_id: string;
+  client_user_id: string;
+  therapist_profile_id: string;
+  stars: number;
+  text: string | null;
+  created_at_iso: string;
+  updated_at_iso: string;
+};
+
+export type PublicReview = {
+  stars: number;
+  text: string | null;
+  created_at_iso: string;
+  client_first_name_masked: string;
+};
+
+export type RatingSummary = {
+  avg_stars: number;
+  count: number;
+  distribution: Record<string, number>;
 };
 
 export type SessionUrlResponse = {

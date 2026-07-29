@@ -96,6 +96,19 @@ export default function SpecialistsScreen() {
                     <View style={styles.dot} />
                     <Ionicons name="chatbubbles-outline" size={14} color={colors.ink} />
                     <Text style={styles.meta}>{item.languages.length} languages</Text>
+                    {item.rating_summary && item.rating_summary.count > 0 ? (
+                      <>
+                        <View style={styles.dot} />
+                        <View
+                          testID={`therapist-rating-chip-${item.id}`}
+                          style={[styles.ratingChip, { backgroundColor: tones.dustyLilac.base, borderColor: tones.dustyLilac.deep }]}
+                        >
+                          <Text style={styles.ratingChipText}>
+                            ⭐ {item.rating_summary.avg_stars.toFixed(1)}
+                          </Text>
+                        </View>
+                      </>
+                    ) : null}
                   </View>
                 </View>
                 <Ionicons name="chevron-forward" size={22} color={colors.ink} />
@@ -127,4 +140,8 @@ const styles = StyleSheet.create({
   meta: { fontFamily: font.semibold, fontSize: 12, color: colors.ink },
   dot: { width: 3, height: 3, borderRadius: 999, backgroundColor: colors.mist, marginHorizontal: 4 },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.md },
+  ratingChip: {
+    paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, borderWidth: 1,
+  },
+  ratingChipText: { fontFamily: font.bold, fontSize: 11, color: colors.ink },
 });

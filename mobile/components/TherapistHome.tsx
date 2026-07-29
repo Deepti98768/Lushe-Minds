@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Modal, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
@@ -16,10 +16,20 @@ const TAB_LABEL: Record<Tab, string> = { upcoming: 'Upcoming', past: 'Past', can
 
 type Props = { user: AuthUser };
 
+const DECLINE_REASONS: { key: string; label: string }[] = [
+  { key: 'emergency', label: '🚨 Emergency' },
+  { key: 'schedule_conflict', label: '📆 Schedule conflict' },
+  { key: 'other', label: '💭 Other' },
+];
+
 function labelForClient(b: Booking): string {
   if (b.client_display_name) return b.client_display_name;
   const initial = (b.user_id.replace(/[^a-zA-Z0-9]/g, '').slice(-1) || 'X').toUpperCase();
   return `Client ${initial}.`;
+}
+
+function isTherapistDeclined(b: Booking): boolean {
+  return (b.cancellation_reason ?? '').startsWith('therapist_reject');
 }
 
 export default function TherapistHome({ user }: Props) {
@@ -33,6 +43,8 @@ export default function TherapistHome({ user }: Props) {
   const [busy, setBusy] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [declineFor, setDeclineFor] = useState<Booking | null>(null);
+  const [declining, setDeclining] = useState(false);
 
   const load = useCallback(
     async (t: Tab, pull = false) => {
@@ -54,6 +66,35 @@ export default function TherapistHome({ user }: Props) {
   useEffect(() => {
     load(tab);
   }, [tab, load]);
+
+  const confirmDecline = useCallback((b: Booking) => {
+    const msg = 'Decline this session? A full refund will be issued to the client.';
+    if (Platform.OS === 'web') {
+      // window.confirm is synchronous — safe on web preview.
+      if (typeof window !== 'undefined' && window.confirm(msg)) {
+        setDeclineFor(b);
+      }
+    } else {
+      Alert.alert('Decline session', msg, [
+        { text: 'Not now', style: 'cancel' },
+        { text: 'Decline', style: 'destructive', onPress: () => setDeclineFor(b) },
+      ]);
+    }
+  }, []);
+
+  const submitDecline = useCallback(async (reason: string) => {
+    if (!declineFor) return;
+    setDeclining(true);
+    try {
+      await api.cancelBooking(declineFor.id, reason, true);
+      setDeclineFor(null);
+      load(tab);
+    } catch (e: any) {
+      setErr(e?.message ?? 'Could not decline. Try again.');
+    } finally {
+      setDeclining(false);
+    }
+  }, [declineFor, load, tab]);
 
   return (
     <LinearGradient
@@ -146,11 +187,27 @@ export default function TherapistHome({ user }: Props) {
                   <Text style={styles.cardTitle} numberOfLines={2}>
                     {b.service_title}
                   </Text>
-                  <View style={[styles.statusPill, { backgroundColor: tones.sage.base, borderColor: tones.sage.deep }]}>
-                    <Text style={styles.statusText}>
-                      {b.status === 'confirmed' ? 'Confirmed' : b.status.replace('_', ' ')}
-                    </Text>
-                  </View>
+                  {tab === 'cancelled' ? (
+                    <View
+                      testID={`therapist-cancel-tag-${b.id}`}
+                      style={[
+                        styles.statusPill,
+                        isTherapistDeclined(b)
+                          ? { backgroundColor: tones.rose.wash, borderColor: tones.rose.deep }
+                          : { backgroundColor: '#F5F5F7', borderColor: '#E4E1EC' },
+                      ]}
+                    >
+                      <Text style={styles.statusText}>
+                        {isTherapistDeclined(b) ? 'You declined' : 'Client cancelled'}
+                      </Text>
+                    </View>
+                  ) : (
+                    <View style={[styles.statusPill, { backgroundColor: tones.sage.base, borderColor: tones.sage.deep }]}>
+                      <Text style={styles.statusText}>
+                        {b.status === 'confirmed' ? 'Confirmed' : b.status.replace('_', ' ')}
+                      </Text>
+                    </View>
+                  )}
                 </View>
                 <Text style={styles.cardSub}>👤  {labelForClient(b)}</Text>
                 <View style={styles.cardMetaRow}>
@@ -183,15 +240,67 @@ export default function TherapistHome({ user }: Props) {
                     />
                   </View>
                 ) : null}
+                {tab === 'upcoming' && b.status === 'confirmed' ? (
+                  <View style={{ marginTop: spacing.sm, alignSelf: 'flex-start' }}>
+                    <Pressable
+                      testID={`therapist-decline-${b.id}`}
+                      onPress={() => confirmDecline(b)}
+                      style={[styles.declineBtn, { backgroundColor: '#FFFFFF', borderColor: tones.rose.deep }]}
+                    >
+                      <Ionicons name="close-circle-outline" size={13} color={tones.rose.deep} />
+                      <Text style={[styles.declineText, { color: tones.rose.deep }]}>Decline</Text>
+                    </Pressable>
+                  </View>
+                ) : null}
               </View>
             ))}
           </View>
         )}
 
         <Text style={styles.footNote}>
-          Read-only for now — no accept/reject buttons yet. Coming in Phase 6.
+          Session declines issue a full refund automatically. More workspace tools coming soon ✨
         </Text>
       </ScrollView>
+
+      {/* Decline reason picker */}
+      <Modal
+        transparent
+        visible={!!declineFor}
+        animationType="fade"
+        onRequestClose={() => setDeclineFor(null)}
+      >
+        <Pressable style={styles.sheetOverlay} onPress={() => !declining && setDeclineFor(null)}>
+          <Pressable style={[styles.sheet, { paddingBottom: insets.bottom + spacing.md }]}>
+            <Text style={styles.sheetTitle}>Why are you declining?</Text>
+            <Text style={styles.sheetSub}>The client will receive a full refund.</Text>
+            <View style={{ gap: spacing.sm, marginTop: spacing.md }}>
+              {DECLINE_REASONS.map((r) => (
+                <Pressable
+                  key={r.key}
+                  testID={`therapist-decline-reason-${r.key}`}
+                  disabled={declining}
+                  onPress={() => submitDecline(r.key)}
+                  style={[styles.reasonBtn, { backgroundColor: tones.rose.base, borderColor: tones.rose.deep }]}
+                >
+                  <Text style={styles.reasonText}>{r.label}</Text>
+                </Pressable>
+              ))}
+              <Pressable
+                testID="therapist-decline-cancel"
+                onPress={() => !declining && setDeclineFor(null)}
+                style={[styles.reasonBtn, { backgroundColor: '#FFFFFF', borderColor: colors.mist }]}
+              >
+                <Text style={[styles.reasonText, { color: colors.mist }]}>Not now</Text>
+              </Pressable>
+            </View>
+            {declining ? (
+              <View style={{ marginTop: spacing.md, alignItems: 'center' }}>
+                <ActivityIndicator color={colors.ink} />
+              </View>
+            ) : null}
+          </Pressable>
+        </Pressable>
+      </Modal>
     </LinearGradient>
   );
 }
@@ -233,4 +342,19 @@ const styles = StyleSheet.create({
   cardMetaText: { fontFamily: font.semibold, fontSize: 12, color: colors.ink },
 
   footNote: { marginTop: spacing.xl, fontFamily: font.regular, fontSize: 12, color: colors.mist, textAlign: 'center' },
+  declineBtn: {
+    flexDirection: 'row', alignItems: 'center', gap: 4,
+    paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999, borderWidth: 1,
+  },
+  declineText: { fontFamily: font.bold, fontSize: 11 },
+
+  sheetOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.35)', justifyContent: 'flex-end' },
+  sheet: {
+    backgroundColor: '#FFFFFF', padding: spacing.lg,
+    borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl,
+  },
+  sheetTitle: { fontFamily: font.extrabold, fontSize: 16, color: colors.ink },
+  sheetSub: { fontFamily: font.semibold, fontSize: 12, color: colors.mist, marginTop: 2 },
+  reasonBtn: { paddingVertical: 12, borderRadius: radius.pill, borderWidth: 1, alignItems: 'center' },
+  reasonText: { fontFamily: font.bold, fontSize: 14, color: colors.ink },
 });
