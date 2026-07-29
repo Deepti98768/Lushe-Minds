@@ -170,6 +170,111 @@ export const api = {
   logout: () => postJson<{ ok: boolean }>(`/auth/logout`, {}),
   linkDevice: (body: { device_id: string }) =>
     postJson<{ ok: boolean; migrated: Record<string, number> }>(`/auth/link-device`, body),
+
+  // ---------- Bookings ----------
+  availability: (therapistId: string, dateYMD: string, durationMin: number) =>
+    request<AvailabilityResponse>(
+      `/therapists/${therapistId}/availability?date=${encodeURIComponent(dateYMD)}&duration_min=${durationMin}`,
+    ),
+  createBooking: (body: CreateBookingBody) =>
+    postJson<CreateBookingResponse>(`/bookings`, body),
+  verifyPayment: (bookingId: string, body: VerifyPaymentBody) =>
+    postJson<{ booking: Booking }>(`/bookings/${bookingId}/verify-payment`, body),
+  listBookings: (params?: { role_view?: 'client' | 'therapist'; tab?: 'upcoming' | 'past' | 'cancelled' }) => {
+    const qs = new URLSearchParams();
+    if (params?.role_view) qs.set('role_view', params.role_view);
+    if (params?.tab) qs.set('tab', params.tab);
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return request<{ bookings: Booking[] }>(`/bookings${suffix}`);
+  },
+  getBooking: (id: string) => request<{ booking: Booking }>(`/bookings/${id}`),
+  nextUpcoming: () => request<{ booking: Booking | null }>(`/bookings/upcoming/next`),
+  cancelBooking: (id: string, reason?: string) =>
+    postJson<{ booking: Booking }>(`/bookings/${id}/cancel`, { reason: reason ?? null }),
+  rescheduleBooking: (id: string, newIso: string) =>
+    postJson<{ booking: Booking }>(`/bookings/${id}/reschedule`, {
+      new_scheduled_at_iso: newIso,
+    }),
+};
+
+// ---------- Booking types ----------
+export type BookingMode = 'chat' | 'voice' | 'video';
+export type BookingDuration = 15 | 30 | 45 | 60;
+export type BookingStatus =
+  | 'pending_payment'
+  | 'confirmed'
+  | 'in_progress'
+  | 'completed'
+  | 'cancelled'
+  | 'payment_failed'
+  | 'refunded';
+
+export type Slot = { start_iso: string; label: string };
+export type AvailabilityResponse = {
+  therapist_id: string;
+  date: string;
+  timezone: string;
+  duration_min: number;
+  slots: Slot[];
+};
+
+export type Booking = {
+  id: string;
+  user_id: string;
+  therapist_id: string;
+  service_id: string;
+  duration_min: number;
+  mode: BookingMode;
+  amount_paise: number;
+  currency: 'INR';
+  scheduled_at_iso: string;
+  scheduled_tz: string;
+  status: BookingStatus;
+  razorpay_order_id: string | null;
+  razorpay_payment_id: string | null;
+  razorpay_signature: string | null;
+  cancelled_at_iso: string | null;
+  cancellation_reason: string | null;
+  refund_amount_paise: number | null;
+  notes_by_client: string | null;
+  created_at_iso: string;
+  updated_at_iso: string;
+  // enriched
+  service_title: string;
+  service_emoji: string;
+  therapist_name: string;
+  therapist_emoji: string;
+  amount_inr_display: string;
+  can_cancel: boolean;
+  can_reschedule: boolean;
+};
+
+export type CreateBookingBody = {
+  therapist_id: string;
+  service_id: string;
+  duration_min: BookingDuration;
+  mode: BookingMode;
+  scheduled_at_iso: string;
+  scheduled_tz?: string;
+  notes_by_client?: string;
+};
+
+export type CreateBookingResponse = {
+  booking: Booking;
+  razorpay: {
+    key_id: string;
+    order_id: string;
+    amount_paise: number;
+    currency: 'INR';
+    prefill: { name: string; email: string; contact: string };
+    is_dev_mode: boolean;
+  };
+};
+
+export type VerifyPaymentBody = {
+  razorpay_order_id: string;
+  razorpay_payment_id: string;
+  razorpay_signature: string;
 };
 
 export type Role = 'client' | 'therapist';

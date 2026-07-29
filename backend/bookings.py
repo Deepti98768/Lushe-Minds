@@ -422,6 +422,28 @@ def build_bookings_router(db_getter: Callable[[], Any]) -> APIRouter:
         return {"bookings": [_enrich(d, therapist_lookup) for d in docs]}
 
     # ---- get single booking ----
+    @router.get("/bookings/upcoming/next")
+    async def next_upcoming(user: dict = Depends(require_user)):
+        """Return the client's single next confirmed booking (or null).
+
+        Kept ABOVE `/bookings/{booking_id}` so `upcoming` isn't captured as an id.
+        """
+        db = _db()
+        now_iso = _iso(_now_utc())
+        b = await db.bookings.find_one(
+            {
+                "user_id": user["id"],
+                "status": {"$in": ["confirmed", "in_progress"]},
+                "scheduled_at_iso": {"$gte": now_iso},
+            },
+            {"_id": 0},
+            sort=[("scheduled_at_iso", 1)],
+        )
+        if not b:
+            return {"booking": None}
+        therapist_lookup = await _therapist_lookup(db)
+        return {"booking": _enrich(b, therapist_lookup)}
+
     @router.get("/bookings/{booking_id}")
     async def get_booking(booking_id: str, user: dict = Depends(require_user)):
         db = _db()
@@ -434,7 +456,9 @@ def build_bookings_router(db_getter: Callable[[], Any]) -> APIRouter:
             and user.get("therapist_id") == b["therapist_id"]
         )
         if not (is_client or is_therapist):
-            raise HTTPException(status_code=403, detail="Not your booking")
+            # Treat unauthorized access the same as not-found so the mobile
+            # client has a single 404 path.
+            raise HTTPException(status_code=404, detail="Booking not found")
         therapist_lookup = await _therapist_lookup(db)
         return {"booking": _enrich(b, therapist_lookup)}
 

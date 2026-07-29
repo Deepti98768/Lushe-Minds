@@ -173,11 +173,21 @@ export default function ServiceDetailScreen() {
               );
             })}
           </View>
-          <Text style={styles.note}>
-            All prices in Indian Rupees. Booking opens in Phase 3.
-          </Text>
+          <Text style={styles.note}>All prices in Indian Rupees.</Text>
         </View>
       </ScrollView>
+
+      {/* Sticky Book CTA */}
+      <View style={[styles.footerBar, { paddingBottom: insets.bottom + spacing.md }]}>
+        <Pressable
+          testID="service-book-btn"
+          onPress={() => router.push(`/booking/start?serviceId=${encodeURIComponent(svc.id)}` as any)}
+          style={[styles.bookCta, { backgroundColor: tones.peach.deep, borderColor: tones.peach.deep }]}
+        >
+          <Ionicons name="calendar-outline" size={16} color={colors.ink} />
+          <Text style={styles.bookCtaText}>Book This Session</Text>
+        </Pressable>
+      </View>
     </View>
   );
 }
@@ -246,4 +256,15 @@ const styles = StyleSheet.create({
     marginTop: spacing.sm,
     textAlign: 'center',
   },
+  footerBar: {
+    position: 'absolute', left: 0, right: 0, bottom: 0,
+    backgroundColor: '#FFFFFF',
+    borderTopWidth: 1, borderTopColor: tones.peach.border,
+    paddingHorizontal: spacing.lg, paddingTop: spacing.md,
+  },
+  bookCta: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
+    paddingVertical: 14, borderRadius: 999, borderWidth: 1,
+  },
+  bookCtaText: { fontFamily: font.bold, fontSize: 15, color: colors.ink },
 });

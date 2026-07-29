@@ -129,10 +129,20 @@ export default function TherapistDetailScreen() {
           </View>
         </View>
 
-        <Text style={styles.footNote}>
-          Booking with {therapist.name.split(' ')[0]} opens in Phase 3.
-        </Text>
+        <Text style={styles.footNote}>Available on chat, voice, and video.</Text>
       </ScrollView>
+
+      {/* Sticky Book CTA */}
+      <View style={[styles.footerBar, { paddingBottom: insets.bottom + spacing.md }]}>
+        <Pressable
+          testID="therapist-book-btn"
+          onPress={() => router.push(`/booking/start?therapistId=${encodeURIComponent(therapist.id)}` as any)}
+          style={[styles.bookCta, { backgroundColor: tones.blush.deep, borderColor: tones.blush.deep }]}
+        >
+          <Ionicons name="calendar-outline" size={16} color={colors.ink} />
+          <Text style={styles.bookCtaText}>Book a Session with {therapist.name.split(' ')[0]}</Text>
+        </Pressable>
+      </View>
     </View>
   );
 }
@@ -193,4 +203,15 @@ const styles = StyleSheet.create({
     marginTop: spacing.xl,
     textAlign: 'center',
   },
+  footerBar: {
+    position: 'absolute', left: 0, right: 0, bottom: 0,
+    backgroundColor: '#FFFFFF',
+    borderTopWidth: 1, borderTopColor: tones.blush.border,
+    paddingHorizontal: spacing.lg, paddingTop: spacing.md,
+  },
+  bookCta: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
+    paddingVertical: 14, borderRadius: 999, borderWidth: 1,
+  },
+  bookCtaText: { fontFamily: font.bold, fontSize: 15, color: colors.ink },
 });
