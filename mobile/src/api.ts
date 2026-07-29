@@ -195,6 +195,63 @@ export const api = {
     postJson<{ booking: Booking }>(`/bookings/${id}/reschedule`, {
       new_scheduled_at_iso: newIso,
     }),
+
+  // ---------- Chat ----------
+  chatThread: (bookingId: string) =>
+    request<ChatThreadResponse>(`/chat/${bookingId}/thread`),
+  chatMessages: (bookingId: string, params?: { before?: string; limit?: number }) => {
+    const qs = new URLSearchParams();
+    if (params?.before) qs.set('before', params.before);
+    if (params?.limit) qs.set('limit', String(params.limit));
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return request<{ messages: ChatMessage[] }>(`/chat/${bookingId}/messages${suffix}`);
+  },
+  chatSendText: (bookingId: string, text: string) =>
+    postJson<ChatMessage>(`/chat/${bookingId}/messages`, { kind: 'text', text }),
+  chatSendImage: (bookingId: string, image_url: string) =>
+    postJson<ChatMessage>(`/chat/${bookingId}/messages`, { kind: 'image', image_url }),
+  chatMarkRead: (bookingId: string) =>
+    postJson<{ ok: boolean; marked: number }>(`/chat/${bookingId}/mark-read`, {}),
+};
+
+// ---------- Chat types ----------
+export type ChatWindowStatus = 'not_yet' | 'open' | 'closed';
+
+export type ChatMessage = {
+  id: string;
+  booking_id: string;
+  sender_id: string;
+  sender_role: 'client' | 'therapist';
+  kind: 'text' | 'image';
+  text: string | null;
+  image_url: string | null;
+  created_at_iso: string;
+  delivered_at_iso: string | null;
+  read_at_iso: string | null;
+};
+
+export type ChatThread = {
+  id: string;
+  booking_id: string;
+  client_id: string;
+  therapist_id_user: string;
+  therapist_profile_id: string;
+  last_message_at_iso: string | null;
+  last_message_preview: string | null;
+  client_unread_count: number;
+  therapist_unread_count: number;
+  window_opens_at_iso: string;
+  window_closes_at_iso: string;
+  created_at_iso: string;
+};
+
+export type ChatThreadResponse = {
+  thread: ChatThread;
+  window_status: ChatWindowStatus;
+  seconds_until_open: number;
+  seconds_until_close: number | null;
+  now_iso: string;
+  can_send: boolean;
 };
 
 // ---------- Booking types ----------

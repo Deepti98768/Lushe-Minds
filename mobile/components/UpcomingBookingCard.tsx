@@ -7,6 +7,7 @@ import { api, Booking } from '@/src/api';
 import { useAuth } from '@/src/auth';
 import { formatIstFull, modeEmoji, modeLabel } from '@/src/bookingUtils';
 import { tones, colors, spacing, font, radius, shadow } from '@/src/theme';
+import OpenChatButton from './OpenChatButton';
 
 export default function UpcomingBookingCard({ pulseNonce }: { pulseNonce?: number }) {
   const router = useRouter();
@@ -78,6 +79,17 @@ export default function UpcomingBookingCard({ pulseNonce }: { pulseNonce?: numbe
         <Text style={styles.linkText}>View details</Text>
         <Ionicons name="chevron-forward" size={14} color={colors.ink} />
       </View>
+
+      {booking.mode === 'chat' && booking.status === 'confirmed' ? (
+        <View style={{ marginTop: spacing.sm }}>
+          <OpenChatButton
+            bookingId={booking.id}
+            scheduledAtIso={booking.scheduled_at_iso}
+            durationMin={booking.duration_min}
+            testID={`home-open-chat-${booking.id}`}
+          />
+        </View>
+      ) : null}
     </Pressable>
   );
 }

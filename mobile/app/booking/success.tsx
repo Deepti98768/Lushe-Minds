@@ -81,6 +81,18 @@ export default function SuccessScreen() {
             />
           </View>
         ) : null}
+
+        {b && b.mode === 'chat' ? (
+          <View
+            testID="success-chat-banner"
+            style={[styles.chatBanner, { backgroundColor: tones.sage.base, borderColor: tones.sage.deep }]}
+          >
+            <Text style={styles.chatBannerEmoji}>💬</Text>
+            <Text style={styles.chatBannerText}>
+              Your chat with {b.therapist_name.split(' ')[0]} opens 5 minutes before your session — we&apos;ll notify you when it&apos;s live.
+            </Text>
+          </View>
+        ) : null}
       </ScrollView>
 
       <View style={[styles.footer, { paddingBottom: insets.bottom + spacing.md }]}>
@@ -146,6 +158,18 @@ const styles = StyleSheet.create({
   },
   rowLabel: { fontFamily: font.semibold, fontSize: 11, letterSpacing: 1, color: colors.mist },
   rowValue: { fontFamily: font.bold, fontSize: 14, color: colors.ink, marginTop: 2, lineHeight: 20 },
+
+  chatBanner: {
+    marginTop: spacing.md,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    padding: spacing.md,
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+  },
+  chatBannerEmoji: { fontSize: 20, lineHeight: 24 },
+  chatBannerText: { flex: 1, fontFamily: font.semibold, fontSize: 13, lineHeight: 18, color: colors.ink },
 
   footer: {
     position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: '#FFFFFF',

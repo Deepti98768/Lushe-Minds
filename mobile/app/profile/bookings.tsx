@@ -23,6 +23,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { api, Booking, Slot } from '@/src/api';
 import { formatInrFromPaise, formatIstFull, formatIstTime, modeEmoji, modeLabel, dateRowPills, istDateYmd } from '@/src/bookingUtils';
 import { tones, colors, spacing, font, radius, shadow } from '@/src/theme';
+import OpenChatButton from '@/components/OpenChatButton';
 
 type Tab = 'upcoming' | 'past' | 'cancelled';
 
@@ -277,6 +278,13 @@ function BookingCard({
 
       {tab === 'upcoming' ? (
         <View style={styles.actionsRow}>
+          {b.mode === 'chat' && b.status === 'confirmed' ? (
+            <OpenChatButton
+              bookingId={b.id}
+              scheduledAtIso={b.scheduled_at_iso}
+              durationMin={b.duration_min}
+            />
+          ) : null}
           {b.can_reschedule ? (
             <Pressable
               testID={`booking-reschedule-${b.id}`}

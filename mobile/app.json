@@ -10,7 +10,11 @@
     "newArchEnabled": true,
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.emergent.mindfulindia.fpk743"
+      "bundleIdentifier": "com.emergent.mindfulindia.fpk743",
+      "infoPlist": {
+        "NSCameraUsageDescription": "Share photos during your therapy chat",
+        "NSPhotoLibraryUsageDescription": "Send photos from your gallery in chat"
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -18,7 +22,8 @@
         "backgroundColor": "#000000"
       },
       "edgeToEdgeEnabled": true,
-      "package": "com.emergent.mindfulindia.fpk743"
+      "package": "com.emergent.mindfulindia.fpk743",
+      "permissions": ["CAMERA", "READ_MEDIA_IMAGES"]
     },
     "web": {
       "bundler": "metro",

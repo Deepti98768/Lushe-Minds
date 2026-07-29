@@ -7,6 +7,7 @@ import { Ionicons } from '@expo/vector-icons';
 
 import { api, AuthUser, Booking } from '@/src/api';
 import { formatIstFull, modeEmoji, modeLabel } from '@/src/bookingUtils';import { tones, colors, spacing, font, radius, shadow } from '@/src/theme';
+import OpenChatButton from './OpenChatButton';
 
 type Tab = 'upcoming' | 'past' | 'cancelled';
 const TABS: Tab[] = ['upcoming', 'past', 'cancelled'];
@@ -160,6 +161,16 @@ export default function TherapistHome({ user }: Props) {
                     {modeEmoji(b.mode)} {modeLabel(b.mode)} · {b.duration_min} min
                   </Text>
                 </View>
+                {tab === 'upcoming' && b.mode === 'chat' && b.status === 'confirmed' ? (
+                  <View style={{ marginTop: spacing.sm }}>
+                    <OpenChatButton
+                      bookingId={b.id}
+                      scheduledAtIso={b.scheduled_at_iso}
+                      durationMin={b.duration_min}
+                      testID={`therapist-open-chat-${b.id}`}
+                    />
+                  </View>
+                ) : null}
               </View>
             ))}
           </View>

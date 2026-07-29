@@ -20,6 +20,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from auth import require_user
 from pricing import get_price_paise, service_display
 import razorpay_client as rzp
+from chat import upsert_thread_for_booking, close_thread_for_booking
 
 logger = logging.getLogger(__name__)
 
@@ -403,6 +404,12 @@ def build_bookings_router(db_getter: Callable[[], Any]) -> APIRouter:
             },
         )
         updated = await db.bookings.find_one({"id": booking_id}, {"_id": 0})
+        # Chat: auto-create thread for chat-mode bookings on confirmation.
+        if updated and updated.get("mode") == "chat":
+            try:
+                await upsert_thread_for_booking(db, updated)
+            except Exception as e:
+                logger.exception("chat thread upsert failed: %s", e)
         therapist_lookup = await _therapist_lookup(db)
         return {"booking": _enrich(updated, therapist_lookup)}
 
@@ -522,6 +529,12 @@ def build_bookings_router(db_getter: Callable[[], Any]) -> APIRouter:
                 }
             },
         )
+        # Chat: close the thread window immediately if it exists.
+        if b.get("mode") == "chat":
+            try:
+                await close_thread_for_booking(db, booking_id)
+            except Exception as e:
+                logger.exception("chat thread close failed: %s", e)
         updated = await db.bookings.find_one({"id": booking_id}, {"_id": 0})
         therapist_lookup = await _therapist_lookup(db)
         return {"booking": _enrich(updated, therapist_lookup)}
@@ -588,6 +601,14 @@ def build_bookings_router(db_getter: Callable[[], Any]) -> APIRouter:
                 }
             },
         )
+        # Chat: refresh window on the existing thread (idempotent).
+        if b.get("mode") == "chat":
+            try:
+                updated_for_thread = await db.bookings.find_one({"id": booking_id}, {"_id": 0})
+                if updated_for_thread:
+                    await upsert_thread_for_booking(db, updated_for_thread)
+            except Exception as e:
+                logger.exception("chat thread reschedule update failed: %s", e)
         updated = await db.bookings.find_one({"id": booking_id}, {"_id": 0})
         therapist_lookup = await _therapist_lookup(db)
         return {"booking": _enrich(updated, therapist_lookup)}

@@ -30,6 +30,12 @@ from bookings import (
     ensure_booking_indexes,
     seed_therapist_availability,
 )
+from chat import (
+    build_chat_router,
+    build_uploads_router,
+    ensure_chat_indexes,
+    register_chat_websocket,
+)
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
@@ -50,6 +56,8 @@ app.state.db = db
 api_router = APIRouter(prefix="/api")
 api_router.include_router(build_auth_router(lambda: db))
 api_router.include_router(build_bookings_router(lambda: db))
+api_router.include_router(build_chat_router(lambda: db))
+api_router.include_router(build_uploads_router(lambda: db))
 
 
 # ---------- Pydantic response models ----------
@@ -470,6 +478,7 @@ async def learning_random_ep():
 
 
 app.include_router(api_router)
+register_chat_websocket(app, lambda: db)
 
 app.add_middleware(
     CORSMiddleware,
@@ -513,6 +522,10 @@ async def on_startup():
             logger.info("Therapist availability seeded: %s", avail_created)
     except Exception as e:
         logger.exception("Booking setup failed: %s", e)
+    try:
+        await ensure_chat_indexes(db)
+    except Exception as e:
+        logger.exception("Chat setup failed: %s", e)
 
 
 @app.on_event("shutdown")

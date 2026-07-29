@@ -200,3 +200,140 @@ Playwright DOM checks:
 ## Explicitly Out of Scope for Phase 2B
 Real Razorpay checkout, refund API calls (Phase 8), therapist accept/reject + session tools (Phase 6), chat during / around bookings (Phase 3), webhooks & captured-event reconciliation.
 
+---
+
+# Phase 3A — Chat Backend (WebSocket + REST + image uploads) — DELIVERED
+
+## Rules
+- Chat is available **only** for `mode == 'chat'` bookings and only inside the session window `[scheduled_at - 5min, scheduled_at + duration_min + 15min]`.
+- Voice/Video bookings do NOT get a text chat sidebar.
+- Read (`GET /thread`, `GET /messages`) is allowed at any time — users can review history after the window closes.
+- Writes (`POST /messages`, `POST /upload-image`) are 403 when the window is `not_yet` or `closed`.
+- Thread is auto-created inside `verify-payment` on chat-mode bookings; window is refreshed on `reschedule`; window is immediately closed on `cancel`.
+
+## New collections
+- `chat_threads` — one doc per chat booking; unique on `booking_id`; carries `window_opens_at_iso`, `window_closes_at_iso`, `client_unread_count`, `therapist_unread_count`, `last_message_at_iso`, `last_message_preview`.
+- `chat_messages` — indexed on `(booking_id, created_at_iso)`; fields include `kind`, `text`, `image_url`, `delivered_at_iso`, `read_at_iso`.
+
+## New endpoints (all under `/api`)
+- `GET  /api/chat/{booking_id}/thread` — returns `{ thread, window_status, seconds_until_open, seconds_until_close, now_iso, can_send }`.
+- `GET  /api/chat/{booking_id}/messages?before=&limit=` — history readable anytime; marks recipient's `delivered_at_iso` on the way out.
+- `POST /api/chat/{booking_id}/messages` — `{kind:'text', text}` or `{kind:'image', image_url}`. Enforces window + image-url scope.
+- `POST /api/chat/{booking_id}/mark-read` — flips `read_at_iso` on unread messages sent by the peer, resets caller's unread counter, broadcasts `{type:"read",by,up_to_iso}` on WS.
+- `POST /api/chat/{booking_id}/upload-image` — multipart `file` (jpeg/png/webp ≤ 5 MB) → `{ image_url: /api/uploads/chat/<booking_id>/<uuid>.<ext> }`. Enforces window.
+- `GET  /api/chat/threads` — inbox list for the caller (masked `client_display_name` for therapists).
+- `GET  /api/uploads/chat/{booking_id}/{filename}` — access-checked file serve with `Cache-Control: private, max-age=3600`.
+- `WS   /api/ws/chat/{booking_id}?token=<jwt>` — real-time. Sends `hello` on connect; handles `ping`→`pong`, `typing` (500 ms per-socket rate limit), broadcasts `message`, `read`, `typing`, and lazy `window` transitions.
+
+## Lifecycle hooks in bookings.py
+- `verify-payment` → `upsert_thread_for_booking` when `mode == 'chat'`.
+- `reschedule` → refresh thread `window_opens/closes` in place.
+- `cancel` → set `window_closes_at_iso = now` so users keep history but cannot send.
+
+## Uploads scoping
+- Files live under `/app/backend/uploads/chat/<booking_id>/<uuid>.<ext>`; directory is created on startup (`ensure_chat_indexes`).
+- `image_url` used in `POST /messages` must start with `/api/uploads/chat/<booking_id>/` AND the file must exist on disk — otherwise 400.
+- No bare static mount — every read runs `_require_participant`.
+
+## 10-scenario smoke transcript (all PASS)
+```
+[1] chat thread auto-created for chat-mode booking, window=not_yet   OK
+[2] voice-mode booking → GET thread → 400                            OK
+[3] non-participant Meera → 403                                      OK
+[4] POST before window opens → 403 not open                          OK
+[5] POST text message with forced-open window → 200 + delivered_at   OK
+[6] upload PNG → returned url; POST image msg → 200                  OK
+    GET image as client → 200 (70 bytes)                             OK
+    GET image as non-participant → 403                               OK
+[7] mark-read as therapist → 2 marked; client sees read_at_iso set   OK
+[8] WS connect → hello + ping/pong + typing (no crash)               OK
+    WS with bad token → InvalidStatus (4401)                         OK
+[9] force window closed → POST → 403 closed; GET history → 200       OK
+[10] /api/openapi.json lists all 6 new REST routes                   OK
+```
+
+## Regression spot checks (no changes to prior behavior)
+- `/api/health` → 200
+- `/api/therapists` → 2
+- `/api/services` → 6
+- Razorpay `is_dev_mode()` → **True** (unchanged), public_key_id → `DEV`
+
+## Deliberate deviations
+- No background scheduler for window transitions — computed **lazily** on each WS event; the WS layer broadcasts a `window` event on state change. A proper scheduler is Phase 8.
+- Filename hygiene in the uploads route rejects any request containing `/` or `..` in `filename`, defense-in-depth on top of the directory scoping.
+- Typing indicators are broadcast to peers only (not persisted).
+- Threads inbox `client_display_name` uses the same masked format as therapist bookings (`Anaya K.`).
+- `_caller_role` is attached ephemerally to the in-memory thread doc for downstream helpers — it is stripped before response (never persisted).
+
+## Explicitly Out of Scope for Phase 3A
+Mobile chat UI (Phase 3B), voice notes, reactions, edits/delete, message search, notifications, moderation. Reserved for later phases.
+
+
+---
+
+# Phase 3B — Mobile Chat UI (DONE)
+
+## Screen: `/app/mobile/app/chat/[bookingId].tsx`
+Full-featured chat screen using the `sky` pastel tone (Phase 0 design system).
+
+### Header
+- Back button → sky-toned circular button.
+- Peer name/emoji: therapist's emoji + name (client view) / 👤 + masked client name (therapist view).
+- Live status pill (ticks every second):
+  - `not_yet` → butter pill: `⏳ Opens in Xm Ys`.
+  - `open` → sage pill: `🟢 Session in progress · Ends in Xm Ys`.
+  - `closed` → dustyLilac pill: `Session ended · Read-only`.
+- Reconnecting banner (`⏳ Reconnecting…`) shown while WS is disconnected.
+
+### Messages list
+- FlatList; own messages right-aligned peach; peer messages left-aligned white bordered sky.
+- Bubble rounds: sharp top corner on the sender's side.
+- Timestamp (IST) inside each bubble; ticks on own messages:
+  - `⏳` sending → `✓` sent → `✓✓` delivered → `✓✓` sky-deep + extra-bold when read.
+- Retry chip (rose-tinted) rendered under any message that failed to send.
+- Loads oldest→newest; auto-scrolls to bottom when a new message arrives if the user is near the bottom; otherwise a floating pill `↓ New message` appears.
+- Infinite older-history scroll via `GET /api/chat/{id}/messages?before=<oldest_iso>` when the user scrolls to the top.
+
+### Typing + read receipts
+- Peer typing bubble (3-dot bounce animation) rendered as ListFooterComponent while a `typing:{is_typing:true}` event is live; hidden 3.5s after last event.
+- On keystroke the composer emits `{type:'typing', is_typing:true}` (debounced to 500ms per socket by the backend rate-limit) and `{is_typing:false}` after 3s of idle input.
+- On focus/mount + on every incoming peer message the client fires `POST /api/chat/{id}/mark-read` (500ms debounce). Read receipts propagate through the WS `read` event.
+
+### Composer
+- Text input (multi-line, up to 2000 chars).
+- Image button opens a bottom-sheet action-sheet with two options: `📸 Take photo` / `🖼️ From gallery` (both cross-platform via `expo-image-picker@~17.0.11`).
+- Send button (sky-deep filled when text present).
+- Composer is **entirely disabled** when `window_status !== 'open'`. When closed, replaced by `Session ended. You can still read your history here.`
+- Optimistic send: temp message appears with `⏳`, replaced with server response on ack. Retry chip on failure.
+- Image upload flow: local optimistic bubble with the picked URI → POST multipart to `/api/chat/{id}/upload-image` → POST `/messages` with `image_url` → replace temp with real. 5 MB / jpeg-png-webp guard enforced client-side too.
+
+### WebSocket
+- Auto-reconnect with exponential backoff (1s / 2s / 4s … 30s cap).
+- Query-param authenticated: `wss://<host>/api/ws/chat/{id}?token=<jwt>`.
+- Skips echoes of own broadcast messages (matches `sender_id === my user_id`) to prevent double-render alongside the optimistic bubble + REST response.
+- Handles `hello`, `message`, `read`, `typing`, `window`, `pong` frames.
+
+## Entry points
+- **Home upcoming session card** (`/app/mobile/components/UpcomingBookingCard.tsx`) — extra sky-pastel `💬 Open Chat · Opens in Xm` pill under the "View details" link, only for chat-mode bookings.
+- **My Bookings > Upcoming** (`/app/mobile/app/profile/bookings.tsx`) — same pill added to the actions row of chat-mode confirmed bookings.
+- **Therapist Dashboard > Upcoming** (`/app/mobile/components/TherapistHome.tsx`) — same pill on the therapist side.
+- **Booking Success screen** (`/app/mobile/app/booking/success.tsx`) — when the completed booking is chat-mode, a sage banner is added under the summary: `💬 Your chat with {therapist_first_name} opens 5 minutes before your session — we'll notify you when it's live.`
+
+## Reusable helpers
+- `/app/mobile/src/chatUtils.ts` — `computeWindow(scheduled_at_iso, duration_min, nowMs)` mirrors the backend rule (open = 5min pre, close = duration + 15min post). `formatCountdown(seconds)` for header, `formatCountdownCompact(seconds)` for card subtitles.
+- `/app/mobile/components/OpenChatButton.tsx` — self-refreshing sky pill (30s interval) used across all 3 entry points.
+
+## Permissions
+- iOS `NSCameraUsageDescription`: "Share photos during your therapy chat".
+- iOS `NSPhotoLibraryUsageDescription`: "Send photos from your gallery in chat".
+- Android permissions: `CAMERA`, `READ_MEDIA_IMAGES`.
+
+## Verified spot checks (targeted, no `testing_agent_v3_expo` per user preference)
+- Chat screen `not_yet` → butter pill live countdown, disabled composer, "Chat opens 5 min before your session" placeholder. ✅
+- Chat screen `open` → sage pill live countdown, message history renders, real-time send works, own messages get `⏳ → ✓` ticks. ✅
+- Chat screen `closed` → dustyLilac pill, composer replaced by read-only note; history still visible. ✅
+- Two-tab test (client + therapist) → typing indicator appears on the peer's screen within ~500ms; sent message appears on the peer's screen live; no duplicate bubbles from WS echo. ✅
+- `Open Chat` entry pills render on Home, My Bookings, and Therapist Dashboard with correct `Opens in Xm` subtitles that update every 30s. ✅
+
+## Explicitly Out of Scope for Phase 3B
+Voice notes, message reactions, edit/delete, unread badges on inbox, push notifications, background auto-refresh (`useFocusEffect` polling), presence dots. Reserved for later.
