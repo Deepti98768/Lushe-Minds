@@ -1,0 +1,63 @@
+import Constants from 'expo-constants';
+
+const raw =
+  process.env.EXPO_PUBLIC_BACKEND_URL ||
+  (Constants.expoConfig?.extra?.EXPO_PUBLIC_BACKEND_URL as string | undefined) ||
+  '';
+
+export const API_BASE = raw.replace(/\/+$/, '');
+
+async function request<T>(path: string): Promise<T> {
+  const url = `${API_BASE}/api${path}`;
+  const res = await fetch(url);
+  if (!res.ok) {
+    const text = await res.text().catch(() => '');
+    throw new Error(`API ${res.status} ${res.statusText}: ${text || url}`);
+  }
+  return (await res.json()) as T;
+}
+
+export type Vertical = {
+  id: string;
+  name: string;
+  tone: string;
+  emoji: string;
+  order: number;
+};
+
+export type ModePricing = { chat: number; voice: number; video: number };
+
+export type Service = {
+  id: string;
+  vertical_id: string;
+  title: string;
+  tagline?: string;
+  about: string;
+  bullets: string[];
+  tone: string;
+  pricing: Record<string, ModePricing>;
+  order: number;
+};
+
+export type Therapist = {
+  id: string;
+  name: string;
+  title: string;
+  experience: string;
+  languages: string[];
+  specialities: string[];
+  bio: string;
+  emoji_avatar: string;
+  tone: string;
+  order: number;
+};
+
+export const api = {
+  health: () => request<{ ok: boolean }>('/health'),
+  verticals: () => request<Vertical[]>('/verticals'),
+  services: (verticalId?: string) =>
+    request<Service[]>(verticalId ? `/services?vertical=${encodeURIComponent(verticalId)}` : '/services'),
+  service: (id: string) => request<Service>(`/services/${id}`),
+  therapists: () => request<Therapist[]>('/therapists'),
+  therapist: (id: string) => request<Therapist>(`/therapists/${id}`),
+};
