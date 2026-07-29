@@ -12,6 +12,12 @@ from typing import Optional, Literal
 
 from seed import seed_if_empty
 from daily_content import pick_for_date, resolve_local_date
+from selfcare_content import (
+    pick_kindness,
+    pick_learning,
+    random_kindness,
+    random_learning,
+)
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
@@ -352,6 +358,89 @@ async def list_gratitude(
         .to_list(limit)
     )
     return docs
+
+
+# ---------- Self-care: Kindness Prompts ----------
+class KindnessToday(BaseModel):
+    date: str
+    prompt: str
+
+
+class KindnessRandom(BaseModel):
+    prompt: str
+
+
+class KindnessCompleteIn(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    device_id: str = Field(..., min_length=4, max_length=128)
+    date: str
+
+    @field_validator("date")
+    @classmethod
+    def _valid_date(cls, v: str) -> str:
+        try:
+            datetime.strptime(v, "%Y-%m-%d")
+        except ValueError as e:
+            raise ValueError("date must be YYYY-MM-DD") from e
+        return v
+
+
+@api_router.get("/self-care/kindness", response_model=KindnessToday)
+async def kindness_today(
+    date: Optional[str] = Query(None),
+    tz_offset_minutes: Optional[int] = Query(None),
+):
+    try:
+        d = resolve_local_date(date, tz_offset_minutes)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e)) from e
+    return {"date": d.isoformat(), "prompt": pick_kindness(d)}
+
+
+@api_router.get("/self-care/kindness/random", response_model=KindnessRandom)
+async def kindness_random():
+    return {"prompt": random_kindness()}
+
+
+@api_router.post("/self-care/kindness/complete")
+async def kindness_complete(payload: KindnessCompleteIn):
+    key = {"device_id": payload.device_id, "date": payload.date}
+    now_iso = datetime.now(timezone.utc).isoformat()
+    await db.kindness_completions.update_one(
+        key,
+        {
+            "$set": {"updated_at": now_iso},
+            "$setOnInsert": {**key, "created_at": now_iso},
+        },
+        upsert=True,
+    )
+    return {"ok": True}
+
+
+# ---------- Self-care: Learning Nuggets ----------
+class LearningNugget(BaseModel):
+    date: Optional[str] = None
+    title: str
+    body: str
+
+
+@api_router.get("/self-care/learning", response_model=LearningNugget)
+async def learning_today(
+    date: Optional[str] = Query(None),
+    tz_offset_minutes: Optional[int] = Query(None),
+):
+    try:
+        d = resolve_local_date(date, tz_offset_minutes)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e)) from e
+    n = pick_learning(d)
+    return {"date": d.isoformat(), "title": n["title"], "body": n["body"]}
+
+
+@api_router.get("/self-care/learning/random", response_model=LearningNugget)
+async def learning_random_ep():
+    n = random_learning()
+    return {"title": n["title"], "body": n["body"]}
 
 
 app.include_router(api_router)

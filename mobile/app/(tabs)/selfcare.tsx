@@ -50,6 +50,22 @@ const TOOLS: Tool[] = [
     tone: 'dustyLilac',
     route: '/selfcare/affirmation',
   },
+  {
+    key: 'kindness',
+    emoji: '💗',
+    title: 'Kindness Prompts',
+    subtitle: 'A small act of kindness for today.',
+    tone: 'apricot',
+    route: '/selfcare/kindness',
+  },
+  {
+    key: 'learning',
+    emoji: '📚',
+    title: 'Learning Nuggets',
+    subtitle: 'A bite-sized insight for a curious mind.',
+    tone: 'mint',
+    route: '/selfcare/learning',
+  },
 ];
 
 export default function SelfCareScreen() {

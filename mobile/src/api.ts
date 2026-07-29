@@ -144,6 +144,33 @@ export const api = {
     request<GratitudeEntry[]>(
       `/gratitude?device_id=${encodeURIComponent(device_id)}&limit=${limit}`,
     ),
+  kindnessToday: (params?: { date?: string; tz_offset_minutes?: number }) => {
+    const qs = new URLSearchParams();
+    if (params?.date) qs.set('date', params.date);
+    if (params?.tz_offset_minutes !== undefined)
+      qs.set('tz_offset_minutes', String(params.tz_offset_minutes));
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return request<{ date: string; prompt: string }>(`/self-care/kindness${suffix}`);
+  },
+  kindnessRandom: () => request<{ prompt: string }>('/self-care/kindness/random'),
+  kindnessComplete: async (body: { device_id: string; date: string }) => {
+    const res = await fetch(`${API_BASE}/api/self-care/kindness/complete`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    if (!res.ok) throw new Error(`API ${res.status}`);
+    return (await res.json()) as { ok: boolean };
+  },
+  learningToday: (params?: { date?: string; tz_offset_minutes?: number }) => {
+    const qs = new URLSearchParams();
+    if (params?.date) qs.set('date', params.date);
+    if (params?.tz_offset_minutes !== undefined)
+      qs.set('tz_offset_minutes', String(params.tz_offset_minutes));
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return request<{ date: string; title: string; body: string }>(`/self-care/learning${suffix}`);
+  },
+  learningRandom: () => request<{ title: string; body: string }>('/self-care/learning/random'),
 };
 
 export type GratitudeEntry = {

@@ -57,14 +57,15 @@ const SPECIALISTS_ROUTE = '/(tabs)/specialists';
 const JOURNAL_ROUTE = '/selfcare/journal';
 const GROUNDING_ROUTE = '/selfcare/grounding';
 const AFFIRMATION_ROUTE = '/selfcare/affirmation';
+const KINDNESS_ROUTE = '/selfcare/kindness';
+const LEARNING_ROUTE = '/selfcare/learning';
 const BREATHING = (mins: 1 | 3 | 5) => `/selfcare/breathing?duration=${mins}`;
 
 const MOOD_RECOMMENDATIONS: Record<MoodKey, Recommendation[]> = {
   happy: [
     { key: 'gratitude', emoji: '💛', label: 'Practice gratitude', route: JOURNAL_ROUTE },
     { key: 'mindfulness', emoji: '🌿', label: 'Mindfulness in 5 minutes', route: BREATHING(5) },
-    // future feature: kindness prompts
-    { key: 'kindness', emoji: '❤️', label: 'Share kindness with someone', action: 'comingSoon' },
+    { key: 'kindness', emoji: '❤️', label: 'Share kindness with someone', route: KINDNESS_ROUTE },
     {
       key: 'specialist',
       emoji: '👩‍⚕️',
@@ -75,8 +76,7 @@ const MOOD_RECOMMENDATIONS: Record<MoodKey, Recommendation[]> = {
   calm: [
     { key: 'selfcare', emoji: '🌿', label: 'Self-care break', route: BREATHING(3) },
     { key: 'journal', emoji: '📝', label: 'Reflect in your journal', route: JOURNAL_ROUTE },
-    // future feature: learning nuggets
-    { key: 'learn', emoji: '📚', label: 'Learn something new', action: 'comingSoon' },
+    { key: 'learn', emoji: '📚', label: 'Learn something new', route: LEARNING_ROUTE },
     {
       key: 'specialist',
       emoji: '👩‍⚕️',
