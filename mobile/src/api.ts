@@ -52,6 +52,18 @@ export type Therapist = {
   order: number;
 };
 
+export type MoodKey = 'happy' | 'calm' | 'okay' | 'anxious' | 'sad';
+
+export type MoodLog = {
+  id: string;
+  device_id: string;
+  mood: MoodKey;
+  note: string;
+  client_local_date: string;
+  created_at: string;
+  updated_at: string;
+};
+
 export const api = {
   health: () => request<{ ok: boolean }>('/health'),
   verticals: () => request<Vertical[]>('/verticals'),
@@ -60,4 +72,21 @@ export const api = {
   service: (id: string) => request<Service>(`/services/${id}`),
   therapists: () => request<Therapist[]>('/therapists'),
   therapist: (id: string) => request<Therapist>(`/therapists/${id}`),
+  saveMoodLog: async (body: {
+    device_id: string;
+    mood: MoodKey;
+    note: string;
+    client_local_date: string;
+  }) => {
+    const res = await fetch(`${API_BASE}/api/mood-logs`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    if (!res.ok) {
+      const t = await res.text().catch(() => '');
+      throw new Error(`API ${res.status}: ${t}`);
+    }
+    return (await res.json()) as { ok: boolean; id: string; updated: boolean };
+  },
 };

@@ -1,12 +1,14 @@
-from fastapi import FastAPI, APIRouter, HTTPException
+from fastapi import FastAPI, APIRouter, HTTPException, Query
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
 import os
+import uuid
 import logging
 from pathlib import Path
-from pydantic import BaseModel, ConfigDict
-from typing import Optional
+from datetime import datetime, timezone
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+from typing import Optional, Literal
 
 from seed import seed_if_empty
 
@@ -112,6 +114,79 @@ async def get_therapist(therapist_id: str):
     if not doc:
         raise HTTPException(status_code=404, detail="Therapist not found")
     return doc
+
+
+# ---------- Mood tracker ----------
+Mood = Literal["happy", "calm", "okay", "anxious", "sad"]
+
+
+class MoodLogIn(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    device_id: str = Field(..., min_length=4, max_length=128)
+    mood: Mood
+    note: str = ""
+    client_local_date: str  # YYYY-MM-DD
+
+    @field_validator("client_local_date")
+    @classmethod
+    def _valid_date(cls, v: str) -> str:
+        try:
+            datetime.strptime(v, "%Y-%m-%d")
+        except ValueError as e:
+            raise ValueError("client_local_date must be YYYY-MM-DD") from e
+        return v
+
+
+class MoodLog(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str
+    device_id: str
+    mood: Mood
+    note: str
+    client_local_date: str
+    created_at: str
+    updated_at: str
+
+
+@api_router.post("/mood-logs")
+async def upsert_mood_log(payload: MoodLogIn):
+    now_iso = datetime.now(timezone.utc).isoformat()
+    key = {"device_id": payload.device_id, "client_local_date": payload.client_local_date}
+
+    existing = await db.mood_logs.find_one(key, {"_id": 0, "id": 1})
+    doc_id = existing["id"] if existing else str(uuid.uuid4())
+
+    await db.mood_logs.update_one(
+        key,
+        {
+            "$set": {
+                "mood": payload.mood,
+                "note": payload.note,
+                "updated_at": now_iso,
+            },
+            "$setOnInsert": {
+                "id": doc_id,
+                "device_id": payload.device_id,
+                "client_local_date": payload.client_local_date,
+                "created_at": now_iso,
+            },
+        },
+        upsert=True,
+    )
+    return {"ok": True, "id": doc_id, "updated": bool(existing)}
+
+
+@api_router.get("/mood-logs", response_model=list[MoodLog])
+async def list_mood_logs(
+    device_id: str = Query(..., min_length=4, max_length=128),
+    limit: int = Query(60, ge=1, le=365),
+):
+    docs = (
+        await db.mood_logs.find({"device_id": device_id}, {"_id": 0})
+        .sort("client_local_date", -1)
+        .to_list(limit)
+    )
+    return docs
 
 
 app.include_router(api_router)
