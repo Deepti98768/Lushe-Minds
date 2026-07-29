@@ -1,8 +1,19 @@
 import React from 'react';
 import { Tabs } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
-import { Platform, StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, Text, View } from 'react-native';
 import { colors, tones, font } from '@/src/theme';
+
+const TAB_EMOJI: Record<string, string> = {
+  index: '🏡',
+  services: '🌿',
+  specialists: '💗',
+};
+
+const TAB_LABEL: Record<string, string> = {
+  index: 'Home',
+  services: 'LM Services',
+  specialists: 'LM Specialists',
+};
 
 export default function TabsLayout() {
   return (
@@ -20,7 +31,7 @@ export default function TabsLayout() {
           tabBarActiveTintColor: colors.ink,
           tabBarInactiveTintColor: colors.mist,
           tabBarShowLabel: true,
-          tabBarLabelStyle: { fontFamily: font.semibold, fontSize: 11, marginBottom: 4 },
+          tabBarLabelStyle: { fontFamily: font.semibold, fontSize: 10.5, marginBottom: 4 },
           tabBarStyle: {
             backgroundColor: '#FFFFFF',
             borderTopWidth: 0,
@@ -33,43 +44,29 @@ export default function TabsLayout() {
             elevation: 8,
           },
           tabBarItemStyle: { paddingTop: 4 },
-          tabBarIcon: ({ focused, color, size }) => {
-            const iconName =
-              route.name === 'services'
-                ? focused
-                  ? 'leaf'
-                  : 'leaf-outline'
-                : route.name === 'specialists'
-                ? focused
-                  ? 'heart'
-                  : 'heart-outline'
-                : focused
-                ? 'home'
-                : 'home-outline';
-            return (
-              <View
-                style={[
-                  styles.iconWrap,
-                  focused && { backgroundColor: activeTone.wash, borderColor: activeTone.deep },
-                ]}
-              >
-                <Ionicons name={iconName as any} size={size - 4} color={color} />
-              </View>
-            );
-          },
+          tabBarIcon: ({ focused }) => (
+            <View
+              style={[
+                styles.iconWrap,
+                focused && { backgroundColor: activeTone.wash, borderColor: activeTone.deep },
+              ]}
+            >
+              <Text style={styles.emoji}>{TAB_EMOJI[route.name] ?? '•'}</Text>
+            </View>
+          ),
         };
       }}
     >
-      <Tabs.Screen name="index" options={{ title: 'Home', tabBarTestID: 'tab-home' }} />
-      <Tabs.Screen name="services" options={{ title: 'Services', tabBarTestID: 'tab-services' }} />
-      <Tabs.Screen name="specialists" options={{ title: 'Specialists', tabBarTestID: 'tab-specialists' }} />
+      <Tabs.Screen name="index" options={{ title: TAB_LABEL.index, tabBarTestID: 'tab-home' }} />
+      <Tabs.Screen name="services" options={{ title: TAB_LABEL.services, tabBarTestID: 'tab-services' }} />
+      <Tabs.Screen name="specialists" options={{ title: TAB_LABEL.specialists, tabBarTestID: 'tab-specialists' }} />
     </Tabs>
   );
 }
 
 const styles = StyleSheet.create({
   iconWrap: {
-    width: 42,
+    width: 44,
     height: 32,
     borderRadius: 999,
     alignItems: 'center',
@@ -78,4 +75,5 @@ const styles = StyleSheet.create({
     borderColor: 'transparent',
     backgroundColor: 'transparent',
   },
+  emoji: { fontSize: 20, lineHeight: 24 },
 });

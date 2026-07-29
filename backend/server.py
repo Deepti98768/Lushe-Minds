@@ -11,6 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from typing import Optional, Literal
 
 from seed import seed_if_empty
+from daily_content import pick_for_date, resolve_local_date
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
@@ -187,6 +188,29 @@ async def list_mood_logs(
         .to_list(limit)
     )
     return docs
+
+
+# ---------- Daily rotating content ----------
+class DailyContent(BaseModel):
+    date: str
+    parenting_insight: str
+    motivation: str
+    affirmation: str
+
+
+@api_router.get("/daily-content", response_model=DailyContent)
+async def daily_content(
+    date: Optional[str] = Query(None, description="YYYY-MM-DD"),
+    tz_offset_minutes: Optional[int] = Query(
+        None,
+        description="JS-style getTimezoneOffset() value (minutes to add to local to get UTC).",
+    ),
+):
+    try:
+        d = resolve_local_date(date, tz_offset_minutes)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e)) from e
+    return pick_for_date(d)
 
 
 app.include_router(api_router)

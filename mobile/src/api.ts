@@ -64,6 +64,13 @@ export type MoodLog = {
   updated_at: string;
 };
 
+export type DailyContent = {
+  date: string;
+  parenting_insight: string;
+  motivation: string;
+  affirmation: string;
+};
+
 export const api = {
   health: () => request<{ ok: boolean }>('/health'),
   verticals: () => request<Vertical[]>('/verticals'),
@@ -72,6 +79,14 @@ export const api = {
   service: (id: string) => request<Service>(`/services/${id}`),
   therapists: () => request<Therapist[]>('/therapists'),
   therapist: (id: string) => request<Therapist>(`/therapists/${id}`),
+  dailyContent: (params?: { date?: string; tz_offset_minutes?: number }) => {
+    const qs = new URLSearchParams();
+    if (params?.date) qs.set('date', params.date);
+    if (params?.tz_offset_minutes !== undefined)
+      qs.set('tz_offset_minutes', String(params.tz_offset_minutes));
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return request<DailyContent>(`/daily-content${suffix}`);
+  },
   saveMoodLog: async (body: {
     device_id: string;
     mood: MoodKey;

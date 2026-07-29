@@ -1,6 +1,8 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
+  Animated,
   Keyboard,
   KeyboardAvoidingView,
   Platform,
@@ -19,9 +21,10 @@ import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import PastelCard from '@/components/PastelCard';
-import { tones, colors, spacing, type as typography, font, radius, shadow } from '@/src/theme';
-import { api, MoodKey } from '@/src/api';
+import { tones, Tone, colors, spacing, font, radius, shadow } from '@/src/theme';
+import { api, DailyContent, MoodKey } from '@/src/api';
 
+// ---------- constants ----------
 const MOOD_OPTIONS: { key: MoodKey; emoji: string; label: string }[] = [
   { key: 'happy', emoji: '😄', label: 'Happy' },
   { key: 'calm', emoji: '😌', label: 'Calm' },
@@ -30,8 +33,24 @@ const MOOD_OPTIONS: { key: MoodKey; emoji: string; label: string }[] = [
   { key: 'sad', emoji: '😢', label: 'Sad' },
 ];
 
-const DEVICE_ID_KEY = 'lm_device_id';
+const MOOD_LINES: Record<MoodKey, string> = {
+  happy: "You're feeling happy today. Celebrate the small wins 🌟",
+  calm: "You're feeling calm today. Savour this peace 🌿",
+  okay: "You're feeling okay today. That's a valid space too.",
+  anxious: "You're feeling anxious today.",
+  sad: "You're feeling sad today. It's okay to slow down 💙",
+};
 
+const RECOMMENDATIONS: { key: string; emoji: string; label: string }[] = [
+  { key: 'breathing', emoji: '🌬️', label: '3-minute breathing' },
+  { key: 'journal', emoji: '📝', label: 'Journal' },
+  { key: 'specialist', emoji: '👩‍⚕️', label: 'Talk to a specialist' },
+];
+
+const DEVICE_ID_KEY = 'lm_device_id';
+const NAME_KEY = 'lm_display_name';
+
+// ---------- helpers ----------
 const todayLocal = () => {
   const d = new Date();
   const y = d.getFullYear();
@@ -43,13 +62,26 @@ const todayLocal = () => {
 const generateDeviceId = () =>
   `dev_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
 
+const greetingFor = (name: string | null): string => {
+  const hr = new Date().getHours();
+  let period = 'Evening';
+  if (hr >= 5 && hr <= 11) period = 'Morning';
+  else if (hr >= 12 && hr <= 16) period = 'Afternoon';
+  // 17..4 → Evening
+  if (!name) return 'Hello there!';
+  return `Good ${period}, ${name}!`;
+};
+
 type LocalEntry = { mood: MoodKey; note: string; savedAt: string };
 
+// ============================================================
+// Home Screen
+// ============================================================
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
 
-  // Mood tracker state
+  // ---------- Mood state ----------
   const dateKey = useMemo(() => todayLocal(), []);
   const storageKey = `mood_${dateKey}`;
   const [deviceId, setDeviceId] = useState<string | null>(null);
@@ -57,10 +89,30 @@ export default function HomeScreen() {
   const [note, setNote] = useState('');
   const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [moodError, setMoodError] = useState<string | null>(null);
   const [hydrated, setHydrated] = useState(false);
 
-  // Hydrate device id + today's entry
+  // ---------- Name state ----------
+  const [name, setName] = useState<string | null>(null);
+  const [nameDraft, setNameDraft] = useState('');
+  const [namePromptDismissed, setNamePromptDismissed] = useState(false);
+  const [nameEditing, setNameEditing] = useState(false);
+
+  // ---------- Daily content ----------
+  const [daily, setDaily] = useState<DailyContent | null>(null);
+
+  // ---------- Recommendation panel animation ----------
+  const recAnim = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    Animated.timing(recAnim, {
+      toValue: mood ? 1 : 0,
+      duration: 220,
+      useNativeDriver: true,
+    }).start();
+  }, [mood, recAnim]);
+
+  // ---------- Hydrate device id, name, today's entry ----------
   useEffect(() => {
     (async () => {
       try {
@@ -71,6 +123,9 @@ export default function HomeScreen() {
         }
         setDeviceId(id);
 
+        const storedName = await AsyncStorage.getItem(NAME_KEY);
+        if (storedName) setName(storedName);
+
         const raw = await AsyncStorage.getItem(storageKey);
         if (raw) {
           const entry: LocalEntry = JSON.parse(raw);
@@ -79,17 +134,42 @@ export default function HomeScreen() {
           setSaved(true);
         }
       } catch {
-        // ignore — user can still interact
+        // ignore
       } finally {
         setHydrated(true);
       }
     })();
   }, [storageKey]);
 
+  // ---------- Fetch daily content (cached by date) ----------
+  useEffect(() => {
+    const cacheKey = `daily_${dateKey}`;
+    (async () => {
+      try {
+        const cached = await AsyncStorage.getItem(cacheKey);
+        if (cached) setDaily(JSON.parse(cached));
+      } catch {
+        // ignore
+      }
+      try {
+        const tzOffset = new Date().getTimezoneOffset();
+        const fresh = await api.dailyContent({
+          date: dateKey,
+          tz_offset_minutes: tzOffset,
+        });
+        setDaily(fresh);
+        await AsyncStorage.setItem(cacheKey, JSON.stringify(fresh));
+      } catch {
+        // keep cached value if offline
+      }
+    })();
+  }, [dateKey]);
+
+  // ---------- Save mood ----------
   const onSave = useCallback(async () => {
     if (!mood || !deviceId) return;
     setSaving(true);
-    setError(null);
+    setMoodError(null);
     Keyboard.dismiss();
     try {
       await api.saveMoodLog({
@@ -102,13 +182,37 @@ export default function HomeScreen() {
       await AsyncStorage.setItem(storageKey, JSON.stringify(entry));
       setSaved(true);
     } catch (e: any) {
-      setError(e?.message ?? 'Could not save. Please try again.');
+      setMoodError(e?.message ?? 'Could not save. Please try again.');
     } finally {
       setSaving(false);
     }
   }, [mood, note, deviceId, dateKey, storageKey]);
 
+  // ---------- Save name ----------
+  const submitName = useCallback(async () => {
+    const trimmed = nameDraft.trim().slice(0, 40);
+    if (!trimmed) return;
+    try {
+      await AsyncStorage.setItem(NAME_KEY, trimmed);
+    } catch {
+      // ignore
+    }
+    setName(trimmed);
+    setNameEditing(false);
+    setNameDraft('');
+    Keyboard.dismiss();
+  }, [nameDraft]);
+
+  // TODO(wellness-tools): route these to real screens once Wellness Tools tab lands.
+  const onRecommendationPress = useCallback((label: string) => {
+    Alert.alert(
+      label,
+      "Coming soon — we'll bring this to life in the next update ✨",
+    );
+  }, []);
+
   const buttonLabel = saved ? "Update today's check-in" : "Save today's check-in";
+  const showNamePrompt = hydrated && !name && !namePromptDismissed;
 
   return (
     <LinearGradient
@@ -127,7 +231,7 @@ export default function HomeScreen() {
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
         >
-          {/* Brand wordmark — single line */}
+          {/* Wordmark */}
           <View style={styles.brandRow} testID="home-brand">
             <View style={[styles.brandDot, { backgroundColor: tones.blush.deep }]} />
             <Text style={styles.wordmark} numberOfLines={1} adjustsFontSizeToFit>
@@ -140,9 +244,112 @@ export default function HomeScreen() {
             Nurturing Minds, Strengthening Human Connections
           </Text>
 
-          {/* Mood Tracker */}
+          {/* Name prompt (only if no name and not dismissed) */}
+          {showNamePrompt ? (
+            <View style={styles.nameCard} testID="name-prompt">
+              <Text style={styles.nameHeading}>What should we call you?</Text>
+              <Text style={styles.nameSub}>
+                We'll personalise your check-ins. You can update this anytime.
+              </Text>
+              <View style={styles.nameRow}>
+                <TextInput
+                  testID="name-input"
+                  value={nameDraft}
+                  onChangeText={setNameDraft}
+                  placeholder="Your name"
+                  placeholderTextColor={colors.mist}
+                  maxLength={40}
+                  autoCorrect={false}
+                  autoCapitalize="words"
+                  style={styles.nameInput}
+                  returnKeyType="done"
+                  onSubmitEditing={submitName}
+                />
+                <Pressable
+                  testID="name-continue-btn"
+                  onPress={submitName}
+                  disabled={!nameDraft.trim()}
+                  style={({ pressed }) => [
+                    styles.nameContinueBtn,
+                    {
+                      opacity: !nameDraft.trim() ? 0.6 : pressed ? 0.9 : 1,
+                    },
+                  ]}
+                >
+                  <Text style={styles.nameContinueText}>Continue</Text>
+                </Pressable>
+              </View>
+              <Pressable
+                testID="name-dismiss-btn"
+                onPress={() => setNamePromptDismissed(true)}
+                style={{ marginTop: spacing.sm }}
+              >
+                <Text style={styles.nameDismiss}>Skip for now</Text>
+              </Pressable>
+            </View>
+          ) : null}
+
+          {/* ------------------ Mood Card ------------------ */}
           <View style={styles.moodCard} testID="mood-tracker">
-            <Text style={styles.moodHeading}>How are you feeling today?</Text>
+            {/* Greeting header */}
+            <View style={styles.greetingRow}>
+              <View style={{ flex: 1 }}>
+                {nameEditing ? (
+                  <View style={styles.editNameRow}>
+                    <TextInput
+                      testID="edit-name-input"
+                      value={nameDraft}
+                      onChangeText={setNameDraft}
+                      placeholder={name ?? 'Your name'}
+                      placeholderTextColor={colors.mist}
+                      maxLength={40}
+                      autoCorrect={false}
+                      autoCapitalize="words"
+                      style={styles.editNameInput}
+                      autoFocus
+                      returnKeyType="done"
+                      onSubmitEditing={submitName}
+                    />
+                    <Pressable
+                      testID="edit-name-save"
+                      onPress={submitName}
+                      style={styles.editNameSave}
+                    >
+                      <Ionicons name="checkmark" size={16} color={colors.ink} />
+                    </Pressable>
+                    <Pressable
+                      testID="edit-name-cancel"
+                      onPress={() => {
+                        setNameEditing(false);
+                        setNameDraft('');
+                      }}
+                      style={styles.editNameCancel}
+                    >
+                      <Ionicons name="close" size={16} color={colors.mist} />
+                    </Pressable>
+                  </View>
+                ) : (
+                  <View style={styles.greetingLineRow}>
+                    <Text style={styles.greetingSmall} testID="greeting-line">
+                      {greetingFor(name)}
+                    </Text>
+                    <Pressable
+                      testID="edit-name-btn"
+                      onPress={() => {
+                        setNameDraft(name ?? '');
+                        setNameEditing(true);
+                      }}
+                      hitSlop={8}
+                      style={{ marginLeft: 6 }}
+                    >
+                      <Ionicons name="pencil" size={12} color={colors.mist} />
+                    </Pressable>
+                  </View>
+                )}
+                <Text style={styles.moodHeading}>How are you feeling today?</Text>
+              </View>
+            </View>
+
             <Text style={styles.moodSub}>Take a moment to check in with yourself.</Text>
 
             <View style={styles.moodRow} testID="mood-options">
@@ -163,14 +370,7 @@ export default function HomeScreen() {
                     ]}
                   >
                     <Text style={styles.moodEmoji}>{m.emoji}</Text>
-                    <Text
-                      style={[
-                        styles.moodLabel,
-                        { color: active ? colors.ink : colors.ink, opacity: active ? 1 : 0.75 },
-                      ]}
-                    >
-                      {m.label}
-                    </Text>
+                    <Text style={styles.moodLabel}>{m.label}</Text>
                   </Pressable>
                 );
               })}
@@ -192,6 +392,48 @@ export default function HomeScreen() {
               </View>
             </TouchableWithoutFeedback>
 
+            {/* Recommendation panel */}
+            {mood ? (
+              <Animated.View
+                testID="mood-recommendations"
+                style={{
+                  opacity: recAnim,
+                  transform: [
+                    {
+                      translateY: recAnim.interpolate({
+                        inputRange: [0, 1],
+                        outputRange: [-6, 0],
+                      }),
+                    },
+                  ],
+                  marginTop: spacing.md,
+                }}
+              >
+                <Text style={styles.moodLine} testID="mood-empathy-line">
+                  {MOOD_LINES[mood]}
+                </Text>
+                <Text style={styles.recEyebrow}>Recommended for you</Text>
+                <View style={{ gap: spacing.sm, marginTop: spacing.sm }}>
+                  {RECOMMENDATIONS.map((r) => (
+                    <Pressable
+                      key={r.key}
+                      testID={`rec-btn-${r.key}`}
+                      onPress={() => onRecommendationPress(r.label)}
+                      style={({ pressed }) => [
+                        styles.recBtn,
+                        { opacity: pressed ? 0.85 : 1, transform: [{ scale: pressed ? 0.99 : 1 }] },
+                      ]}
+                    >
+                      <Text style={styles.recEmoji}>{r.emoji}</Text>
+                      <Text style={styles.recLabel}>{r.label}</Text>
+                      <Ionicons name="chevron-forward" size={16} color={colors.ink} />
+                    </Pressable>
+                  ))}
+                </View>
+              </Animated.View>
+            ) : null}
+
+            {/* Save button */}
             <Pressable
               testID="mood-save-btn"
               onPress={onSave}
@@ -213,15 +455,20 @@ export default function HomeScreen() {
               )}
             </Pressable>
 
-            {error ? (
+            {moodError ? (
               <Text style={styles.errorText} testID="mood-error">
-                {error}
+                {moodError}
               </Text>
             ) : null}
 
-            {saved && !error ? (
+            {saved && !moodError ? (
               <View style={styles.confirmRow} testID="mood-confirm">
-                <View style={[styles.confirmPill, { backgroundColor: tones.sage.base, borderColor: tones.sage.deep }]}>
+                <View
+                  style={[
+                    styles.confirmPill,
+                    { backgroundColor: tones.sage.base, borderColor: tones.sage.deep },
+                  ]}
+                >
                   <Ionicons name="checkmark-circle" size={14} color={colors.ink} />
                   <Text style={styles.confirmText}>
                     You've checked in today. Come back tomorrow 🌸
@@ -235,7 +482,27 @@ export default function HomeScreen() {
             </Text>
           </View>
 
-          {/* Two main entry cards */}
+          {/* ------------------ Daily wellness cards ------------------ */}
+          <DailyBadge
+            tone="mint"
+            eyebrow="TODAY'S PARENTING INSIGHT"
+            body={daily?.parenting_insight}
+            testID="daily-parenting"
+          />
+          <DailyBadge
+            tone="lavender"
+            eyebrow="TODAY'S MOTIVATION"
+            body={daily?.motivation}
+            testID="daily-motivation"
+          />
+          <DailyBadge
+            tone="blush"
+            eyebrow="TODAY'S AFFIRMATION"
+            body={daily?.affirmation ? `🤍  ${daily.affirmation}` : undefined}
+            testID="daily-affirmation"
+          />
+
+          {/* ------------------ Entry cards ------------------ */}
           <View style={styles.grid}>
             <PastelCard
               tone="mint"
@@ -285,6 +552,42 @@ export default function HomeScreen() {
   );
 }
 
+// ---------- Daily wellness card ----------
+function DailyBadge({
+  tone,
+  eyebrow,
+  body,
+  testID,
+}: {
+  tone: Tone;
+  eyebrow: string;
+  body?: string;
+  testID?: string;
+}) {
+  const t = tones[tone];
+  return (
+    <View
+      testID={testID}
+      style={[
+        styles.dailyCard,
+        { backgroundColor: t.base, borderColor: t.border },
+      ]}
+    >
+      <Text style={[styles.dailyEyebrow, { color: t.onBase }]}>{eyebrow}</Text>
+      {body ? (
+        <Text style={styles.dailyBody}>{body}</Text>
+      ) : (
+        <View style={styles.dailyLoader}>
+          <ActivityIndicator size="small" color={colors.mist} />
+        </View>
+      )}
+    </View>
+  );
+}
+
+// ============================================================
+// Styles
+// ============================================================
 const styles = StyleSheet.create({
   gradient: { flex: 1 },
   container: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xl },
@@ -310,8 +613,62 @@ const styles = StyleSheet.create({
     fontSize: 13,
     lineHeight: 18,
     color: colors.mist,
-    marginLeft: spacing.md + 8, // aligns nicely under wordmark start
+    marginLeft: spacing.md + 8,
     marginBottom: spacing.lg,
+  },
+
+  // Name prompt card
+  nameCard: {
+    backgroundColor: tones.dustyLilac.wash,
+    borderRadius: radius.xl,
+    borderWidth: 1,
+    borderColor: tones.dustyLilac.border,
+    padding: spacing.lg,
+    marginBottom: spacing.lg,
+    ...shadow.soft,
+  },
+  nameHeading: {
+    fontFamily: font.extrabold,
+    fontSize: 18,
+    lineHeight: 24,
+    color: colors.ink,
+  },
+  nameSub: {
+    fontFamily: font.regular,
+    fontSize: 13,
+    lineHeight: 18,
+    color: colors.ink,
+    opacity: 0.7,
+    marginTop: 4,
+    marginBottom: spacing.md,
+  },
+  nameRow: { flexDirection: 'row', gap: spacing.sm, alignItems: 'stretch' },
+  nameInput: {
+    flex: 1,
+    backgroundColor: '#FFFFFF',
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: tones.dustyLilac.border,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    fontFamily: font.semibold,
+    fontSize: 14,
+    color: colors.ink,
+  },
+  nameContinueBtn: {
+    backgroundColor: tones.dustyLilac.deep,
+    borderRadius: radius.pill,
+    paddingHorizontal: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  nameContinueText: { fontFamily: font.bold, fontSize: 13, color: colors.ink },
+  nameDismiss: {
+    fontFamily: font.semibold,
+    fontSize: 12,
+    color: colors.mist,
+    textDecorationLine: 'underline',
+    alignSelf: 'flex-start',
   },
 
   // Mood card
@@ -324,11 +681,51 @@ const styles = StyleSheet.create({
     marginBottom: spacing.lg,
     ...shadow.soft,
   },
+  greetingRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 2 },
+  greetingLineRow: { flexDirection: 'row', alignItems: 'center' },
+  greetingSmall: {
+    fontFamily: font.semibold,
+    fontSize: 12,
+    letterSpacing: 0.4,
+    color: colors.mist,
+  },
+  editNameRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4 },
+  editNameInput: {
+    flex: 1,
+    backgroundColor: '#FFFFFF',
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: tones.apricot.border,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    fontFamily: font.semibold,
+    fontSize: 12,
+    color: colors.ink,
+  },
+  editNameSave: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: tones.sage.base,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  editNameCancel: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: tones.apricot.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   moodHeading: {
     fontFamily: font.extrabold,
     fontSize: 20,
     lineHeight: 26,
     color: colors.ink,
+    marginTop: 2,
   },
   moodSub: {
     fontFamily: font.regular,
@@ -356,7 +753,7 @@ const styles = StyleSheet.create({
     flexGrow: 1,
   },
   moodEmoji: { fontSize: 26, lineHeight: 32 },
-  moodLabel: { fontFamily: font.semibold, fontSize: 12, marginTop: 4 },
+  moodLabel: { fontFamily: font.semibold, fontSize: 12, marginTop: 4, color: colors.ink },
 
   noteInput: {
     minHeight: 84,
@@ -372,6 +769,36 @@ const styles = StyleSheet.create({
     textAlignVertical: 'top',
   },
 
+  // Recommendation
+  moodLine: {
+    fontFamily: font.bold,
+    fontSize: 14,
+    lineHeight: 20,
+    color: colors.ink,
+    marginBottom: spacing.sm,
+  },
+  recEyebrow: {
+    fontFamily: font.semibold,
+    fontSize: 12,
+    letterSpacing: 1.2,
+    color: colors.mist,
+    textTransform: 'uppercase',
+  },
+  recBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    backgroundColor: tones.apricot.base,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: tones.apricot.border,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+  },
+  recEmoji: { fontSize: 20, lineHeight: 24 },
+  recLabel: { flex: 1, fontFamily: font.bold, fontSize: 14, color: colors.ink },
+
+  // Save
   saveBtn: {
     marginTop: spacing.md,
     paddingVertical: 14,
@@ -380,11 +807,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  saveBtnText: {
-    fontFamily: font.bold,
-    fontSize: 15,
-    color: colors.ink,
-  },
+  saveBtnText: { fontFamily: font.bold, fontSize: 15, color: colors.ink },
 
   errorText: {
     marginTop: spacing.sm,
@@ -403,11 +826,7 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     borderWidth: 1,
   },
-  confirmText: {
-    fontFamily: font.semibold,
-    fontSize: 12,
-    color: colors.ink,
-  },
+  confirmText: { fontFamily: font.semibold, fontSize: 12, color: colors.ink },
   streakLine: {
     marginTop: spacing.md,
     fontFamily: font.regular,
@@ -416,8 +835,32 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
 
+  // Daily wellness cards
+  dailyCard: {
+    borderRadius: radius.xl,
+    borderWidth: 1,
+    padding: spacing.lg,
+    marginBottom: spacing.md,
+    ...shadow.soft,
+  },
+  dailyEyebrow: {
+    fontFamily: font.bold,
+    fontSize: 11,
+    letterSpacing: 1.2,
+    marginBottom: spacing.sm,
+    opacity: 0.8,
+  },
+  dailyBody: {
+    fontFamily: font.semibold,
+    fontStyle: 'italic',
+    fontSize: 15,
+    lineHeight: 22,
+    color: colors.ink,
+  },
+  dailyLoader: { paddingVertical: spacing.sm, alignItems: 'flex-start' },
+
   // Entry cards
-  grid: { gap: spacing.md, marginBottom: spacing.xl },
+  grid: { gap: spacing.md, marginTop: spacing.sm, marginBottom: spacing.xl },
   entry: { minHeight: 168 },
   entryHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   emojiBubble: {
