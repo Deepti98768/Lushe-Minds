@@ -8,6 +8,7 @@ import { useAuth } from '@/src/auth';
 import { formatIstFull, modeEmoji, modeLabel } from '@/src/bookingUtils';
 import { tones, colors, spacing, font, radius, shadow } from '@/src/theme';
 import OpenChatButton from './OpenChatButton';
+import OpenSessionButton from './OpenSessionButton';
 
 export default function UpcomingBookingCard({ pulseNonce }: { pulseNonce?: number }) {
   const router = useRouter();
@@ -87,6 +88,17 @@ export default function UpcomingBookingCard({ pulseNonce }: { pulseNonce?: numbe
             scheduledAtIso={booking.scheduled_at_iso}
             durationMin={booking.duration_min}
             testID={`home-open-chat-${booking.id}`}
+          />
+        </View>
+      ) : null}
+      {(booking.mode === 'voice' || booking.mode === 'video') && booking.status === 'confirmed' ? (
+        <View style={{ marginTop: spacing.sm }}>
+          <OpenSessionButton
+            bookingId={booking.id}
+            mode={booking.mode}
+            scheduledAtIso={booking.scheduled_at_iso}
+            durationMin={booking.duration_min}
+            testID={`home-open-session-${booking.id}`}
           />
         </View>
       ) : null}

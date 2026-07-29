@@ -13,6 +13,7 @@ import logging
 import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Any, Callable, Literal, Optional
+from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field
@@ -20,7 +21,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from auth import require_user
 from pricing import get_price_paise, service_display
 import razorpay_client as rzp
-from chat import upsert_thread_for_booking, close_thread_for_booking
+from chat import upsert_thread_for_booking, close_thread_for_booking, compute_window, window_status
 
 logger = logging.getLogger(__name__)
 
@@ -612,6 +613,86 @@ def build_bookings_router(db_getter: Callable[[], Any]) -> APIRouter:
         updated = await db.bookings.find_one({"id": booking_id}, {"_id": 0})
         therapist_lookup = await _therapist_lookup(db)
         return {"booking": _enrich(updated, therapist_lookup)}
+
+    # ---- session url (voice/video call room) ----
+    @router.get("/bookings/{booking_id}/session-url")
+    async def session_url(booking_id: str, user: dict = Depends(require_user)):
+        db = _db()
+        b = await db.bookings.find_one({"id": booking_id}, {"_id": 0})
+        if not b:
+            raise HTTPException(status_code=404, detail="Booking not found")
+        is_client = b["user_id"] == user["id"]
+        is_therapist = (
+            user.get("role") == "therapist"
+            and user.get("therapist_id") == b["therapist_id"]
+        )
+        if not (is_client or is_therapist):
+            raise HTTPException(status_code=403, detail="Not a participant in this session")
+        if b.get("mode") not in ("voice", "video"):
+            raise HTTPException(
+                status_code=400,
+                detail="Session URL is only available for confirmed voice or video bookings.",
+            )
+        if b.get("status") != "confirmed":
+            raise HTTPException(status_code=400, detail=f"Booking is {b['status']}")
+
+        # Compute window in the same way the chat window is computed.
+        opens_iso, closes_iso = compute_window(b["scheduled_at_iso"], int(b["duration_min"]))
+        st, until_open, until_close = window_status(
+            {"window_opens_at_iso": opens_iso, "window_closes_at_iso": closes_iso}
+        )
+
+        # Peer + self display name lookups.
+        client_user = await db.users.find_one(
+            {"id": b["user_id"]}, {"_id": 0, "first_name": 1, "last_name": 1}
+        )
+        therapist_user = await db.users.find_one(
+            {"role": "therapist", "therapist_id": b["therapist_id"]},
+            {"_id": 0, "first_name": 1, "last_name": 1},
+        )
+        client_first = ((client_user or {}).get("first_name") or "Client").strip() or "Client"
+        therapist_last = ((therapist_user or {}).get("last_name") or "").strip()
+        therapist_first = ((therapist_user or {}).get("first_name") or "Specialist").strip()
+        therapist_disp = f"Dr. {therapist_last}" if therapist_last else f"Dr. {therapist_first}"
+
+        if is_client:
+            self_name, peer_name, peer_role = client_first, therapist_first, "therapist"
+        else:
+            self_name, peer_name, peer_role = therapist_disp, client_first, "client"
+
+        # Build Jitsi URL only when the window is open.
+        session_url_val: Optional[str] = None
+        if st == "open":
+            room = f"lushe-{b['id']}"
+            common: dict[str, str] = {
+                "config.disableDeepLinking": "true",
+                "config.prejoinPageEnabled": "false",
+                "config.startWithAudioMuted": "false",
+                "config.disableInviteFunctions": "true",
+                "config.enableWelcomePage": "false",
+                "config.recordings.recordAudioAndVideo": "false",
+                "userInfo.displayName": self_name,
+            }
+            if b["mode"] == "voice":
+                common["config.startAudioOnly"] = "true"
+                common["config.startWithVideoMuted"] = "true"
+                common["config.toolbarButtons"] = '["microphone","tileview","hangup"]'
+            else:
+                common["config.startAudioOnly"] = "false"
+                common["config.startWithVideoMuted"] = "false"
+                common["config.toolbarButtons"] = '["microphone","camera","tileview","hangup"]'
+            fragment = "&".join(f"{k}={quote(v, safe='')}" for k, v in common.items())
+            session_url_val = f"https://meet.jit.si/{room}#{fragment}"
+
+        return {
+            "window_status": st,
+            "seconds_until_open": until_open if st == "not_yet" else 0,
+            "seconds_until_close": until_close,
+            "session_url": session_url_val,
+            "peer_first_name": peer_name,
+            "peer_role": peer_role,
+            "self_display_name": self_name,
+        }
 
     return router
 

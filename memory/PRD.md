@@ -337,3 +337,66 @@ Full-featured chat screen using the `sky` pastel tone (Phase 0 design system).
 
 ## Explicitly Out of Scope for Phase 3B
 Voice notes, message reactions, edit/delete, unread badges on inbox, push notifications, background auto-refresh (`useFocusEffect` polling), presence dots. Reserved for later.
+
+---
+
+# Phase 4 — Voice + Video Calls via Jitsi WebView (DONE)
+
+## Backend
+- New endpoint `GET /api/bookings/{id}/session-url` (Bearer, participant-only).
+- 400 for chat-mode or non-confirmed bookings; 403 for non-participants; always returns 200 with a `window_status` when authorized.
+- Room name: `lushe-<booking.id>` (UUID → unguessable enough for MVP; no additional secret).
+- Jitsi URL built server-side with fragment (`#`) config so the same config is used on every client. Voice mode sets `config.startAudioOnly=true` + hides camera toolbar button; video mode disables audio-only and shows camera button. Common config disables deep-linking, prejoin, invite, welcome-page, and recordings.
+- `session_url` is returned only when `window_status == 'open'`. `not_yet` and `closed` return `null` with countdown metadata (`seconds_until_open` / `seconds_until_close`).
+- Response also carries `peer_first_name`, `peer_role`, `self_display_name` for the UI header + waiting chip.
+
+### Smoke test transcript (curl only — no `testing_agent_v3_expo`)
+1. Video (not_yet) → `session_url: null`, `window_status: not_yet` ✅
+2. Voice (open) → `session_url` includes `startAudioOnly=true` ✅
+3. Video (open) → `session_url` includes `startAudioOnly=false` ✅
+4. Chat-mode booking → 400 with correct message ✅
+5. Cancelled booking → 400 with `Booking is cancelled` ✅
+6. Non-participant caller → 403 ✅
+7. Video (closed) → `window_status: closed`, `session_url: null` ✅
+8. Therapist viewing same booking → `self_display_name = "Dr. Santosh"`, `peer_first_name = "Alice"` ✅
+9. `/api/openapi.json` lists `/api/bookings/{booking_id}/session-url` ✅
+
+## Mobile — Call screen
+`/app/mobile/app/call/[bookingId].tsx`. Three states, driven by the same live-`computeWindow` helper used by chat.
+
+- **`not_yet`**: pastel countdown card (rose for video, butter for voice) with big MM:SS / Xh Ym countdown, subtitle showing full IST scheduled time, ghost `Back to bookings` button.
+- **`open`**: full-screen room. Native uses `react-native-webview` with `mediaCapturePermissionGrantType='grant'`, `mediaPlaybackRequiresUserAction={false}`, `mixedContentMode='always'` (Android) and Android `onPermissionRequest` auto-granting camera + mic. Web falls back to a plain `<iframe>` with `allow="camera; microphone; fullscreen; autoplay"` for QA in the browser preview. Overlay: pastel `Waiting for {peer_first_name}…` chip that swaps text to `Still waiting — you can also try reaching out later` after 3 minutes.
+- **`closed`**: sage read-only card with `Rate this session` (placeholder for Phase 5) + `Back to bookings`.
+
+Header shows a live status pill (updates every second): `⏳ Opens in Xm Ys` (butter) / `🟢 Ends in Xm Ys` (sage) / `Session ended` (lilac).
+
+### Entry points (new)
+Sky/butter/rose pastel pill via `OpenSessionButton.tsx` — parallel to Phase 3B's `OpenChatButton`. Renders butter `🎧 Join Voice Call` OR rose `📹 Join Video Call` (mutually exclusive with Open Chat — routed by `booking.mode`).
+- `UpcomingBookingCard.tsx` (Home) — voice + video ✅
+- `/profile/bookings` upcoming tab — voice + video ✅
+- `TherapistHome.tsx` therapist dashboard upcoming — voice + video ✅
+- `/booking/success` — butter or rose banner: `Your {voice|video} session opens 5 minutes before the scheduled time — we'll see you there.`
+
+### API client
+Added `api.getSessionUrl(bookingId)` returning `SessionUrlResponse`.
+
+### Permissions (`app.json`)
+- iOS `infoPlist`:
+  - `NSCameraUsageDescription`: "LUSHE MINDS needs camera access so you can see your specialist during a video session."
+  - `NSMicrophoneUsageDescription`: "LUSHE MINDS needs microphone access so you can talk with your specialist."
+- Android: `CAMERA`, `RECORD_AUDIO`, `MODIFY_AUDIO_SETTINGS`, plus existing `READ_MEDIA_IMAGES` from Phase 3B.
+
+## Verified spot checks
+- Voice open state → Jitsi audio-only room loads inside iframe (web) / WebView (native); mic controls visible; camera hidden per `startAudioOnly=true`. Butter tone + "Waiting for Deepthi…" chip present. ✅
+- Video open state → Jitsi full-video room loads; camera preview visible; mic + camera + hangup all present. Rose tone + waiting chip present. ✅
+- Not-yet state → countdown card ticks live; no WebView mounted. ✅
+- Closed state → sage read-only card. ✅
+- Entry pills visible on My Bookings (voice + video), Home upcoming card, Therapist Dashboard (voice + chat + video correctly segregated by mode). ✅
+- Chat-mode bookings continue to render `Open Chat` only — no regression to Phase 3B. ✅
+
+## Deviations
+- On web preview only, the WebView is replaced with an `<iframe>` (react-native-webview is native-only). Native builds (Expo Go / device) get the real in-app WebView — this is a preview-experience-only fallback and requires no user action.
+
+## Explicitly out of scope for Phase 4
+- Recording, screen-share, background audio, tokened Jitsi rooms (JWT), in-app custom controls, peer-presence hooks.
+- Rate-this-session button is a placeholder pending Phase 5 (Reviews).

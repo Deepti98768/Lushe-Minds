@@ -212,6 +212,20 @@ export const api = {
     postJson<ChatMessage>(`/chat/${bookingId}/messages`, { kind: 'image', image_url }),
   chatMarkRead: (bookingId: string) =>
     postJson<{ ok: boolean; marked: number }>(`/chat/${bookingId}/mark-read`, {}),
+
+  // ---------- Session URL (voice/video) ----------
+  getSessionUrl: (bookingId: string) =>
+    request<SessionUrlResponse>(`/bookings/${bookingId}/session-url`),
+};
+
+export type SessionUrlResponse = {
+  window_status: ChatWindowStatus;
+  seconds_until_open: number;
+  seconds_until_close: number | null;
+  session_url: string | null;
+  peer_first_name: string;
+  peer_role: 'client' | 'therapist';
+  self_display_name: string;
 };
 
 // ---------- Chat types ----------

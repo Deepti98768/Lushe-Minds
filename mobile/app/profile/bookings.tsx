@@ -24,6 +24,7 @@ import { api, Booking, Slot } from '@/src/api';
 import { formatInrFromPaise, formatIstFull, formatIstTime, modeEmoji, modeLabel, dateRowPills, istDateYmd } from '@/src/bookingUtils';
 import { tones, colors, spacing, font, radius, shadow } from '@/src/theme';
 import OpenChatButton from '@/components/OpenChatButton';
+import OpenSessionButton from '@/components/OpenSessionButton';
 
 type Tab = 'upcoming' | 'past' | 'cancelled';
 
@@ -281,6 +282,14 @@ function BookingCard({
           {b.mode === 'chat' && b.status === 'confirmed' ? (
             <OpenChatButton
               bookingId={b.id}
+              scheduledAtIso={b.scheduled_at_iso}
+              durationMin={b.duration_min}
+            />
+          ) : null}
+          {(b.mode === 'voice' || b.mode === 'video') && b.status === 'confirmed' ? (
+            <OpenSessionButton
+              bookingId={b.id}
+              mode={b.mode}
               scheduledAtIso={b.scheduled_at_iso}
               durationMin={b.duration_min}
             />

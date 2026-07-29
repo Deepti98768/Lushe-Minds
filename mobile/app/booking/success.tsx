@@ -93,6 +93,22 @@ export default function SuccessScreen() {
             </Text>
           </View>
         ) : null}
+        {b && (b.mode === 'voice' || b.mode === 'video') ? (
+          <View
+            testID="success-session-banner"
+            style={[
+              styles.chatBanner,
+              b.mode === 'voice'
+                ? { backgroundColor: tones.butter.base, borderColor: tones.butter.deep }
+                : { backgroundColor: tones.rose.base, borderColor: tones.rose.deep },
+            ]}
+          >
+            <Text style={styles.chatBannerEmoji}>{b.mode === 'voice' ? '🎧' : '📹'}</Text>
+            <Text style={styles.chatBannerText}>
+              Your {b.mode === 'voice' ? 'voice' : 'video'} session opens 5 minutes before the scheduled time — we&apos;ll see you there.
+            </Text>
+          </View>
+        ) : null}
       </ScrollView>
 
       <View style={[styles.footer, { paddingBottom: insets.bottom + spacing.md }]}>

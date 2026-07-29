@@ -12,8 +12,9 @@
       "supportsTablet": true,
       "bundleIdentifier": "com.emergent.mindfulindia.fpk743",
       "infoPlist": {
-        "NSCameraUsageDescription": "Share photos during your therapy chat",
-        "NSPhotoLibraryUsageDescription": "Send photos from your gallery in chat"
+        "NSCameraUsageDescription": "LUSHE MINDS needs camera access so you can see your specialist during a video session.",
+        "NSPhotoLibraryUsageDescription": "Send photos from your gallery in chat",
+        "NSMicrophoneUsageDescription": "LUSHE MINDS needs microphone access so you can talk with your specialist."
       }
     },
     "android": {
@@ -23,7 +24,7 @@
       },
       "edgeToEdgeEnabled": true,
       "package": "com.emergent.mindfulindia.fpk743",
-      "permissions": ["CAMERA", "READ_MEDIA_IMAGES"]
+      "permissions": ["CAMERA", "READ_MEDIA_IMAGES", "RECORD_AUDIO", "MODIFY_AUDIO_SETTINGS"]
     },
     "web": {
       "bundler": "metro",
