@@ -50,3 +50,48 @@ No auth, no booking, no payments, no chat/voice/video, no reviews. These belong 
 
 ## Notable Deviations
 - FastAPI's OpenAPI moved from default `/openapi.json` to `/api/openapi.json` (docs at `/api/docs`) to satisfy Phase 0 requirement that spec live under `/api`.
+
+---
+
+# Phase 1 — Authentication (Soft Auth) — DELIVERED
+
+## Design goals
+- Guest-first: the app remains fully usable without an account. Signing in is a soft upgrade that migrates prior anonymous mood_logs / gratitude / daily_reactions / kindness_completions via `POST /api/auth/link-device`.
+- Multi-provider: email/password (bcrypt), phone OTP (mocked — magic dev code `000000`), Google (real via `id_token` when `GOOGLE_CLIENT_ID` is set; otherwise a DEV `/auth/dev/google` fallback that creates a fake Google user by email).
+- JWT (HS256, 30-day TTL) stored via `expo-secure-store`; attached as `Authorization: Bearer` in `/app/mobile/src/api.ts`.
+
+## Role rule (Phase 1B-ii, hard-enforced)
+- Public signup endpoints (`/auth/email/signup`, `/auth/phone/verify-otp`, `/auth/google`, `/auth/dev/google`) IGNORE any client-supplied `role` and always assign `role="client"`.
+- Therapists exist only as pre-seeded users (`deepthi@lushemindsapp.com`, `anuradha@lushemindsapp.com`, password `Lushe@2026`).
+- Tab bar layout is identical for both roles. When a therapist is signed in, the Home tab body is swapped for `TherapistHome` (Phase 6 preview); all other tabs (LM Self Care, LM Services, LM Specialists) render the same content as for clients.
+
+## New/updated backend endpoints
+- `POST /api/auth/email/signup` — body `{ email, password, first_name, last_name?, interest_area?, device_id? }` → `{ token, user, is_new_user }`
+- `POST /api/auth/email/login` — `{ email, password }` → `{ token, user }`
+- `POST /api/auth/phone/send-otp` — `{ phone }` → `{ ok, dev_hint? }`
+- `POST /api/auth/phone/verify-otp` — `{ phone, code, first_name?, last_name?, interest_area?, device_id? }` → `{ token, user, is_new_user }`
+- `POST /api/auth/google` — `{ id_token, interest_area?, device_id? }` (returns 400 if `GOOGLE_CLIENT_ID` unset)
+- `POST /api/auth/dev/google` — `{ email, first_name, last_name?, interest_area?, device_id? }` → `{ token, user, is_new_user }`. DEV only — disabled when `GOOGLE_CLIENT_ID` is set.
+- `GET  /api/auth/me` — Bearer required → `{ user }`
+- `PATCH /api/auth/me` — Bearer required; body `{ first_name?, last_name?, city?, dob?, interest_area? }`
+- `POST /api/auth/logout` — tolerant (200 with or without Bearer)
+- `POST /api/auth/link-device` — Bearer required; migrates prior anonymous rows to carry `user_id`.
+
+## User schema additions
+- `role: 'client' | 'therapist'` (default `client`; only seed writes `therapist`).
+- `interest_area?: 'parenting' | 'relationships' | 'personal_wellness'` — optional soft field for personalization.
+- `therapist_id?: string` — populated only on seeded therapist users.
+
+## New mobile routes
+- `/auth/welcome` — hero + Sign in CTA + "Continue as guest".
+- `/auth/signin` — Phone / Email / Google tabs.
+- `/auth/verify-otp` — 6-digit OTP entry.
+- `/auth/interest-picker` — new signups only (`is_new_user===true`). 3 pastel option cards + Skip.
+- `/auth/profile` — read-only email/phone/role, editable first/last name, editable interest_area (client only), Sign out with confirm Alert.
+
+## New mobile component
+- `/app/mobile/components/TherapistHome.tsx` — replaces the Home tab body when `role === 'therapist'`. Includes greeting card, "Coming in Phase 6" list, quick-nav strip to Services / Specialists / Self Care, and a header avatar that opens `/auth/profile`.
+
+## Explicitly Out of Scope for Phase 1
+Booking, payments, chat/voice/video, reviews, real SMS provider, real Google OAuth client, full therapist workspace. Reserved for Phases 2, 3, 6, 8.
+
