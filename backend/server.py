@@ -213,6 +213,80 @@ async def daily_content(
     return pick_for_date(d)
 
 
+# ---------- Daily content reactions ----------
+ReactionKind = Literal["thumbs_up", "heart", "clap", "excited"]
+ItemType = Literal["parenting_insight", "motivation", "affirmation"]
+
+
+class ReactionIn(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    device_id: str = Field(..., min_length=4, max_length=128)
+    date: str  # YYYY-MM-DD
+    item_type: ItemType
+    reaction: Optional[ReactionKind] = None  # null → clear
+
+    @field_validator("date")
+    @classmethod
+    def _valid_date(cls, v: str) -> str:
+        try:
+            datetime.strptime(v, "%Y-%m-%d")
+        except ValueError as e:
+            raise ValueError("date must be YYYY-MM-DD") from e
+        return v
+
+
+@api_router.post("/daily-content/reactions")
+async def upsert_reaction(payload: ReactionIn):
+    key = {
+        "device_id": payload.device_id,
+        "date": payload.date,
+        "item_type": payload.item_type,
+    }
+    if payload.reaction is None:
+        await db.daily_reactions.delete_one(key)
+        return {"ok": True, "action": "cleared"}
+
+    now_iso = datetime.now(timezone.utc).isoformat()
+    await db.daily_reactions.update_one(
+        key,
+        {
+            "$set": {"reaction": payload.reaction, "updated_at": now_iso},
+            "$setOnInsert": {**key, "created_at": now_iso},
+        },
+        upsert=True,
+    )
+    return {"ok": True, "action": "set"}
+
+
+@api_router.get("/daily-content/reactions/summary")
+async def reactions_summary(date: str = Query(..., description="YYYY-MM-DD")):
+    try:
+        datetime.strptime(date, "%Y-%m-%d")
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail="date must be YYYY-MM-DD") from e
+
+    pipeline = [
+        {"$match": {"date": date}},
+        {
+            "$group": {
+                "_id": {"item_type": "$item_type", "reaction": "$reaction"},
+                "count": {"$sum": 1},
+            }
+        },
+    ]
+    result: dict[str, dict[str, int]] = {
+        "parenting_insight": {"thumbs_up": 0, "heart": 0, "clap": 0, "excited": 0},
+        "motivation": {"thumbs_up": 0, "heart": 0, "clap": 0, "excited": 0},
+        "affirmation": {"thumbs_up": 0, "heart": 0, "clap": 0, "excited": 0},
+    }
+    async for row in db.daily_reactions.aggregate(pipeline):
+        it = row["_id"]["item_type"]
+        rk = row["_id"]["reaction"]
+        if it in result and rk in result[it]:
+            result[it][rk] = row["count"]
+    return {"date": date, "counts": result}
+
+
 app.include_router(api_router)
 
 app.add_middleware(

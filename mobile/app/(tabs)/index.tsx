@@ -22,7 +22,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import PastelCard from '@/components/PastelCard';
 import { tones, Tone, colors, spacing, font, radius, shadow } from '@/src/theme';
-import { api, DailyContent, MoodKey } from '@/src/api';
+import { api, DailyContent, DailyItemType, MoodKey, ReactionKind } from '@/src/api';
 
 // ---------- constants ----------
 const MOOD_OPTIONS: { key: MoodKey; emoji: string; label: string }[] = [
@@ -34,17 +34,69 @@ const MOOD_OPTIONS: { key: MoodKey; emoji: string; label: string }[] = [
 ];
 
 const MOOD_LINES: Record<MoodKey, string> = {
-  happy: "You're feeling happy today. Celebrate the small wins 🌟",
-  calm: "You're feeling calm today. Savour this peace 🌿",
-  okay: "You're feeling okay today. That's a valid space too.",
+  happy: "It's wonderful that you're feeling happy today. Positive moments are worth nurturing.",
+  calm: "You're in a calm space today. Let's help you maintain it.",
+  okay: "You're feeling okay today. Even small steps can make a big difference.",
   anxious: "You're feeling anxious today.",
-  sad: "You're feeling sad today. It's okay to slow down 💙",
+  sad: "Some days are heavier than others, and that's okay.",
 };
 
-const RECOMMENDATIONS: { key: string; emoji: string; label: string }[] = [
-  { key: 'breathing', emoji: '🌬️', label: '3-minute breathing' },
-  { key: 'journal', emoji: '📝', label: 'Journal' },
-  { key: 'specialist', emoji: '👩‍⚕️', label: 'Talk to a specialist' },
+type Recommendation = { key: string; emoji: string; label: string };
+
+const MOOD_RECOMMENDATIONS: Record<MoodKey, Recommendation[]> = {
+  happy: [
+    { key: 'gratitude', emoji: '💛', label: 'Practice gratitude' },
+    { key: 'mindfulness', emoji: '🌿', label: 'Mindfulness in 5 minutes' },
+    { key: 'kindness', emoji: '❤️', label: 'Share kindness with someone' },
+    {
+      key: 'specialist',
+      emoji: '👩‍⚕️',
+      label: 'Connect with a specialist to build lifelong emotional resilience.',
+    },
+  ],
+  calm: [
+    { key: 'selfcare', emoji: '🌿', label: 'Self-care break' },
+    { key: 'journal', emoji: '📝', label: 'Reflect in your journal' },
+    { key: 'learn', emoji: '📚', label: 'Learn something new' },
+    {
+      key: 'specialist',
+      emoji: '👩‍⚕️',
+      label: 'Discover practical strategies from our specialists.',
+    },
+  ],
+  okay: [
+    { key: 'breathing', emoji: '🌬️', label: '3-minute breathing' },
+    { key: 'journal-prompt', emoji: '📝', label: 'Journal prompt' },
+    { key: 'tip', emoji: '💡', label: 'Daily wellness tip' },
+    {
+      key: 'specialist',
+      emoji: '👩‍⚕️',
+      label: 'A conversation with a specialist can help you move from okay to thriving.',
+    },
+  ],
+  anxious: [
+    { key: 'breathing', emoji: '🌬️', label: '3-minute breathing' },
+    { key: 'journal', emoji: '📝', label: 'Journal' },
+    { key: 'grounding', emoji: '🌿', label: 'Grounding exercise' },
+    { key: 'specialist', emoji: '👩‍⚕️', label: 'Talk to a specialist' },
+  ],
+  sad: [
+    { key: 'mindfulness', emoji: '🌿', label: 'Mindfulness practice' },
+    { key: 'affirmation', emoji: '❤️', label: 'Positive affirmation' },
+    { key: 'read-affirmation', emoji: '📖', label: "Read today's affirmation" },
+    {
+      key: 'specialist',
+      emoji: '👩‍⚕️',
+      label: "Reach out to one of our specialists if you'd like someone to walk alongside you.",
+    },
+  ],
+};
+
+const REACTIONS: { key: ReactionKind; emoji: string }[] = [
+  { key: 'thumbs_up', emoji: '👍' },
+  { key: 'heart', emoji: '❤️' },
+  { key: 'clap', emoji: '👏' },
+  { key: 'excited', emoji: '🤩' },
 ];
 
 const DEVICE_ID_KEY = 'lm_device_id';
@@ -414,10 +466,10 @@ export default function HomeScreen() {
                 </Text>
                 <Text style={styles.recEyebrow}>Recommended for you</Text>
                 <View style={{ gap: spacing.sm, marginTop: spacing.sm }}>
-                  {RECOMMENDATIONS.map((r) => (
+                  {MOOD_RECOMMENDATIONS[mood].map((r) => (
                     <Pressable
                       key={r.key}
-                      testID={`rec-btn-${r.key}`}
+                      testID={`rec-btn-${mood}-${r.key}`}
                       onPress={() => onRecommendationPress(r.label)}
                       style={({ pressed }) => [
                         styles.recBtn,
@@ -425,7 +477,9 @@ export default function HomeScreen() {
                       ]}
                     >
                       <Text style={styles.recEmoji}>{r.emoji}</Text>
-                      <Text style={styles.recLabel}>{r.label}</Text>
+                      <Text style={styles.recLabel} numberOfLines={2}>
+                        {r.label}
+                      </Text>
                       <Ionicons name="chevron-forward" size={16} color={colors.ink} />
                     </Pressable>
                   ))}
@@ -487,18 +541,27 @@ export default function HomeScreen() {
             tone="mint"
             eyebrow="TODAY'S PARENTING INSIGHT"
             body={daily?.parenting_insight}
+            itemType="parenting_insight"
+            dateKey={dateKey}
+            deviceId={deviceId}
             testID="daily-parenting"
           />
           <DailyBadge
             tone="lavender"
             eyebrow="TODAY'S MOTIVATION"
             body={daily?.motivation}
+            itemType="motivation"
+            dateKey={dateKey}
+            deviceId={deviceId}
             testID="daily-motivation"
           />
           <DailyBadge
             tone="blush"
             eyebrow="TODAY'S AFFIRMATION"
             body={daily?.affirmation ? `🤍  ${daily.affirmation}` : undefined}
+            itemType="affirmation"
+            dateKey={dateKey}
+            deviceId={deviceId}
             testID="daily-affirmation"
           />
 
@@ -557,21 +620,84 @@ function DailyBadge({
   tone,
   eyebrow,
   body,
+  itemType,
+  dateKey,
+  deviceId,
   testID,
 }: {
   tone: Tone;
   eyebrow: string;
   body?: string;
+  itemType: DailyItemType;
+  dateKey: string;
+  deviceId: string | null;
   testID?: string;
 }) {
   const t = tones[tone];
+  const storageKey = `reaction_${dateKey}_${itemType}`;
+  const [reaction, setReaction] = useState<ReactionKind | null>(null);
+  const [hydrated, setHydrated] = useState(false);
+  const scale = useRef(new Animated.Value(1)).current;
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const raw = await AsyncStorage.getItem(storageKey);
+        if (raw === 'thumbs_up' || raw === 'heart' || raw === 'clap' || raw === 'excited') {
+          setReaction(raw);
+        }
+      } catch {
+        // ignore
+      } finally {
+        setHydrated(true);
+      }
+    })();
+  }, [storageKey]);
+
+  const bounce = useCallback(() => {
+    scale.setValue(0.9);
+    Animated.spring(scale, {
+      toValue: 1,
+      friction: 4,
+      tension: 120,
+      useNativeDriver: true,
+    }).start();
+  }, [scale]);
+
+  const onTap = useCallback(
+    async (rk: ReactionKind) => {
+      const next: ReactionKind | null = reaction === rk ? null : rk;
+      setReaction(next);
+      bounce();
+      try {
+        if (next === null) {
+          await AsyncStorage.removeItem(storageKey);
+        } else {
+          await AsyncStorage.setItem(storageKey, next);
+        }
+      } catch {
+        // ignore
+      }
+      if (deviceId) {
+        try {
+          await api.saveReaction({
+            device_id: deviceId,
+            date: dateKey,
+            item_type: itemType,
+            reaction: next,
+          });
+        } catch {
+          // best-effort; local state remains authoritative
+        }
+      }
+    },
+    [reaction, bounce, storageKey, deviceId, dateKey, itemType],
+  );
+
   return (
     <View
       testID={testID}
-      style={[
-        styles.dailyCard,
-        { backgroundColor: t.base, borderColor: t.border },
-      ]}
+      style={[styles.dailyCard, { backgroundColor: t.base, borderColor: t.border }]}
     >
       <Text style={[styles.dailyEyebrow, { color: t.onBase }]}>{eyebrow}</Text>
       {body ? (
@@ -581,6 +707,41 @@ function DailyBadge({
           <ActivityIndicator size="small" color={colors.mist} />
         </View>
       )}
+
+      {/* Reactions row */}
+      {body ? (
+        <View style={styles.reactionsWrap}>
+          <View style={styles.reactionsRow} testID={`${testID}-reactions`}>
+            {REACTIONS.map((r) => {
+              const active = reaction === r.key;
+              return (
+                <Pressable
+                  key={r.key}
+                  testID={`${testID}-reaction-${r.key}`}
+                  onPress={() => hydrated && onTap(r.key)}
+                  hitSlop={4}
+                >
+                  <Animated.View
+                    style={[
+                      styles.reactionChip,
+                      {
+                        backgroundColor: active ? t.deep : '#FFFFFF',
+                        borderColor: active ? t.deep : t.border,
+                        transform: [{ scale: active ? scale : 1 }],
+                      },
+                    ]}
+                  >
+                    <Text style={styles.reactionEmoji}>{r.emoji}</Text>
+                  </Animated.View>
+                </Pressable>
+              );
+            })}
+          </View>
+          {reaction === null ? (
+            <Text style={styles.reactionCaption}>Tap if this resonates 💫</Text>
+          ) : null}
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -794,9 +955,10 @@ const styles = StyleSheet.create({
     borderColor: tones.apricot.border,
     paddingVertical: 12,
     paddingHorizontal: 14,
+    minHeight: 52,
   },
   recEmoji: { fontSize: 20, lineHeight: 24 },
-  recLabel: { flex: 1, fontFamily: font.bold, fontSize: 14, color: colors.ink },
+  recLabel: { flex: 1, fontFamily: font.bold, fontSize: 14, lineHeight: 19, color: colors.ink },
 
   // Save
   saveBtn: {
@@ -858,6 +1020,23 @@ const styles = StyleSheet.create({
     color: colors.ink,
   },
   dailyLoader: { paddingVertical: spacing.sm, alignItems: 'flex-start' },
+  reactionsWrap: { marginTop: spacing.md },
+  reactionsRow: { flexDirection: 'row', gap: spacing.sm, alignItems: 'center' },
+  reactionChip: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  reactionEmoji: { fontSize: 18, lineHeight: 22 },
+  reactionCaption: {
+    marginTop: 8,
+    fontFamily: font.regular,
+    fontSize: 11,
+    color: colors.mist,
+  },
 
   // Entry cards
   grid: { gap: spacing.md, marginTop: spacing.sm, marginBottom: spacing.xl },

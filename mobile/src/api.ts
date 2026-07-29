@@ -64,6 +64,9 @@ export type MoodLog = {
   updated_at: string;
 };
 
+export type ReactionKind = 'thumbs_up' | 'heart' | 'clap' | 'excited';
+export type DailyItemType = 'parenting_insight' | 'motivation' | 'affirmation';
+
 export type DailyContent = {
   date: string;
   parenting_insight: string;
@@ -103,5 +106,22 @@ export const api = {
       throw new Error(`API ${res.status}: ${t}`);
     }
     return (await res.json()) as { ok: boolean; id: string; updated: boolean };
+  },
+  saveReaction: async (body: {
+    device_id: string;
+    date: string;
+    item_type: DailyItemType;
+    reaction: ReactionKind | null;
+  }) => {
+    const res = await fetch(`${API_BASE}/api/daily-content/reactions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    if (!res.ok) {
+      const t = await res.text().catch(() => '');
+      throw new Error(`API ${res.status}: ${t}`);
+    }
+    return (await res.json()) as { ok: boolean; action: 'set' | 'cleared' };
   },
 };
