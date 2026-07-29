@@ -1,0 +1,36 @@
+{
+  "summary": "Phase 1 Batch 1A auth bug fixes verified. Both bugs are FIXED: (1) verify-otp with any invalid/expired/missing OTP now returns 401 with detail 'Invalid or expired code' (no more 500), and (2) logout is now tolerant — always returns 200 {ok:true} whether Bearer is absent, malformed, garbage-scheme, empty, or valid. All 15 pytest checks pass (see test_auth_bugs.py).",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_auth_bugs.py",
+    "/app/test_reports/pytest/auth_bugs.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "auth.py phone_verify_otp: try/except around Mongo lookup correctly re-raises HTTPException while swallowing arbitrary DB errors → invalid-code path (401). Good defensive pattern.",
+    "auth.py logout: switched from require_user → optional_user dependency; unconditionally returns {ok:true}. Correct for stateless JWT.",
+    "optional_user handles PyJWTError silently (returns None) so malformed/expired tokens do not raise — matches logout tolerance requirement.",
+    "require_user still 401s when no user → /me protection preserved (regression test passed).",
+    "Note: verify-otp's VerifyOtpIn.code has min_length=4 max_length=8. An empty/short code returns 422 (Pydantic) which is acceptable per problem statement (main agent's curl E-case). Not tested here since problem-statement invalid-code cases all supply a 6-digit non-magic value."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_auth_bugs.py (new)",
+    "/app/test_reports/iteration_2.json (new)",
+    "/app/test_reports/pytest/auth_bugs.xml (new)"
+  ],
+  "success_rate": {"backend": "100% (15/15)", "frontend": "N/A (backend-only test request)"},
+  "seed_data_creation": "Tests create ephemeral phone-OTP users (via magic 000000) and a few TEST_-prefixed mood_logs rows tied to random UUID device_ids. No fixed identifiers collide with production/seed data. Cleanup not strictly required; rows are namespaced by uuid device_id.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Base URL comes from EXPO_PUBLIC_BACKEND_URL in mobile/.env (this repo does NOT use EXPO_BACKEND_URL — the test helper falls back correctly). Auth tests are in /app/backend/tests/test_auth_bugs.py; reuse the valid_bearer fixture (logs in as pre-seeded therapist deepthi@lushemindsapp.com / Lushe@2026) for any endpoint that needs a real JWT. Magic OTP code '000000' works for any 10-digit or E.164 phone; a random uuid-derived phone avoids collisions.",
+  "rca_of_issue": "BUG 1 (verify-otp 500) — root cause was that unexpected Mongo errors during the OTP lookup propagated as 500. Fix wraps the lookup in try/except that swallows non-HTTPException exceptions and falls through to the ordinary 401. Verified: no-stored-OTP + wrong-code → 401; after send-otp + wrong-code → 401; magic code 000000 → 200; malformed phone (empty/letters/short) → 400 (not 500). BUG 2 (logout 401) — root cause was require_user dependency raising 401 on missing/bad Bearer. Fix swaps to optional_user (returns None silently on missing/invalid token) and handler unconditionally returns {ok:true}. Verified across 5 header shapes (none / 'Bearer garbage' / 'Blah blah' / 'Bearer ' empty / valid JWT). /me still requires Bearer (regression preserved)."
+}

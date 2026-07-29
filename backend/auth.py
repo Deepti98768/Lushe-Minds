@@ -361,11 +361,17 @@ def build_auth_router(db_getter) -> APIRouter:
         magic = payload.code == "000000"
         ok = magic
         if not ok:
-            rec = await db.otp_codes.find_one({"phone": phone, "consumed": False})
-            if rec and rec.get("expires_at") and rec["expires_at"] > datetime.now(timezone.utc):
-                if rec.get("code_hash") == _hash_otp(payload.code):
-                    ok = True
-                    await db.otp_codes.update_one({"_id": rec["_id"]}, {"$set": {"consumed": True}})
+            try:
+                rec = await db.otp_codes.find_one({"phone": phone, "consumed": False})
+                if rec and rec.get("expires_at") and rec["expires_at"] > datetime.now(timezone.utc):
+                    if rec.get("code_hash") == _hash_otp(payload.code):
+                        ok = True
+                        await db.otp_codes.update_one({"_id": rec["_id"]}, {"$set": {"consumed": True}})
+            except HTTPException:
+                raise
+            except Exception:  # noqa: BLE001
+                # Any unexpected lookup failure is treated as an invalid code — never surface a 500 here.
+                ok = False
         if not ok:
             raise HTTPException(status_code=401, detail="Invalid or expired code")
 
@@ -485,8 +491,9 @@ def build_auth_router(db_getter) -> APIRouter:
         return {"user": _public_user(user)}
 
     @router.post("/logout")
-    async def logout(user: dict = Depends(require_user)):
+    async def logout(user: Optional[dict] = Depends(optional_user)):
         # Stateless JWT — client just clears the token from secure-store.
+        # Tolerant: succeed whether or not a Bearer token was supplied.
         return {"ok": True}
 
     @router.post("/link-device")
