@@ -118,7 +118,7 @@ async def get_therapist(therapist_id: str):
 
 
 # ---------- Mood tracker ----------
-Mood = Literal["happy", "calm", "okay", "anxious", "sad"]
+Mood = Literal["happy", "calm", "okay", "overwhelmed", "anxious", "sad"]
 
 
 class MoodLogIn(BaseModel):
@@ -285,6 +285,73 @@ async def reactions_summary(date: str = Query(..., description="YYYY-MM-DD")):
         if it in result and rk in result[it]:
             result[it][rk] = row["count"]
     return {"date": date, "counts": result}
+
+
+# ---------- Gratitude journal ----------
+class GratitudeIn(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    device_id: str = Field(..., min_length=4, max_length=128)
+    text: str = Field(..., min_length=1, max_length=4000)
+    client_local_date: str
+
+    @field_validator("client_local_date")
+    @classmethod
+    def _valid_date(cls, v: str) -> str:
+        try:
+            datetime.strptime(v, "%Y-%m-%d")
+        except ValueError as e:
+            raise ValueError("client_local_date must be YYYY-MM-DD") from e
+        return v
+
+
+class GratitudeEntry(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str
+    device_id: str
+    text: str
+    client_local_date: str
+    created_at: str
+    updated_at: str
+
+
+@api_router.post("/gratitude")
+async def upsert_gratitude(payload: GratitudeIn):
+    key = {"device_id": payload.device_id, "client_local_date": payload.client_local_date}
+    now_iso = datetime.now(timezone.utc).isoformat()
+
+    existing = await db.gratitude_entries.find_one(key, {"_id": 0, "id": 1})
+    doc_id = existing["id"] if existing else str(uuid.uuid4())
+
+    await db.gratitude_entries.update_one(
+        key,
+        {
+            "$set": {
+                "text": payload.text.strip(),
+                "updated_at": now_iso,
+            },
+            "$setOnInsert": {
+                "id": doc_id,
+                "device_id": payload.device_id,
+                "client_local_date": payload.client_local_date,
+                "created_at": now_iso,
+            },
+        },
+        upsert=True,
+    )
+    return {"ok": True, "id": doc_id, "updated": bool(existing)}
+
+
+@api_router.get("/gratitude", response_model=list[GratitudeEntry])
+async def list_gratitude(
+    device_id: str = Query(..., min_length=4, max_length=128),
+    limit: int = Query(60, ge=1, le=365),
+):
+    docs = (
+        await db.gratitude_entries.find({"device_id": device_id}, {"_id": 0})
+        .sort("client_local_date", -1)
+        .to_list(limit)
+    )
+    return docs
 
 
 app.include_router(api_router)

@@ -29,6 +29,7 @@ const MOOD_OPTIONS: { key: MoodKey; emoji: string; label: string }[] = [
   { key: 'happy', emoji: '😄', label: 'Happy' },
   { key: 'calm', emoji: '😌', label: 'Calm' },
   { key: 'okay', emoji: '😐', label: 'Okay' },
+  { key: 'overwhelmed', emoji: '😵‍💫', label: 'Overwhelmed' },
   { key: 'anxious', emoji: '😟', label: 'Anxious' },
   { key: 'sad', emoji: '😢', label: 'Sad' },
 ];
@@ -37,16 +38,18 @@ const MOOD_LINES: Record<MoodKey, string> = {
   happy: "It's wonderful that you're feeling happy today. Positive moments are worth nurturing.",
   calm: "You're in a calm space today. Let's help you maintain it.",
   okay: "You're feeling okay today. Even small steps can make a big difference.",
+  overwhelmed:
+    "It sounds like you're carrying a lot right now. Remember, it's okay to ask for support.",
   anxious: "You're feeling anxious today.",
   sad: "Some days are heavier than others, and that's okay.",
 };
 
-type Recommendation = { key: string; emoji: string; label: string };
+type Recommendation = { key: string; emoji: string; label: string; route?: string };
 
 const MOOD_RECOMMENDATIONS: Record<MoodKey, Recommendation[]> = {
   happy: [
-    { key: 'gratitude', emoji: '💛', label: 'Practice gratitude' },
-    { key: 'mindfulness', emoji: '🌿', label: 'Mindfulness in 5 minutes' },
+    { key: 'gratitude', emoji: '💛', label: 'Practice gratitude', route: '/selfcare/journal' },
+    { key: 'mindfulness', emoji: '🌿', label: 'Mindfulness in 5 minutes', route: '/(tabs)/selfcare' },
     { key: 'kindness', emoji: '❤️', label: 'Share kindness with someone' },
     {
       key: 'specialist',
@@ -55,8 +58,8 @@ const MOOD_RECOMMENDATIONS: Record<MoodKey, Recommendation[]> = {
     },
   ],
   calm: [
-    { key: 'selfcare', emoji: '🌿', label: 'Self-care break' },
-    { key: 'journal', emoji: '📝', label: 'Reflect in your journal' },
+    { key: 'selfcare', emoji: '🌿', label: 'Self-care break', route: '/(tabs)/selfcare' },
+    { key: 'journal', emoji: '📝', label: 'Reflect in your journal', route: '/selfcare/journal' },
     { key: 'learn', emoji: '📚', label: 'Learn something new' },
     {
       key: 'specialist',
@@ -65,8 +68,8 @@ const MOOD_RECOMMENDATIONS: Record<MoodKey, Recommendation[]> = {
     },
   ],
   okay: [
-    { key: 'breathing', emoji: '🌬️', label: '3-minute breathing' },
-    { key: 'journal-prompt', emoji: '📝', label: 'Journal prompt' },
+    { key: 'breathing', emoji: '🌬️', label: '3-minute breathing', route: '/selfcare/breathing?duration=3' },
+    { key: 'journal-prompt', emoji: '📝', label: 'Journal prompt', route: '/selfcare/journal' },
     { key: 'tip', emoji: '💡', label: 'Daily wellness tip' },
     {
       key: 'specialist',
@@ -74,16 +77,26 @@ const MOOD_RECOMMENDATIONS: Record<MoodKey, Recommendation[]> = {
       label: 'A conversation with a specialist can help you move from okay to thriving.',
     },
   ],
+  overwhelmed: [
+    { key: 'relax', emoji: '🧘', label: '5-minute guided relaxation', route: '/selfcare/breathing?duration=5' },
+    { key: 'grounding', emoji: '🌿', label: 'Grounding exercise', route: '/selfcare/grounding' },
+    { key: 'tip', emoji: '📖', label: "Read today's wellness tip" },
+    {
+      key: 'specialist',
+      emoji: '👩‍⚕️',
+      label: 'Talk to a specialist for practical guidance and emotional support.',
+    },
+  ],
   anxious: [
-    { key: 'breathing', emoji: '🌬️', label: '3-minute breathing' },
-    { key: 'journal', emoji: '📝', label: 'Journal' },
-    { key: 'grounding', emoji: '🌿', label: 'Grounding exercise' },
+    { key: 'breathing', emoji: '🌬️', label: '3-minute breathing', route: '/selfcare/breathing?duration=3' },
+    { key: 'journal', emoji: '📝', label: 'Journal', route: '/selfcare/journal' },
+    { key: 'grounding', emoji: '🌿', label: 'Grounding exercise', route: '/selfcare/grounding' },
     { key: 'specialist', emoji: '👩‍⚕️', label: 'Talk to a specialist' },
   ],
   sad: [
-    { key: 'mindfulness', emoji: '🌿', label: 'Mindfulness practice' },
-    { key: 'affirmation', emoji: '❤️', label: 'Positive affirmation' },
-    { key: 'read-affirmation', emoji: '📖', label: "Read today's affirmation" },
+    { key: 'mindfulness', emoji: '🌿', label: 'Mindfulness practice', route: '/(tabs)/selfcare' },
+    { key: 'affirmation', emoji: '❤️', label: 'Positive affirmation', route: '/selfcare/affirmation' },
+    { key: 'read-affirmation', emoji: '📖', label: "Read today's affirmation", route: '/selfcare/affirmation' },
     {
       key: 'specialist',
       emoji: '👩‍⚕️',
@@ -255,13 +268,17 @@ export default function HomeScreen() {
     Keyboard.dismiss();
   }, [nameDraft]);
 
-  // TODO(wellness-tools): route these to real screens once Wellness Tools tab lands.
-  const onRecommendationPress = useCallback((label: string) => {
-    Alert.alert(
-      label,
-      "Coming soon — we'll bring this to life in the next update ✨",
-    );
-  }, []);
+  // TODO(wellness-tools): specialist buttons still route to Coming Soon until Phase 3 booking.
+  const onRecommendationPress = useCallback(
+    (rec: Recommendation) => {
+      if (rec.route) {
+        router.push(rec.route as any);
+        return;
+      }
+      Alert.alert(rec.label, "Coming soon — we'll bring this to life in the next update ✨");
+    },
+    [router],
+  );
 
   const buttonLabel = saved ? "Update today's check-in" : "Save today's check-in";
   const showNamePrompt = hydrated && !name && !namePromptDismissed;
@@ -470,7 +487,7 @@ export default function HomeScreen() {
                     <Pressable
                       key={r.key}
                       testID={`rec-btn-${mood}-${r.key}`}
-                      onPress={() => onRecommendationPress(r.label)}
+                      onPress={() => onRecommendationPress(r)}
                       style={({ pressed }) => [
                         styles.recBtn,
                         { opacity: pressed ? 0.85 : 1, transform: [{ scale: pressed ? 0.99 : 1 }] },
@@ -712,30 +729,18 @@ function DailyBadge({
       {body ? (
         <View style={styles.reactionsWrap}>
           <View style={styles.reactionsRow} testID={`${testID}-reactions`}>
-            {REACTIONS.map((r) => {
-              const active = reaction === r.key;
-              return (
-                <Pressable
-                  key={r.key}
-                  testID={`${testID}-reaction-${r.key}`}
-                  onPress={() => hydrated && onTap(r.key)}
-                  hitSlop={4}
-                >
-                  <Animated.View
-                    style={[
-                      styles.reactionChip,
-                      {
-                        backgroundColor: active ? t.deep : '#FFFFFF',
-                        borderColor: active ? t.deep : t.border,
-                        transform: [{ scale: active ? scale : 1 }],
-                      },
-                    ]}
-                  >
-                    <Text style={styles.reactionEmoji}>{r.emoji}</Text>
-                  </Animated.View>
-                </Pressable>
-              );
-            })}
+            {REACTIONS.map((r, i) => (
+              <ReactionChip
+                key={r.key}
+                testID={`${testID}-reaction-${r.key}`}
+                emoji={r.emoji}
+                active={reaction === r.key}
+                tone={tone}
+                onPress={() => hydrated && onTap(r.key)}
+                selectedBounce={reaction === r.key ? scale : undefined}
+                idleDelayMs={i * 120}
+              />
+            ))}
           </View>
           {reaction === null ? (
             <Text style={styles.reactionCaption}>Tap if this resonates 💫</Text>
@@ -743,6 +748,108 @@ function DailyBadge({
         </View>
       ) : null}
     </View>
+  );
+}
+
+// ---------- Reaction chip with hover/idle animations ----------
+const ENABLE_REACTION_IDLE_FLOAT = true;
+
+function ReactionChip({
+  emoji,
+  active,
+  tone,
+  onPress,
+  selectedBounce,
+  idleDelayMs,
+  testID,
+}: {
+  emoji: string;
+  active: boolean;
+  tone: Tone;
+  onPress: () => void;
+  selectedBounce?: Animated.Value;
+  idleDelayMs: number;
+  testID?: string;
+}) {
+  const t = tones[tone];
+  const hoverLift = useRef(new Animated.Value(0)).current; // 0..1
+  const pressScale = useRef(new Animated.Value(1)).current;
+  const idleBob = useRef(new Animated.Value(0)).current; // -1..0
+
+  // Idle bob loop — kicks in after mount + stagger
+  useEffect(() => {
+    if (!ENABLE_REACTION_IDLE_FLOAT) return;
+    let cancelled = false;
+    const loop = () => {
+      if (cancelled) return;
+      Animated.sequence([
+        Animated.timing(idleBob, {
+          toValue: 1,
+          duration: 1200,
+          useNativeDriver: true,
+        }),
+        Animated.timing(idleBob, {
+          toValue: 0,
+          duration: 1200,
+          useNativeDriver: true,
+        }),
+      ]).start(() => loop());
+    };
+    const timer = setTimeout(loop, idleDelayMs + 3000);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+      idleBob.stopAnimation();
+    };
+  }, [idleBob, idleDelayMs]);
+
+  const onHoverIn = useCallback(() => {
+    Animated.spring(hoverLift, { toValue: 1, friction: 5, tension: 140, useNativeDriver: true }).start();
+  }, [hoverLift]);
+  const onHoverOut = useCallback(() => {
+    Animated.spring(hoverLift, { toValue: 0, friction: 5, tension: 140, useNativeDriver: true }).start();
+  }, [hoverLift]);
+
+  const onPressIn = useCallback(() => {
+    Animated.spring(pressScale, { toValue: 0.92, friction: 5, tension: 200, useNativeDriver: true }).start();
+  }, [pressScale]);
+  const onPressOut = useCallback(() => {
+    Animated.spring(pressScale, { toValue: 1, friction: 5, tension: 200, useNativeDriver: true }).start();
+  }, [pressScale]);
+
+  const hoverY = hoverLift.interpolate({ inputRange: [0, 1], outputRange: [0, -3] });
+  const hoverScale = hoverLift.interpolate({ inputRange: [0, 1], outputRange: [1, 1.12] });
+  const idleY = idleBob.interpolate({ inputRange: [0, 1], outputRange: [0, -1] });
+
+  // Compose scale: press × hover × selected bounce
+  const scaleComposed = Animated.multiply(
+    Animated.multiply(pressScale, hoverScale),
+    selectedBounce ?? new Animated.Value(1),
+  );
+
+  return (
+    <Pressable
+      testID={testID}
+      onPress={onPress}
+      onHoverIn={onHoverIn}
+      onHoverOut={onHoverOut}
+      onPressIn={onPressIn}
+      onPressOut={onPressOut}
+      hitSlop={4}
+    >
+      <Animated.View
+        style={[
+          styles.reactionChip,
+          {
+            backgroundColor: active ? t.deep : '#FFFFFF',
+            borderColor: active ? t.deep : t.border,
+            transform: [{ translateY: Animated.add(hoverY, idleY) }, { scale: scaleComposed }],
+          },
+        ]}
+      >
+        <Text style={styles.reactionEmoji}>{emoji}</Text>
+      </Animated.View>
+    </Pressable>
   );
 }
 

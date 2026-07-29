@@ -52,7 +52,7 @@ export type Therapist = {
   order: number;
 };
 
-export type MoodKey = 'happy' | 'calm' | 'okay' | 'anxious' | 'sad';
+export type MoodKey = 'happy' | 'calm' | 'okay' | 'overwhelmed' | 'anxious' | 'sad';
 
 export type MoodLog = {
   id: string;
@@ -124,4 +124,33 @@ export const api = {
     }
     return (await res.json()) as { ok: boolean; action: 'set' | 'cleared' };
   },
+  saveGratitude: async (body: {
+    device_id: string;
+    text: string;
+    client_local_date: string;
+  }) => {
+    const res = await fetch(`${API_BASE}/api/gratitude`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    if (!res.ok) {
+      const t = await res.text().catch(() => '');
+      throw new Error(`API ${res.status}: ${t}`);
+    }
+    return (await res.json()) as { ok: boolean; id: string; updated: boolean };
+  },
+  listGratitude: (device_id: string, limit = 60) =>
+    request<GratitudeEntry[]>(
+      `/gratitude?device_id=${encodeURIComponent(device_id)}&limit=${limit}`,
+    ),
+};
+
+export type GratitudeEntry = {
+  id: string;
+  device_id: string;
+  text: string;
+  client_local_date: string;
+  created_at: string;
+  updated_at: string;
 };
