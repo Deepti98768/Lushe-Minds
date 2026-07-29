@@ -172,8 +172,14 @@ export default function TherapistHome({ user }: Props) {
           <Text style={styles.err}>{err}</Text>
         ) : bookings.length === 0 ? (
           <View style={[styles.empty, { backgroundColor: '#FFFFFF', borderColor: tones.lavender.border }]} testID={`therapist-empty-${tab}`}>
-            <Text style={styles.emptyEmoji}>🌷</Text>
-            <Text style={styles.emptyText}>Nothing here right now.</Text>
+            <Text style={styles.emptyEmoji}>{tab === 'upcoming' ? '🌸' : tab === 'past' ? '🌿' : '🌷'}</Text>
+            <Text style={styles.emptyText}>
+              {tab === 'upcoming'
+                ? 'No upcoming sessions — enjoy the quiet 🌿'
+                : tab === 'past'
+                ? 'No past sessions yet'
+                : 'Nothing cancelled — beautifully steady 💖'}
+            </Text>
           </View>
         ) : (
           <View style={{ gap: spacing.md, marginTop: spacing.md }}>

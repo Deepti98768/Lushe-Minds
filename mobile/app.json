@@ -1,16 +1,18 @@
 {
   "expo": {
-    "name": "mobile",
-    "slug": "mobile",
+    "name": "LUSHE MINDS",
+    "slug": "lushe-minds",
     "version": "1.0.0",
+    "description": "Psychology-backed guidance for parents, individuals, and couples.",
+    "primaryColor": "#F7CAC9",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "mobile",
+    "scheme": "lusheminds",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.emergent.mindfulindia.fpk743",
+      "bundleIdentifier": "com.lusheminds.app",
       "infoPlist": {
         "NSCameraUsageDescription": "LUSHE MINDS needs camera access so you can see your specialist during a video session.",
         "NSPhotoLibraryUsageDescription": "Send photos from your gallery in chat",
@@ -20,10 +22,10 @@
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/adaptive-icon.png",
-        "backgroundColor": "#000000"
+        "backgroundColor": "#FFF5E1"
       },
       "edgeToEdgeEnabled": true,
-      "package": "com.emergent.mindfulindia.fpk743",
+      "package": "com.lusheminds.app",
       "permissions": ["CAMERA", "READ_MEDIA_IMAGES", "RECORD_AUDIO", "MODIFY_AUDIO_SETTINGS"]
     },
     "web": {
@@ -39,7 +41,7 @@
           "image": "./assets/images/splash-image.png",
           "imageWidth": 200,
           "resizeMode": "contain",
-          "backgroundColor": "#000000"
+          "backgroundColor": "#FFF5E1"
         }
       ]
     ],

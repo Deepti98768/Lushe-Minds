@@ -1,3 +1,41 @@
+# LUSHE MINDS — Product Requirements Document
+
+## Current status (Feb 2026 — MVP build complete)
+
+**What's live end-to-end** (all working, cross-platform on native + preview web):
+- Phase 0 — Pastel color-therapy design system, verticals + services + therapists seed, read-only content APIs, welcome + service + therapist screens.
+- Phase 1 — Email + phone (mocked OTP `000000`) + dev Google sign-in; JWT auth; guest mode with `x-guest-id`; profile edit; therapist accounts pre-provisioned.
+- Phase 2 — Booking backend (availability slots, pricing matrix, Razorpay DEV mode) + full mobile booking flow (select service → duration+mode → date+slot → review → payment → success) + `My Bookings` history (Upcoming / Past / Cancelled) with Reschedule + Cancel.
+- Phase 3 — Chat backend + mobile UI: WebSocket real-time messaging, session-window enforcement (`scheduled-5min` → `scheduled+duration+15min`), image sharing, read receipts, typing indicator, auto-reconnect.
+- Phase 4 — Voice + video calls via Jitsi Meet WebView (mobile) / iframe (web preview). Voice mode = audio-only; video = full camera. Session URL generated server-side; window rules mirror chat.
+- Phase 5 — Reviews & ratings (star + text, one per booking, editable 7 days). Public rating summary aggregated per therapist and inlined on `/api/therapists` + surfaced as `⭐ 4.8` chips. Therapist dashboard `Decline` flow with reason picker + auto-full-refund + chat-thread auto-close.
+- Self-Care library — mood tracker, gratitude journal, kindness journey, daily nuggets.
+
+**Still in DEV MODE** (each auto-flips to LIVE the moment its env var is set — see `/app/GETTING_STARTED_KEYS.md`):
+- **Razorpay payments** — fake `order_dev_*` orders + magic-success signature `dev_success`. Flip via `RAZORPAY_KEY_ID` + `RAZORPAY_KEY_SECRET` in `/app/backend/.env`.
+- **Phone OTP** — magic `000000` always succeeds. Flip by wiring MSG91 (Section 3 of the launch kit) — small ~1h developer task at `/app/backend/auth.py::send_otp_sms()`.
+- **Google Sign-In** — `POST /api/auth/dev/google` accepts any email. Flip via `GOOGLE_CLIENT_ID` in `/app/backend/.env`.
+
+**Production-ready as-is** (no keys needed):
+- Voice/video calls via Jitsi Meet public server (`meet.jit.si`) — free, no signup.
+- MongoDB, JWT auth, WebSockets, chat + image uploads, reviews, ratings, self-care library.
+
+**Deferred to future updates** (not blocking launch):
+- Push notifications (session start, new chat, new review) — needs Expo push tokens + FCM/APNs setup.
+- Therapist responses to client reviews.
+- Admin moderation panel for reviews.
+- In-app `Change Password` screen (workaround: Appendix A of the launch kit).
+- Razorpay refund API call (currently only flags refund_amount_paise in DB — see Section 2.7 of the launch kit).
+- Presence detection during Jitsi calls (auto-hide `Waiting for peer` chip when peer joins — needs Jitsi IFrame API).
+- User account deletion endpoint (DPDP Act compliance).
+
+**Publish prep done in Phase 6**:
+- `app.json` branding: `name: "LUSHE MINDS"`, `slug: lushe-minds`, `scheme: lusheminds`, bundle ID/package `com.lusheminds.app`, `primaryColor: "#F7CAC9"` (blush deep), splash + adaptive-icon background switched to cream `#FFF5E1` for warmth.
+- Backend `.env` reformatted with commented slots for `GOOGLE_CLIENT_ID`, `RAZORPAY_KEY_ID/SECRET`, `OTP_PROVIDER + MSG91_*` — all empty by default so DEV MODE stays on.
+- `/app/GETTING_STARTED_KEYS.md` — comprehensive non-technical launch guide covering all 5 sections + 3 appendices.
+
+---
+
 # LUSHE MINDS — Phase 0 (Design System + Seed Data)
 
 ## Product
