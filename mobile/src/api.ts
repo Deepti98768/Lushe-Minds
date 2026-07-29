@@ -247,6 +247,8 @@ export type Booking = {
   amount_inr_display: string;
   can_cancel: boolean;
   can_reschedule: boolean;
+  // Present only when the booking is fetched via role_view=therapist
+  client_display_name?: string;
 };
 
 export type CreateBookingBody = {

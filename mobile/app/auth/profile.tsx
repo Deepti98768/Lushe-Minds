@@ -219,7 +219,7 @@ export default function ProfileScreen() {
               maxLength={80}
             />
 
-            {/* Read-only identifiers */}
+          {/* Read-only identifiers */}
             <Text style={[styles.sectionEyebrow, { marginTop: spacing.md }]}>SIGN-IN DETAILS</Text>
             {user.email ? (
               <View style={styles.readRow} testID="profile-email">
@@ -296,6 +296,29 @@ export default function ProfileScreen() {
               )}
             </Pressable>
           </View>
+
+          {/* My Bookings quick link */}
+          <Pressable
+            testID="profile-my-bookings"
+            onPress={() => router.push('/profile/bookings' as any)}
+            style={({ pressed }) => [
+              styles.linkRow,
+              {
+                backgroundColor: tones.peach.base,
+                borderColor: tones.peach.deep,
+                transform: [{ scale: pressed ? 0.99 : 1 }],
+              },
+            ]}
+          >
+            <View style={[styles.linkRowIcon, { backgroundColor: tones.peach.wash, borderColor: tones.peach.deep }]}>
+              <Ionicons name="calendar-outline" size={18} color={colors.ink} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.linkRowTitle}>My Bookings</Text>
+              <Text style={styles.linkRowSub}>View sessions · cancel · reschedule</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={colors.ink} />
+          </Pressable>
 
           {/* Sign out */}
           <Pressable
@@ -452,7 +475,7 @@ const styles = StyleSheet.create({
   },
   primaryText: { fontFamily: font.bold, fontSize: 15, color: colors.ink },
   signoutBtn: {
-    marginTop: spacing.lg,
+    marginTop: spacing.md,
     paddingVertical: 14,
     borderRadius: radius.pill,
     borderWidth: 1,
@@ -462,6 +485,22 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   signoutText: { fontFamily: font.bold, fontSize: 14, color: '#B04747' },
+  linkRow: {
+    marginTop: spacing.lg,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    padding: spacing.md,
+    borderRadius: radius.xl,
+    borderWidth: 1,
+    ...shadow.soft,
+  },
+  linkRowIcon: {
+    width: 40, height: 40, borderRadius: 20, borderWidth: 1,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  linkRowTitle: { fontFamily: font.extrabold, fontSize: 15, color: colors.ink },
+  linkRowSub: { fontFamily: font.semibold, fontSize: 12, color: colors.ink, opacity: 0.7, marginTop: 2 },
   skipBtn: { marginTop: spacing.md, paddingVertical: 12, alignItems: 'center' },
   skipText: {
     fontFamily: font.semibold,

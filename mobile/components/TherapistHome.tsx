@@ -1,27 +1,57 @@
-import React from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useCallback, useEffect, useState } from 'react';
+import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 
-import { AuthUser } from '@/src/api';
-import { tones, colors, spacing, font, radius, shadow } from '@/src/theme';
+import { api, AuthUser, Booking } from '@/src/api';
+import { formatIstFull, modeEmoji, modeLabel } from '@/src/bookingUtils';import { tones, colors, spacing, font, radius, shadow } from '@/src/theme';
+
+type Tab = 'upcoming' | 'past' | 'cancelled';
+const TABS: Tab[] = ['upcoming', 'past', 'cancelled'];
+const TAB_LABEL: Record<Tab, string> = { upcoming: 'Upcoming', past: 'Past', cancelled: 'Cancelled' };
 
 type Props = { user: AuthUser };
 
-const UPCOMING = [
-  { emoji: '📅', title: 'Session calendar', body: 'View, accept, and reschedule client bookings.' },
-  { emoji: '💬', title: 'Client chat', body: 'Reply to messages from clients between sessions.' },
-  { emoji: '📁', title: 'Client notes', body: 'Private, encrypted notes with structured templates.' },
-  { emoji: '💳', title: 'Payouts & earnings', body: 'Track sessions billed and next payout date.' },
-];
+function labelForClient(b: Booking): string {
+  if (b.client_display_name) return b.client_display_name;
+  const initial = (b.user_id.replace(/[^a-zA-Z0-9]/g, '').slice(-1) || 'X').toUpperCase();
+  return `Client ${initial}.`;
+}
 
 export default function TherapistHome({ user }: Props) {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const initial = (user.first_name?.[0] ?? '').toUpperCase() || '🌷';
   const fullName = `${user.first_name}${user.last_name ? ' ' + user.last_name : ''}`.trim();
+
+  const [tab, setTab] = useState<Tab>('upcoming');
+  const [bookings, setBookings] = useState<Booking[]>([]);
+  const [busy, setBusy] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+
+  const load = useCallback(
+    async (t: Tab, pull = false) => {
+      if (pull) setRefreshing(true); else setBusy(true);
+      setErr(null);
+      try {
+        const res = await api.listBookings({ role_view: 'therapist', tab: t });
+        setBookings(res.bookings);
+      } catch (e: any) {
+        setErr(e?.message ?? 'Could not load your bookings');
+      } finally {
+        setBusy(false);
+        setRefreshing(false);
+      }
+    },
+    [],
+  );
+
+  useEffect(() => {
+    load(tab);
+  }, [tab, load]);
 
   return (
     <LinearGradient
@@ -38,8 +68,9 @@ export default function TherapistHome({ user }: Props) {
           paddingBottom: spacing.xxl,
         }}
         showsVerticalScrollIndicator={false}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => load(tab, true)} tintColor={colors.ink} />}
       >
-        {/* Brand + avatar */}
+        {/* Brand */}
         <View style={styles.brandRow}>
           <View style={[styles.brandDot, { backgroundColor: tones.lavender.deep }]} />
           <Text style={styles.wordmark} numberOfLines={1} adjustsFontSizeToFit>
@@ -54,86 +85,88 @@ export default function TherapistHome({ user }: Props) {
             <Text style={styles.avatarInitials}>{initial}</Text>
           </Pressable>
         </View>
-
         <Text style={styles.slogan}>Practitioner workspace · early preview</Text>
 
-        {/* Greeting card */}
-        <View
-          style={[
-            styles.greetingCard,
-            { backgroundColor: tones.lavender.base, borderColor: tones.lavender.deep },
-          ]}
-        >
-          <Text style={styles.hello}>Welcome back,</Text>
-          <Text style={styles.name} testID="therapist-greeting-name">
-            {fullName || 'Specialist'}
-          </Text>
-          <Text style={styles.greetingBody}>
-            Your full therapist workspace is on the way. In the meantime, you can still browse
-            services, specialists, and self-care exactly as clients see them.
-          </Text>
+        {/* Greeting */}
+        <Text style={styles.greeting} testID="therapist-greeting-name">
+          Welcome, {fullName || 'Specialist'} 🌸
+        </Text>
+        <Text style={styles.greetingSub}>Your upcoming sessions</Text>
+
+        {/* Preview banner */}
+        <View style={[styles.banner, { backgroundColor: tones.dustyLilac.base, borderColor: tones.dustyLilac.deep }]}>
+          <Ionicons name="sparkles-outline" size={16} color={colors.ink} />
+          <Text style={styles.bannerText}>Full workspace with session tools coming in the next update ✨</Text>
         </View>
 
-        {/* Coming soon list */}
-        <Text style={styles.eyebrow}>COMING IN PHASE 6</Text>
-        <View style={{ gap: spacing.sm, marginTop: spacing.sm }}>
-          {UPCOMING.map((item) => (
-            <View
-              key={item.title}
-              style={[
-                styles.upcomingRow,
-                { backgroundColor: '#FFFFFF', borderColor: tones.lavender.border },
-              ]}
-              testID={`therapist-upcoming-${item.title.toLowerCase().replace(/\s+/g, '-')}`}
-            >
-              <View
+        {/* Tabs */}
+        <View style={styles.tabsRow} testID="therapist-tabs">
+          {TABS.map((t) => {
+            const active = tab === t;
+            return (
+              <Pressable
+                key={t}
+                testID={`therapist-tab-${t}`}
+                onPress={() => setTab(t)}
                 style={[
-                  styles.upcomingEmojiBubble,
-                  { backgroundColor: tones.lavender.wash, borderColor: tones.lavender.deep },
+                  styles.tabPill,
+                  {
+                    backgroundColor: active ? tones.lavender.base : '#FFFFFF',
+                    borderColor: active ? tones.lavender.deep : tones.lavender.border,
+                  },
                 ]}
               >
-                <Text style={styles.upcomingEmoji}>{item.emoji}</Text>
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.upcomingTitle}>{item.title}</Text>
-                <Text style={styles.upcomingBody}>{item.body}</Text>
-              </View>
-              <Ionicons name="hourglass-outline" size={16} color={colors.mist} />
-            </View>
-          ))}
+                <Text style={[styles.tabPillText, active && { fontFamily: font.extrabold }]}>{TAB_LABEL[t]}</Text>
+              </Pressable>
+            );
+          })}
         </View>
 
-        {/* Quick nav */}
-        <Text style={[styles.eyebrow, { marginTop: spacing.xl }]}>QUICK LOOK</Text>
-        <View style={styles.quickRow}>
-          <Pressable
-            testID="therapist-quick-services"
-            onPress={() => router.push('/(tabs)/services')}
-            style={[styles.quickCard, { backgroundColor: tones.mint.base, borderColor: tones.mint.deep }]}
-          >
-            <Text style={styles.quickEmoji}>🌿</Text>
-            <Text style={styles.quickTitle}>Services</Text>
-          </Pressable>
-          <Pressable
-            testID="therapist-quick-specialists"
-            onPress={() => router.push('/(tabs)/specialists')}
-            style={[styles.quickCard, { backgroundColor: tones.blush.base, borderColor: tones.blush.deep }]}
-          >
-            <Text style={styles.quickEmoji}>💗</Text>
-            <Text style={styles.quickTitle}>Specialists</Text>
-          </Pressable>
-          <Pressable
-            testID="therapist-quick-selfcare"
-            onPress={() => router.push('/(tabs)/selfcare')}
-            style={[styles.quickCard, { backgroundColor: tones.dustyLilac.base, borderColor: tones.dustyLilac.deep }]}
-          >
-            <Text style={styles.quickEmoji}>🪷</Text>
-            <Text style={styles.quickTitle}>Self Care</Text>
-          </Pressable>
-        </View>
+        {/* List */}
+        {busy ? (
+          <ActivityIndicator style={{ marginTop: spacing.xl }} color={colors.ink} />
+        ) : err ? (
+          <Text style={styles.err}>{err}</Text>
+        ) : bookings.length === 0 ? (
+          <View style={[styles.empty, { backgroundColor: '#FFFFFF', borderColor: tones.lavender.border }]} testID={`therapist-empty-${tab}`}>
+            <Text style={styles.emptyEmoji}>🌷</Text>
+            <Text style={styles.emptyText}>Nothing here right now.</Text>
+          </View>
+        ) : (
+          <View style={{ gap: spacing.md, marginTop: spacing.md }}>
+            {bookings.map((b) => (
+              <View
+                key={b.id}
+                testID={`therapist-booking-${b.id}`}
+                style={[styles.card, { backgroundColor: '#FFFFFF', borderColor: tones.lavender.border }]}
+              >
+                <View style={styles.cardHeaderRow}>
+                  <Text style={styles.cardTitle} numberOfLines={2}>
+                    {b.service_title}
+                  </Text>
+                  <View style={[styles.statusPill, { backgroundColor: tones.sage.base, borderColor: tones.sage.deep }]}>
+                    <Text style={styles.statusText}>
+                      {b.status === 'confirmed' ? 'Confirmed' : b.status.replace('_', ' ')}
+                    </Text>
+                  </View>
+                </View>
+                <Text style={styles.cardSub}>👤  {labelForClient(b)}</Text>
+                <View style={styles.cardMetaRow}>
+                  <Ionicons name="calendar-outline" size={14} color={colors.ink} />
+                  <Text style={styles.cardMetaText}>{formatIstFull(b.scheduled_at_iso)}</Text>
+                </View>
+                <View style={styles.cardMetaRow}>
+                  <Text style={styles.cardMetaText}>
+                    {modeEmoji(b.mode)} {modeLabel(b.mode)} · {b.duration_min} min
+                  </Text>
+                </View>
+              </View>
+            ))}
+          </View>
+        )}
 
         <Text style={styles.footNote}>
-          Nothing to action just yet — bookings, chat, and notes arrive in Phase 6.
+          Read-only for now — no accept/reject buttons yet. Coming in Phase 6.
         </Text>
       </ScrollView>
     </LinearGradient>
@@ -143,104 +176,38 @@ export default function TherapistHome({ user }: Props) {
 const styles = StyleSheet.create({
   brandRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: 6 },
   brandDot: { width: 16, height: 16, borderRadius: 999 },
-  wordmark: {
-    fontFamily: font.extrabold,
-    fontSize: 26,
-    letterSpacing: 3,
-    color: colors.ink,
-    flexShrink: 1,
-  },
+  wordmark: { fontFamily: font.extrabold, fontSize: 26, letterSpacing: 3, color: colors.ink, flexShrink: 1 },
   avatarCircle: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
+    width: 40, height: 40, borderRadius: 20, borderWidth: 1, alignItems: 'center', justifyContent: 'center',
   },
   avatarInitials: { fontFamily: font.extrabold, fontSize: 16, color: colors.ink },
-  slogan: {
-    fontFamily: font.semibold,
-    fontSize: 12,
-    color: colors.mist,
-    marginLeft: spacing.md + 8,
-    marginBottom: spacing.lg,
+  slogan: { fontFamily: font.semibold, fontSize: 12, color: colors.mist, marginLeft: spacing.md + 8, marginBottom: spacing.lg },
+  greeting: { fontFamily: font.extrabold, fontSize: 24, color: colors.ink },
+  greetingSub: { fontFamily: font.semibold, fontSize: 13, color: colors.ink, opacity: 0.75, marginTop: 4 },
+
+  banner: {
+    marginTop: spacing.lg, padding: 12, borderRadius: radius.lg, borderWidth: 1,
+    flexDirection: 'row', alignItems: 'center', gap: 8,
   },
-  greetingCard: {
-    borderRadius: radius.xl,
-    borderWidth: 1,
-    padding: spacing.lg,
-    marginBottom: spacing.xl,
-    ...shadow.soft,
-  },
-  hello: { fontFamily: font.semibold, fontSize: 13, color: colors.mist, letterSpacing: 0.4 },
-  name: {
-    fontFamily: font.extrabold,
-    fontSize: 24,
-    color: colors.ink,
-    marginTop: 2,
-    marginBottom: spacing.sm,
-  },
-  greetingBody: {
-    fontFamily: font.regular,
-    fontSize: 14,
-    lineHeight: 20,
-    color: colors.ink,
-    opacity: 0.85,
-  },
-  eyebrow: {
-    fontFamily: font.bold,
-    fontSize: 11,
-    letterSpacing: 1.8,
-    color: colors.mist,
-  },
-  upcomingRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    padding: spacing.md,
-  },
-  upcomingEmojiBubble: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  upcomingEmoji: { fontSize: 18, lineHeight: 22 },
-  upcomingTitle: { fontFamily: font.bold, fontSize: 14, color: colors.ink },
-  upcomingBody: {
-    fontFamily: font.regular,
-    fontSize: 12,
-    lineHeight: 17,
-    color: colors.ink,
-    opacity: 0.75,
-    marginTop: 2,
-  },
-  quickRow: {
-    flexDirection: 'row',
-    gap: spacing.sm,
-    marginTop: spacing.sm,
-  },
-  quickCard: {
-    flex: 1,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    padding: spacing.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: 84,
-  },
-  quickEmoji: { fontSize: 24, lineHeight: 28 },
-  quickTitle: { fontFamily: font.bold, fontSize: 13, color: colors.ink, marginTop: 4 },
-  footNote: {
-    marginTop: spacing.xl,
-    fontFamily: font.regular,
-    fontSize: 12,
-    color: colors.mist,
-    textAlign: 'center',
-  },
+  bannerText: { flex: 1, fontFamily: font.semibold, fontSize: 12, color: colors.ink },
+
+  tabsRow: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.lg },
+  tabPill: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, borderWidth: 1 },
+  tabPillText: { fontFamily: font.bold, fontSize: 12, color: colors.ink },
+
+  err: { marginTop: spacing.xl, fontFamily: font.semibold, color: '#B04747' },
+  empty: { marginTop: spacing.xl, borderRadius: radius.xl, borderWidth: 1, padding: spacing.xl, alignItems: 'center', ...shadow.soft },
+  emptyEmoji: { fontSize: 32, lineHeight: 36 },
+  emptyText: { fontFamily: font.semibold, fontSize: 14, color: colors.ink, opacity: 0.75, marginTop: 6, textAlign: 'center' },
+
+  card: { borderRadius: radius.xl, borderWidth: 1, padding: spacing.md, ...shadow.soft },
+  cardHeaderRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: spacing.sm },
+  cardTitle: { flex: 1, fontFamily: font.extrabold, fontSize: 15, color: colors.ink, lineHeight: 20 },
+  statusPill: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, borderWidth: 1 },
+  statusText: { fontFamily: font.bold, fontSize: 10, color: colors.ink },
+  cardSub: { fontFamily: font.semibold, fontSize: 13, color: colors.ink, opacity: 0.75, marginTop: 2 },
+  cardMetaRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 6 },
+  cardMetaText: { fontFamily: font.semibold, fontSize: 12, color: colors.ink },
+
+  footNote: { marginTop: spacing.xl, fontFamily: font.regular, fontSize: 12, color: colors.mist, textAlign: 'center' },
 });

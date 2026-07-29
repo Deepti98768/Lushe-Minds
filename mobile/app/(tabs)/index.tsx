@@ -23,6 +23,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import PastelCard from '@/components/PastelCard';
 import TherapistHome from '@/components/TherapistHome';
+import UpcomingBookingCard from '@/components/UpcomingBookingCard';
 import { tones, Tone, colors, spacing, font, radius, shadow } from '@/src/theme';
 import { api, DailyContent, DailyItemType, MoodKey, ReactionKind } from '@/src/api';
 import { useAuth } from '@/src/auth';
@@ -639,6 +640,9 @@ function ClientHome() {
               Small daily check-ins build big self-awareness.
             </Text>
           </View>
+
+          {/* ------------------ Upcoming session (only when signed-in client has one) ------------------ */}
+          <UpcomingBookingCard pulseNonce={pulseNonce} />
 
           {/* ------------------ Daily wellness cards ------------------ */}
           <View onLayout={(e) => setDailyCardY(e.nativeEvent.layout.y)}>

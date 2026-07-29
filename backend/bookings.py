@@ -126,6 +126,22 @@ async def _therapist_lookup(db) -> dict[str, dict]:
     return {d["id"]: d for d in docs}
 
 
+async def _client_name_lookup(db, user_ids: list[str]) -> dict[str, dict]:
+    """Return {user_id: {'first_name', 'last_initial'}} — used by therapist view."""
+    if not user_ids:
+        return {}
+    out: dict[str, dict] = {}
+    async for u in db.users.find(
+        {"id": {"$in": list(set(user_ids))}}, {"_id": 0, "id": 1, "first_name": 1, "last_name": 1}
+    ):
+        ln = (u.get("last_name") or "").strip()
+        out[u["id"]] = {
+            "first_name": (u.get("first_name") or "").strip() or "Client",
+            "last_initial": (ln[0].upper() + ".") if ln else "",
+        }
+    return out
+
+
 async def _load_availability(db, therapist_id: str) -> dict:
     doc = await db.therapist_availability.find_one({"therapist_id": therapist_id}, {"_id": 0})
     if not doc:
@@ -419,7 +435,16 @@ def build_bookings_router(db_getter: Callable[[], Any]) -> APIRouter:
 
         docs = await db.bookings.find(q, {"_id": 0}).sort("scheduled_at_iso", -1).to_list(200)
         therapist_lookup = await _therapist_lookup(db)
-        return {"bookings": [_enrich(d, therapist_lookup) for d in docs]}
+        enriched = [_enrich(d, therapist_lookup) for d in docs]
+        if role_view == "therapist":
+            client_lookup = await _client_name_lookup(db, [d["user_id"] for d in docs])
+            for row in enriched:
+                cl = client_lookup.get(row["user_id"], {"first_name": "Client", "last_initial": ""})
+                masked = cl["first_name"]
+                if cl["last_initial"]:
+                    masked = f"{masked} {cl['last_initial']}"
+                row["client_display_name"] = masked
+        return {"bookings": enriched}
 
     # ---- get single booking ----
     @router.get("/bookings/upcoming/next")

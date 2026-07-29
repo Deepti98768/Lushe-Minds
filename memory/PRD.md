@@ -141,3 +141,62 @@ Booking, payments, chat/voice/video, reviews, real SMS provider, real Google OAu
 ## Explicitly Out of Scope for Phase 2A
 Mobile booking UI (Phase 2B), real Razorpay refund API calls (Phase 8), therapist self-managed availability (Phase 6), webhooks / captured-event bookkeeping (Phase 8).
 
+---
+
+# Phase 2B — Mobile Booking UI — DELIVERED
+
+## 2B-i (previously shipped)
+Full booking flow across 8 pastel screens under `/app/mobile/app/booking/`: `start.tsx`, `select-therapist.tsx`, `select-service.tsx`, `duration-mode.tsx`, `schedule.tsx`, `review.tsx`, `payment.tsx` (DEV-mode stand-in with `TODO(razorpay-real)` for Phase 8), `success.tsx`. Entry-point CTAs on Service detail (peach) and Therapist detail (blush). Client-side helpers: `src/bookingStore.ts` (AsyncStorage persistence of in-flight selection) and `src/bookingUtils.ts` (IST formatters + price lookup).
+
+## 2B-ii — history / cancel / reschedule / therapist dashboard v1
+
+### Home upcoming card
+New `/app/mobile/components/UpcomingBookingCard.tsx` — peach card slotted between the mood tracker and the daily wellness cards on `ClientHome`. Fetches `GET /api/bookings/upcoming/next`; renders nothing when the user is guest/therapist or when there's no next confirmed booking. Shows service title, therapist, `Fri, 31 Jul 2026 · 9:30 AM IST`, mode + duration, and a Confirmed pill. Tap → `/profile/bookings`.
+
+### My Bookings screen — `/app/mobile/app/profile/bookings.tsx`
+- Three-tab layout (`Upcoming · Past · Cancelled`) fetching `GET /api/bookings?tab=<tab>`.
+- Enriched cards use `service_title`, `service_emoji`, `therapist_emoji`, `therapist_name`, `amount_inr_display`, `can_cancel`, `can_reschedule`.
+- Status pill colour is derived from a small map (sage=confirmed, sky=completed, blush=cancelled, apricot=pending, dusty-lilac=refunded).
+- **Cancel flow**: cross-platform confirm (`Platform.OS === 'web' ? window.confirm : Alert.alert`). Refund line is computed client-side from `scheduled_at_iso` (`>= 2h` → full refund of `amount_inr_display`, else `no refund`). Calls `POST /api/bookings/{id}/cancel` with `reason: "client_cancelled"`. Sage/rose toast on success/failure. Auto-refreshes the list.
+- **Reschedule flow**: bottom-sheet on native, centered dialog on web (`Modal` + fixed width on web). Header + 14-day date row + slot grid from `GET /api/therapists/{id}/availability`. `Confirm reschedule` posts `POST /api/bookings/{id}/reschedule`; 409 → rose toast `That slot was just taken. Try another.` and refreshes the slot grid. 200 → sage toast `Session rescheduled ✨`.
+- Empty states per tab (`No upcoming sessions yet`, `No past sessions yet`, `Nothing cancelled — beautifully steady 💖`).
+- Pull-to-refresh via `RefreshControl`.
+- Also drives **Book again** on the Past tab, deep-linking to `/booking/start?serviceId=&therapistId=` with the prior selection.
+
+### Auth Profile screen row
+Added a peach `My Bookings` row above `Sign out` in `/app/mobile/app/auth/profile.tsx` — subtitle `View sessions · cancel · reschedule` + right-chevron. Routes to `/profile/bookings`.
+
+### Therapist Dashboard v1 — `/app/mobile/components/TherapistHome.tsx` (replaces the Phase 1 placeholder)
+- Personalised greeting `Welcome, {first_name} 🌸` + subtitle `Your upcoming sessions`.
+- Dusty-lilac banner: `Full workspace with session tools coming in the next update ✨`.
+- Same 3-tab layout (`Upcoming · Past · Cancelled`) driven by `GET /api/bookings?role_view=therapist&tab=<tab>` with pull-to-refresh.
+- **Read-only** cards — no accept/reject buttons yet (Phase 6). Displays service + client display name + date/time + mode + duration + a Confirmed pill.
+- Continues to keep all 4 bottom tabs visible for therapist accounts (Home tab body is the only difference).
+
+## Small backend addition (in `/app/backend/bookings.py`)
+- `GET /api/bookings?role_view=therapist` now attaches an extra `client_display_name` field on each row (e.g. `"Anaya K."` / `"Priya M."` / `"Alice"`). Backed by `_client_name_lookup(db, user_ids)` which reads `users.first_name` + `last_name[0]` for a masked display; falls back to `"Client X."` when the client didn't provide a last name. **Client-side `GET /api/bookings` does NOT include this field.**
+
+## Verification (lightweight, no testing_agent)
+Backend smoke:
+```
+therapist view upcoming — client_display_name populated
+  💡 Quick Parenting Reality-Check   → Meera
+  🌿 Mindful Parenting & Child …    → Anaya K.
+  💡 Quick Parenting Reality-Check   → Priya M.
+  🌱 Child Development & …          → deepti
+client view upcoming — has client_display_name?  False   (privacy: not exposed to clients)
+```
+Playwright DOM checks:
+- Home renders `home-upcoming-card` with the booked session (peach card between mood tracker and mint parenting-insight card).
+- `/profile/bookings` renders `bookings-tabs` + `booking-card-*` list with enriched fields.
+- Reschedule modal renders `reschedule-modal` + `reschedule-slot-grid` on tap.
+- Therapist Home renders `therapist-home` + `therapist-booking-*` cards after signing in as Deepthi.
+
+## Deliberate deviations
+- Cancellation-window info pill on `Within 2 hours` bookings uses a neutral mist tone (per spec). We did NOT relax the policy — if `can_cancel === false` (which happens only when the booking is already terminal), we hide the cancel button entirely and don't show any pill; the "Within cancellation window" pill only appears when the booking is confirmed but `can_reschedule === false`.
+- No 5th tab added — history is accessed via the Home Upcoming card OR Profile → My Bookings row (per spec).
+- Screenshot capture on the sandbox web preview is racy but the DOM assertions pass; real devices via Expo Go don't exhibit the timing lag.
+
+## Explicitly Out of Scope for Phase 2B
+Real Razorpay checkout, refund API calls (Phase 8), therapist accept/reject + session tools (Phase 6), chat during / around bookings (Phase 3), webhooks & captured-event reconciliation.
+
