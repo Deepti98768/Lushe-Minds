@@ -25,6 +25,11 @@ from auth import (
     seed_therapist_users,
     THERAPIST_USER_SEEDS,
 )
+from bookings import (
+    build_bookings_router,
+    ensure_booking_indexes,
+    seed_therapist_availability,
+)
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
@@ -44,6 +49,7 @@ app = FastAPI(
 app.state.db = db
 api_router = APIRouter(prefix="/api")
 api_router.include_router(build_auth_router(lambda: db))
+api_router.include_router(build_bookings_router(lambda: db))
 
 
 # ---------- Pydantic response models ----------
@@ -500,6 +506,13 @@ async def on_startup():
         logger.info("==================================")
     except Exception as e:
         logger.exception("Auth setup failed: %s", e)
+    try:
+        await ensure_booking_indexes(db)
+        avail_created = await seed_therapist_availability(db)
+        if avail_created:
+            logger.info("Therapist availability seeded: %s", avail_created)
+    except Exception as e:
+        logger.exception("Booking setup failed: %s", e)
 
 
 @app.on_event("shutdown")

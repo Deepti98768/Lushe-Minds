@@ -95,3 +95,49 @@ No auth, no booking, no payments, no chat/voice/video, no reviews. These belong 
 ## Explicitly Out of Scope for Phase 1
 Booking, payments, chat/voice/video, reviews, real SMS provider, real Google OAuth client, full therapist workspace. Reserved for Phases 2, 3, 6, 8.
 
+---
+
+# Phase 2A — Booking Backend + Razorpay (dev mode) — DELIVERED
+
+## Design goals
+- Every booking is a **scheduled** session (no instant sessions in this phase).
+- Payments run through Razorpay in **DEV mode** by default: fake `order_dev_*` order ids + magic-success signature. Real keys plug in via env vars in Phase 8 (no code change).
+- Server is the sole authority on price (`amount_paise` looked up from seeded services, client-supplied amount is ignored).
+- Cancellation policy: free cancel ≥ 2h before session; after that, cancel still allowed but `refund_amount_paise = 0`. Actual Razorpay refund API calls are deferred to Phase 8.
+
+## New collections
+- `bookings` — full lifecycle (`pending_payment → confirmed → in_progress → completed | cancelled | payment_failed | refunded`). Indexes: `user_id`, `therapist_id`, `status`, compound `(therapist_id, scheduled_at_iso)`.
+- `therapist_availability` — one doc per therapist. Weekly schedule (mon–sun windows), slot granularity, buffer. Seeded on startup for both therapists with `09:00–21:00` daily and `slot_granularity_min = 30`.
+
+## New endpoints (all under `/api`)
+- `GET  /api/therapists/{therapist_id}/availability?date=YYYY-MM-DD&duration_min=15|30|45|60` — returns bookable IST slots for that day. Filters out past / <15min-lead slots and any that overlap an active booking.
+- `POST /api/bookings` (client-only Bearer) — creates a `pending_payment` booking, calls Razorpay `create_order` (DEV or real), returns `{ booking, razorpay: { key_id, order_id, amount_paise, currency, prefill, is_dev_mode } }`.
+- `POST /api/bookings/{id}/verify-payment` — verifies the Razorpay signature (or accepts `dev_success` / `order_dev_*` in DEV mode) and flips status to `confirmed`.
+- `GET  /api/bookings?role_view=client|therapist&tab=upcoming|past|cancelled` — enriched list (adds `service_title`, `service_emoji`, `therapist_name`, `therapist_emoji`, `amount_inr_display`, `can_cancel`, `can_reschedule`).
+- `GET  /api/bookings/{id}` — single enriched booking; client OR the assigned therapist may fetch.
+- `POST /api/bookings/{id}/cancel` — applies the 2-hour refund policy, stores `refund_amount_paise` intent for later processing.
+- `POST /api/bookings/{id}/reschedule` — new slot must be inside availability, not overlapping, and current scheduled_at must be ≥ 2h away.
+
+## Razorpay module (`/app/backend/razorpay_client.py`)
+- `is_dev_mode()` — True when `RAZORPAY_KEY_ID` or `RAZORPAY_KEY_SECRET` are empty (current default).
+- `public_key_id()` — returns `"DEV"` in dev mode, else the real key id (safe to ship to mobile).
+- `create_order(amount_paise, receipt, notes)` — returns `order_dev_<hex>` in dev; delegates to `razorpay.Client(...).order.create({...})` in real mode.
+- `verify_signature(order_id, payment_id, signature)` — True when `order_id` starts with `order_dev_` OR `signature == "dev_success"`; else delegates to `razorpay.Utility.verify_payment_signature`.
+- **Flip to real mode:** populate the two env vars in `/app/backend/.env` and restart backend. No code change required.
+
+## Pricing helper (`/app/backend/pricing.py`)
+- `get_price_paise(service_id, duration_min, mode)` — server-authoritative lookup against the same seed used in Phase 0. All amounts are stored in **paise** (₹1 = 100 paise).
+
+## Verification transcript summary (all 8 scenarios PASS)
+1. Availability for `deepthi_santosh` tomorrow (30 min) → 24 slots from `9:00 AM` to `8:30 PM` inclusive (last slot starts 20:30 IST).
+2. Client email signup → `POST /bookings` → `status='pending_payment'`, `amount_paise=159900` (₹1,599 for `mindful_parenting_child_behavior/30min/voice`), `order_id` prefixed `order_dev_`, `is_dev_mode: true`.
+3. `POST /bookings/{id}/verify-payment` with `razorpay_signature: "dev_success"` → status transitions to `confirmed`.
+4. Availability re-check → previously-booked 10:00 IST slot removed (24 → 23). Non-overlapping 9:30 slot still visible.
+5. Cancel >2h out → `refund_amount_paise = amount_paise` (full refund flagged). Cancel <2h out → `refund_amount_paise = 0` (per policy).
+6. Reschedule to open slot → 200. Reschedule into a taken slot → 409.
+7. `GET /bookings?tab=upcoming` as client returns own booking with `service_title / therapist_name / amount_inr_display / can_cancel / can_reschedule`. As therapist (`deepthi`) with `role_view=therapist` returns both booked clients.
+8. Race: two clients POST for the same therapist+slot back-to-back → first 200, second 409.
+
+## Explicitly Out of Scope for Phase 2A
+Mobile booking UI (Phase 2B), real Razorpay refund API calls (Phase 8), therapist self-managed availability (Phase 6), webhooks / captured-event bookkeeping (Phase 8).
+
