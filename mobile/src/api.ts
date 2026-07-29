@@ -31,8 +31,8 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
 async function postJson<T>(path: string, body: unknown, extra?: RequestInit): Promise<T> {
   return request<T>(path, {
-    ...extra,
     method: 'POST',
+    ...extra,
     headers: { 'Content-Type': 'application/json', ...(extra?.headers ?? {}) },
     body: JSON.stringify(body),
   });

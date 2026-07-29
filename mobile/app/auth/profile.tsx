@@ -10,8 +10,7 @@ import {
   Text,
   TextInput,
   View,
-} from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+} from 'react-native';import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -78,26 +77,31 @@ export default function ProfileScreen() {
   }, [user, dirty, firstName, lastName, interest, refresh]);
 
   const confirmSignOut = useCallback(() => {
-    Alert.alert(
-      'Sign out?',
-      "You'll return to guest mode. Your saved journey stays safe and will come back when you sign in.",
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Sign out',
-          style: 'destructive',
-          onPress: async () => {
-            setSigningOut(true);
-            try {
-              await signOut();
-            } finally {
-              setSigningOut(false);
-              router.replace('/(tabs)');
-            }
-          },
-        },
-      ],
-    );
+    const doSignOut = async () => {
+      setSigningOut(true);
+      try {
+        await signOut();
+      } finally {
+        setSigningOut(false);
+        router.replace('/(tabs)');
+      }
+    };
+
+    const message =
+      "You'll return to guest mode. Your saved journey stays safe and will come back when you sign in.";
+
+    // On web, Alert.alert only renders the message + a single "OK" — the
+    // destructive callback never fires. Use window.confirm as a fallback.
+    if (Platform.OS === 'web') {
+      const ok = typeof window !== 'undefined' && window.confirm(`Sign out?\n\n${message}`);
+      if (ok) void doSignOut();
+      return;
+    }
+
+    Alert.alert('Sign out?', message, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Sign out', style: 'destructive', onPress: doSignOut },
+    ]);
   }, [signOut, router]);
 
   if (!hydrated) {

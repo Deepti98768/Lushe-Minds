@@ -1,0 +1,35 @@
+{
+  "summary": "LUSHE MINDS Phase 1 bug-fix verification. Both fixes CONFIRMED WORKING via Playwright on preview URL. Fix A: profile Save now issues PATCH /api/auth/me (previously POST → 405). Fix B: sign-out on react-native-web now uses window.confirm and correctly signs out (previously destructive callback never fired). One pre-existing minor UI issue (duplicate testID `home-signin-pill` after re-mount) noticed but out of scope. No new bugs introduced.",
+  "backend_issues": { "critical": [], "minor": [] },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": [
+      {"component": "(tabs)/index home-signin-pill", "issue": "After signing out from /auth/profile the guest Home tab renders with 3 DOM nodes carrying data-testid=\"home-signin-pill\" (likely one hidden tab-frame per bottom-tab route pre-render). Playwright's .click() fails with 'Element is not visible' on the first match. Functionally the visible pill is tappable by real users. Suggest scoping the testID to a single element or adding display:none to inactive tab frames so tests can select uniquely. Pre-existing; not caused by these fixes."}
+    ]
+  },
+  "test_report_links": [
+    "/app/test_reports/iteration_4.json"
+  ],
+  "action_items": [
+    "OPTIONAL polish: In /app/mobile/app/auth/profile.tsx, useState currently seeds firstName/lastName/interest from `user` at mount. If a user hard-navigates to /auth/profile via URL before auth hydrates (user still null), state initializes to '' and a subsequent Save may PATCH first_name:'' → backend 422. Verified via first test run using page.goto('/auth/profile'). Fix suggestion: add a useEffect that resets local state when `user` becomes non-null (or gate initialization on `user`). Not blocking normal in-app navigation (avatar tap) which works perfectly.",
+    "OPTIONAL: dedupe `home-signin-pill` testID so only the visible/active tab node has it (or hide inactive tab frames). Affects test automation only, not real users."
+  ],
+  "critical_code_review_comments": [
+    "/app/mobile/src/api.ts line 32-38: postJson now does `{ method: 'POST', ...extra, headers, body }` — extra spread AFTER default method lets caller override. api.patchMe(body, { method: 'PATCH' }) correctly issues PATCH. Verified at runtime: captured request method=PATCH, url=/api/auth/me, status=200.",
+    "/app/mobile/app/auth/profile.tsx line 79-105: confirmSignOut uses Platform.OS === 'web' branch → window.confirm(...) then runs the same signOut() + router.replace('/(tabs)'). Cancel branch verified (no signOut call, stays on profile). Accept branch verified (POST /api/auth/logout, redirect, guest mode).",
+    "profile.tsx dirty patch construction only includes changed fields — verified: PATCH body was `{\"last_name\":\"Verify1B\",\"interest_area\":\"relationships\"}` (first_name omitted because unchanged). Good.",
+    "profile.tsx sees user after in-app avatar tap (no re-mount), state seeded correctly. Consider a useEffect to guard the URL-hard-navigate edge case (see action items)."
+  ],
+  "updated_files": [],
+  "success_rate": {
+    "backend": "N/A (not retested per instructions; PATCH /me = 200 and POST /logout = 200 observed live)",
+    "frontend": "100% on both bug fixes + regression (dev/google POST=200, guest mood tracker renders 10 mood elements, sign-in pill visible in guest mode, reload preserves guest state)"
+  },
+  "seed_data_creation": "Ephemeral clients created via UI signup: verify1b_<timestamp>@example.com / Lushe@2026. No cleanup needed (throwaway).",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Preview URL: https://mindful-india-5.expo.preview.emergentagent.com. Backend URL: https://mindful-india-5.preview.emergentagent.com. IMPORTANT: `/auth/profile` should be navigated via in-app avatar tap, NOT page.goto(), to avoid the useState-seeded-before-user-hydrates race. Signed-in client avatar testID = home-avatar-signed-in; therapist = therapist-avatar. Note: after signout, home renders 3 DOM copies of home-signin-pill — either use .first() or force JS click. Sign-in flow: home-signin-pill → welcome-signin → mode-signup/mode-signin → provider-email → signin-first-name-email + signin-email + signin-password → signin-submit-email. window.confirm dialog handler needed for /auth/profile signout on web (page.once('dialog', d.accept() or d.dismiss())).",
+  "rca_of_issue": "Fix A RCA (previous bug): `postJson<T>(path, body, extra)` used `{ ...extra, method: 'POST', ...}` — spread order placed method:'POST' AFTER extra so caller-supplied `{ method: 'PATCH' }` in api.patchMe was clobbered → PATCH became POST → backend responded 405. Fix reorders to `{ method: 'POST', ...extra, ... }` so extra now wins. Verified: captured request.method === 'PATCH', status 200. Fix B RCA (previous bug): react-native-web Alert.alert renders only the message + a single OK button and does not invoke the destructive callback → 'Sign out' button in the modal did nothing on web. Fix branches on Platform.OS === 'web' to use window.confirm() before calling signOut(). Verified: confirm dialog appears with both Cancel (dismiss keeps user signed in) and OK (accept triggers logout + /(tabs) redirect + guest state persists across reload)."
+}
