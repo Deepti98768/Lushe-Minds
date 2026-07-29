@@ -1,0 +1,475 @@
+import React, { useCallback, useMemo, useState } from 'react';
+import {
+  ActivityIndicator,
+  Alert,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { LinearGradient } from 'expo-linear-gradient';
+import { useRouter } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+
+import { tones, colors, spacing, font, radius, shadow } from '@/src/theme';
+import { api, InterestArea } from '@/src/api';
+import { useAuth } from '@/src/auth';
+
+const INTEREST_LABEL: Record<InterestArea, { emoji: string; label: string }> = {
+  parenting: { emoji: '🌸', label: 'Parenting' },
+  relationships: { emoji: '💞', label: 'Relationships' },
+  personal_wellness: { emoji: '🪷', label: 'Personal wellness' },
+};
+
+const INTEREST_ORDER: InterestArea[] = ['parenting', 'relationships', 'personal_wellness'];
+
+export default function ProfileScreen() {
+  const insets = useSafeAreaInsets();
+  const router = useRouter();
+  const { user, refresh, signOut, hydrated } = useAuth();
+
+  const [firstName, setFirstName] = useState(user?.first_name ?? '');
+  const [lastName, setLastName] = useState(user?.last_name ?? '');
+  const [interest, setInterest] = useState<InterestArea | null>(user?.interest_area ?? null);
+  const [saving, setSaving] = useState(false);
+  const [savedFlash, setSavedFlash] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const dirty = useMemo(() => {
+    if (!user) return false;
+    return (
+      firstName.trim() !== (user.first_name ?? '') ||
+      (lastName.trim() || null) !== (user.last_name ?? null) ||
+      interest !== (user.interest_area ?? null)
+    );
+  }, [user, firstName, lastName, interest]);
+
+  const close = useCallback(() => {
+    if (router.canGoBack()) router.back();
+    else router.replace('/(tabs)');
+  }, [router]);
+
+  const save = useCallback(async () => {
+    if (!user || !dirty) return;
+    setSaving(true);
+    setError(null);
+    try {
+      const patch: Record<string, unknown> = {};
+      if (firstName.trim() !== (user.first_name ?? '')) patch.first_name = firstName.trim();
+      if ((lastName.trim() || null) !== (user.last_name ?? null)) {
+        patch.last_name = lastName.trim() || null;
+      }
+      if (interest !== (user.interest_area ?? null) && interest) patch.interest_area = interest;
+      await api.patchMe(patch);
+      await refresh();
+      setSavedFlash(true);
+      setTimeout(() => setSavedFlash(false), 1600);
+    } catch (e: any) {
+      setError(String(e?.message ?? 'Could not save changes.'));
+    } finally {
+      setSaving(false);
+    }
+  }, [user, dirty, firstName, lastName, interest, refresh]);
+
+  const confirmSignOut = useCallback(() => {
+    Alert.alert(
+      'Sign out?',
+      "You'll return to guest mode. Your saved journey stays safe and will come back when you sign in.",
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Sign out',
+          style: 'destructive',
+          onPress: async () => {
+            setSigningOut(true);
+            try {
+              await signOut();
+            } finally {
+              setSigningOut(false);
+              router.replace('/(tabs)');
+            }
+          },
+        },
+      ],
+    );
+  }, [signOut, router]);
+
+  if (!hydrated) {
+    return (
+      <View style={styles.loadingWrap}>
+        <ActivityIndicator />
+      </View>
+    );
+  }
+
+  if (!user) {
+    // Guest — send them to welcome instead of stranding them here.
+    return (
+      <LinearGradient
+        colors={[tones.cream.base, tones.blush.wash]}
+        style={{ flex: 1 }}
+      >
+        <View style={[styles.emptyWrap, { paddingTop: insets.top + spacing.xl }]}>
+          <Text style={styles.emptyTitle}>{"You're browsing as guest"}</Text>
+          <Text style={styles.emptySub}>Sign in to save your journey across devices.</Text>
+          <Pressable
+            testID="profile-guest-signin"
+            onPress={() => router.replace('/auth/welcome')}
+            style={[styles.primaryBtn, { backgroundColor: tones.blush.deep, borderColor: tones.blush.deep }]}
+          >
+            <Text style={styles.primaryText}>Sign in</Text>
+          </Pressable>
+          <Pressable testID="profile-guest-close" onPress={close} style={styles.skipBtn}>
+            <Text style={styles.skipText}>Back</Text>
+          </Pressable>
+        </View>
+      </LinearGradient>
+    );
+  }
+
+  const initial = (user.first_name?.[0] ?? '').toUpperCase() || '🌸';
+  const isTherapist = user.role === 'therapist';
+
+  return (
+    <LinearGradient
+      colors={[tones.cream.base, tones.blush.wash, tones.lavender.wash]}
+      start={{ x: 0, y: 0 }}
+      end={{ x: 1, y: 1 }}
+      style={{ flex: 1 }}
+    >
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        style={{ flex: 1 }}
+      >
+        <ScrollView
+          contentContainerStyle={{
+            padding: spacing.lg,
+            paddingTop: insets.top + spacing.md,
+            paddingBottom: 120,
+          }}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
+          {/* Header */}
+          <View style={styles.headerRow}>
+            <Pressable
+              testID="profile-back"
+              onPress={close}
+              style={[styles.backBtn, { backgroundColor: tones.blush.base, borderColor: tones.blush.deep }]}
+            >
+              <Ionicons name="arrow-back" size={20} color={colors.ink} />
+            </Pressable>
+            <Text style={styles.title}>Your profile</Text>
+          </View>
+
+          {/* Avatar + role pill */}
+          <View style={styles.avatarWrap}>
+            <View style={[styles.avatarBig, { backgroundColor: tones.blush.base, borderColor: tones.blush.deep }]}>
+              <Text style={styles.avatarBigText}>{initial}</Text>
+            </View>
+            <Text style={styles.avatarName} testID="profile-name">
+              {`${user.first_name}${user.last_name ? ' ' + user.last_name : ''}`.trim() || 'Friend'}
+            </Text>
+            <View
+              style={[
+                styles.rolePill,
+                isTherapist
+                  ? { backgroundColor: tones.lavender.base, borderColor: tones.lavender.deep }
+                  : { backgroundColor: tones.sage.base, borderColor: tones.sage.deep },
+              ]}
+              testID="profile-role-pill"
+            >
+              <Text style={styles.rolePillText}>
+                {isTherapist ? '👩‍⚕️ Therapist' : '🌱 Client'}
+              </Text>
+            </View>
+          </View>
+
+          {/* Editable card */}
+          <View style={styles.card}>
+            <Text style={styles.sectionEyebrow}>YOUR NAME</Text>
+            <TextInput
+              testID="profile-first-name"
+              value={firstName}
+              onChangeText={setFirstName}
+              placeholder="First name"
+              placeholderTextColor={colors.mist}
+              autoCapitalize="words"
+              style={styles.input}
+              maxLength={80}
+            />
+            <TextInput
+              testID="profile-last-name"
+              value={lastName ?? ''}
+              onChangeText={setLastName}
+              placeholder="Last name (optional)"
+              placeholderTextColor={colors.mist}
+              autoCapitalize="words"
+              style={styles.input}
+              maxLength={80}
+            />
+
+            {/* Read-only identifiers */}
+            <Text style={[styles.sectionEyebrow, { marginTop: spacing.md }]}>SIGN-IN DETAILS</Text>
+            {user.email ? (
+              <View style={styles.readRow} testID="profile-email">
+                <Ionicons name="mail-outline" size={16} color={colors.mist} />
+                <Text style={styles.readText}>{user.email}</Text>
+              </View>
+            ) : null}
+            {user.phone ? (
+              <View style={styles.readRow} testID="profile-phone">
+                <Ionicons name="call-outline" size={16} color={colors.mist} />
+                <Text style={styles.readText}>{user.phone}</Text>
+              </View>
+            ) : null}
+            {!user.email && !user.phone ? (
+              <Text style={styles.readTextMuted}>No sign-in identifier on file.</Text>
+            ) : null}
+
+            {/* Interest area — hide for therapist accounts */}
+            {!isTherapist ? (
+              <>
+                <Text style={[styles.sectionEyebrow, { marginTop: spacing.md }]}>
+                  WHAT BRINGS YOU HERE
+                </Text>
+                <View style={styles.chipsRow} testID="profile-interest-chips">
+                  {INTEREST_ORDER.map((k) => {
+                    const active = interest === k;
+                    const meta = INTEREST_LABEL[k];
+                    return (
+                      <Pressable
+                        key={k}
+                        testID={`profile-interest-${k}`}
+                        onPress={() => setInterest(k)}
+                        style={[
+                          styles.chip,
+                          {
+                            backgroundColor: active ? tones.lavender.base : '#FFFFFF',
+                            borderColor: active ? tones.lavender.deep : tones.lavender.border,
+                          },
+                        ]}
+                      >
+                        <Text style={styles.chipText}>
+                          {meta.emoji}  {meta.label}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </>
+            ) : null}
+
+            {error ? <Text style={styles.errorText}>{error}</Text> : null}
+            {savedFlash ? (
+              <Text style={styles.savedText} testID="profile-saved">Saved ✓</Text>
+            ) : null}
+
+            <Pressable
+              testID="profile-save"
+              onPress={save}
+              disabled={!dirty || saving}
+              style={[
+                styles.primaryBtn,
+                {
+                  backgroundColor: dirty ? tones.blush.deep : '#F1E6E8',
+                  borderColor: tones.blush.deep,
+                  opacity: !dirty || saving ? 0.6 : 1,
+                  marginTop: spacing.md,
+                },
+              ]}
+            >
+              {saving ? (
+                <ActivityIndicator color={colors.ink} />
+              ) : (
+                <Text style={styles.primaryText}>Save changes</Text>
+              )}
+            </Pressable>
+          </View>
+
+          {/* Sign out */}
+          <Pressable
+            testID="profile-signout"
+            onPress={confirmSignOut}
+            disabled={signingOut}
+            style={[
+              styles.signoutBtn,
+              { backgroundColor: '#FFFFFF', borderColor: '#E5B4B4', opacity: signingOut ? 0.6 : 1 },
+            ]}
+          >
+            {signingOut ? (
+              <ActivityIndicator color="#B04747" />
+            ) : (
+              <>
+                <Ionicons name="log-out-outline" size={18} color="#B04747" />
+                <Text style={styles.signoutText}>Sign out</Text>
+              </>
+            )}
+          </Pressable>
+
+          <Text style={styles.footer}>
+            LUSHE MINDS · {user.role} account · Member since {user.created_at?.slice(0, 10)}
+          </Text>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </LinearGradient>
+  );
+}
+
+const styles = StyleSheet.create({
+  loadingWrap: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  emptyWrap: { flex: 1, paddingHorizontal: spacing.lg, alignItems: 'center' },
+  emptyTitle: {
+    fontFamily: font.extrabold,
+    fontSize: 22,
+    color: colors.ink,
+    textAlign: 'center',
+    marginTop: spacing.xl,
+  },
+  emptySub: {
+    fontFamily: font.regular,
+    fontSize: 14,
+    color: colors.ink,
+    opacity: 0.75,
+    textAlign: 'center',
+    marginTop: spacing.sm,
+  },
+
+  headerRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginBottom: spacing.lg },
+  backBtn: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+  },
+  title: { fontFamily: font.extrabold, fontSize: 22, color: colors.ink },
+
+  avatarWrap: { alignItems: 'center', marginBottom: spacing.lg },
+  avatarBig: {
+    width: 76,
+    height: 76,
+    borderRadius: 38,
+    borderWidth: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...shadow.soft,
+  },
+  avatarBigText: { fontFamily: font.extrabold, fontSize: 30, color: colors.ink },
+  avatarName: {
+    fontFamily: font.extrabold,
+    fontSize: 18,
+    color: colors.ink,
+    marginTop: spacing.sm,
+  },
+  rolePill: {
+    marginTop: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  rolePillText: { fontFamily: font.bold, fontSize: 12, color: colors.ink },
+
+  card: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: radius.xl,
+    borderWidth: 1,
+    borderColor: tones.blush.border,
+    padding: spacing.lg,
+    ...shadow.soft,
+  },
+  sectionEyebrow: {
+    fontFamily: font.bold,
+    fontSize: 11,
+    letterSpacing: 1.6,
+    color: colors.mist,
+    marginBottom: spacing.sm,
+  },
+  input: {
+    backgroundColor: tones.cream.wash,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: '#F0DFB7',
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    fontFamily: font.semibold,
+    fontSize: 15,
+    color: colors.ink,
+    marginBottom: spacing.sm,
+  },
+  readRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingVertical: 8,
+  },
+  readText: { fontFamily: font.semibold, fontSize: 14, color: colors.ink },
+  readTextMuted: {
+    fontFamily: font.regular,
+    fontSize: 13,
+    color: colors.mist,
+    fontStyle: 'italic',
+  },
+  chipsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  chip: {
+    borderRadius: 999,
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  chipText: { fontFamily: font.semibold, fontSize: 13, color: colors.ink },
+
+  errorText: {
+    marginTop: spacing.sm,
+    fontFamily: font.semibold,
+    fontSize: 13,
+    color: '#B04747',
+  },
+  savedText: {
+    marginTop: spacing.sm,
+    fontFamily: font.bold,
+    fontSize: 13,
+    color: '#2E7D5B',
+    textAlign: 'center',
+  },
+  primaryBtn: {
+    paddingVertical: 14,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    alignItems: 'center',
+  },
+  primaryText: { fontFamily: font.bold, fontSize: 15, color: colors.ink },
+  signoutBtn: {
+    marginTop: spacing.lg,
+    paddingVertical: 14,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexDirection: 'row',
+    gap: 8,
+  },
+  signoutText: { fontFamily: font.bold, fontSize: 14, color: '#B04747' },
+  skipBtn: { marginTop: spacing.md, paddingVertical: 12, alignItems: 'center' },
+  skipText: {
+    fontFamily: font.semibold,
+    fontSize: 13,
+    color: colors.mist,
+    textDecorationLine: 'underline',
+  },
+  footer: {
+    marginTop: spacing.xl,
+    fontFamily: font.regular,
+    fontSize: 11,
+    color: colors.mist,
+    textAlign: 'center',
+  },
+});

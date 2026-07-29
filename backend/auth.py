@@ -104,9 +104,14 @@ def _public_user(doc: dict) -> dict:
         "last_name": doc.get("last_name"),
         "city": doc.get("city"),
         "dob": doc.get("dob"),
+        "interest_area": doc.get("interest_area"),
         "therapist_id": doc.get("therapist_id"),
         "created_at": doc.get("created_at"),
     }
+
+
+# Soft, non-clinical interest area — used purely for personalization.
+InterestArea = Literal["parenting", "relationships", "personal_wellness"]
 
 
 # ---------- Dependencies ----------
@@ -161,7 +166,9 @@ class EmailSignupIn(BaseModel):
     password: str = Field(..., min_length=8, max_length=200)
     first_name: str = Field(..., min_length=1, max_length=80)
     last_name: Optional[str] = Field(default=None, max_length=80)
-    role: Role = "client"
+    # role: ignored — always coerced to "client" server-side (see signup handler).
+    role: Optional[Role] = None
+    interest_area: Optional[InterestArea] = None
     device_id: Optional[str] = None
 
 
@@ -180,13 +187,17 @@ class VerifyOtpIn(BaseModel):
     code: str = Field(..., min_length=4, max_length=8)
     first_name: Optional[str] = Field(default=None, max_length=80)
     last_name: Optional[str] = Field(default=None, max_length=80)
+    # role: ignored — always coerced to "client" server-side.
     role: Optional[Role] = None
+    interest_area: Optional[InterestArea] = None
     device_id: Optional[str] = None
 
 
 class GoogleIn(BaseModel):
     id_token: str
-    role: Role = "client"
+    # role: ignored — always coerced to "client" server-side.
+    role: Optional[Role] = None
+    interest_area: Optional[InterestArea] = None
     device_id: Optional[str] = None
 
 
@@ -194,7 +205,9 @@ class DevGoogleIn(BaseModel):
     email: EmailStr
     first_name: str = Field(..., min_length=1, max_length=80)
     last_name: Optional[str] = None
-    role: Role = "client"
+    # role: ignored — always coerced to "client" server-side.
+    role: Optional[Role] = None
+    interest_area: Optional[InterestArea] = None
     device_id: Optional[str] = None
 
 
@@ -204,6 +217,7 @@ class ProfilePatchIn(BaseModel):
     last_name: Optional[str] = Field(default=None, max_length=80)
     city: Optional[str] = Field(default=None, max_length=80)
     dob: Optional[str] = None  # YYYY-MM-DD
+    interest_area: Optional[InterestArea] = None
 
     @field_validator("dob")
     @classmethod
@@ -237,6 +251,7 @@ async def _create_user(
     last_name: Optional[str] = None,
     role: Role = "client",
     therapist_id: Optional[str] = None,
+    interest_area: Optional[str] = None,
     device_id: Optional[str] = None,
 ) -> dict:
     doc: dict[str, Any] = {
@@ -245,6 +260,7 @@ async def _create_user(
         "first_name": first_name,
         "last_name": last_name,
         "therapist_id": therapist_id,
+        "interest_area": interest_area,
         "device_ids": [device_id] if device_id else [],
         "created_at": _now_iso(),
         "last_login_at": _now_iso(),
@@ -300,18 +316,21 @@ def build_auth_router(db_getter) -> APIRouter:
         email = payload.email.lower()
         if await db.users.find_one({"email": email}):
             raise HTTPException(status_code=409, detail="Email already registered")
+        # SECURITY: signup always creates a client. Therapist accounts are
+        # seed/admin-provisioned only — any client-supplied role is ignored.
         user = await _create_user(
             db,
             email=email,
             password_hash=hash_password(payload.password),
             first_name=payload.first_name.strip(),
             last_name=(payload.last_name or "").strip() or None,
-            role=payload.role,
+            role="client",
+            interest_area=payload.interest_area,
             device_id=payload.device_id,
         )
         if payload.device_id:
             await _link_device_to_user(db, user["id"], payload.device_id)
-        return {"token": create_jwt(user["id"]), "user": _public_user(user)}
+        return {"token": create_jwt(user["id"]), "user": _public_user(user), "is_new_user": True}
 
     @router.post("/email/login")
     async def email_login(payload: EmailLoginIn):
@@ -378,12 +397,15 @@ def build_auth_router(db_getter) -> APIRouter:
         user = await db.users.find_one({"phone": phone}, {"_id": 0})
         is_new_user = False
         if not user:
+            # SECURITY: OTP signup always creates a client — therapist role is
+            # never inferred from a phone-first flow.
             user = await _create_user(
                 db,
                 phone=phone,
                 first_name=(payload.first_name or "There").strip() or "There",
                 last_name=(payload.last_name or "").strip() or None,
-                role=payload.role or "client",
+                role="client",
+                interest_area=payload.interest_area,
                 device_id=payload.device_id,
             )
             is_new_user = True
@@ -434,13 +456,15 @@ def build_auth_router(db_getter) -> APIRouter:
                 await db.users.update_one({"id": user["id"]}, {"$set": {"google_sub": sub}})
         is_new_user = False
         if not user:
+            # SECURITY: Google signup always creates a client.
             user = await _create_user(
                 db,
                 email=email,
                 google_sub=sub,
                 first_name=first_name,
                 last_name=last_name,
-                role=payload.role,
+                role="client",
+                interest_area=payload.interest_area,
                 device_id=payload.device_id,
             )
             is_new_user = True
@@ -460,13 +484,15 @@ def build_auth_router(db_getter) -> APIRouter:
         user = await db.users.find_one({"email": email}, {"_id": 0})
         is_new_user = False
         if not user:
+            # SECURITY: dev-google signup always creates a client.
             user = await _create_user(
                 db,
                 email=email,
                 google_sub=f"dev-google-{email}",
                 first_name=payload.first_name.strip(),
                 last_name=(payload.last_name or "").strip() or None,
-                role=payload.role,
+                role="client",
+                interest_area=payload.interest_area,
                 device_id=payload.device_id,
             )
             is_new_user = True

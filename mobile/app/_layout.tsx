@@ -14,6 +14,7 @@ import {
 
 import { useIconFonts } from "@/src/hooks/use-icon-fonts";
 import { tones } from "@/src/theme";
+import { AuthProvider } from "@/src/auth";
 
 LogBox.ignoreAllLogs(true);
 SplashScreen.preventAutoHideAsync();
@@ -44,7 +45,9 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <StatusBar style="dark" />
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: tones.cream.wash } }} />
+      <AuthProvider>
+        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: tones.cream.wash } }} />
+      </AuthProvider>
     </SafeAreaProvider>
   );
 }

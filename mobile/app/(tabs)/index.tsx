@@ -22,8 +22,10 @@ import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import PastelCard from '@/components/PastelCard';
+import TherapistHome from '@/components/TherapistHome';
 import { tones, Tone, colors, spacing, font, radius, shadow } from '@/src/theme';
 import { api, DailyContent, DailyItemType, MoodKey, ReactionKind } from '@/src/api';
+import { useAuth } from '@/src/auth';
 
 // ---------- constants ----------
 const MOOD_OPTIONS: { key: MoodKey; emoji: string; label: string }[] = [
@@ -163,8 +165,20 @@ type LocalEntry = { mood: MoodKey; note: string; savedAt: string };
 // Home Screen
 // ============================================================
 export default function HomeScreen() {
+  const { user: authUser, signedIn, hydrated } = useAuth();
+  // Wait for hydration so we don't briefly render the client experience
+  // before recognising a therapist token from secure-store.
+  if (!hydrated) return null;
+  if (signedIn && authUser?.role === 'therapist') {
+    return <TherapistHome user={authUser} />;
+  }
+  return <ClientHome />;
+}
+
+function ClientHome() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const { user: authUser, signedIn } = useAuth();
 
   // ---------- Mood state ----------
   const dateKey = useMemo(() => todayLocal(), []);
@@ -353,12 +367,32 @@ export default function HomeScreen() {
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
         >
-          {/* Wordmark */}
+          {/* Wordmark + top-right avatar */}
           <View style={styles.brandRow} testID="home-brand">
             <View style={[styles.brandDot, { backgroundColor: tones.blush.deep }]} />
             <Text style={styles.wordmark} numberOfLines={1} adjustsFontSizeToFit>
               LUSHE MINDS
             </Text>
+            <View style={{ flex: 1 }} />
+            {signedIn && authUser ? (
+              <Pressable
+                testID="home-avatar-signed-in"
+                onPress={() => router.push('/auth/profile' as any)}
+                style={[styles.avatarCircle, { backgroundColor: tones.blush.base, borderColor: tones.blush.deep }]}
+              >
+                <Text style={styles.avatarInitials}>
+                  {(authUser.first_name?.[0] ?? '').toUpperCase() || '🌸'}
+                </Text>
+              </Pressable>
+            ) : (
+              <Pressable
+                testID="home-signin-pill"
+                onPress={() => router.push('/auth/welcome' as any)}
+                style={[styles.signinPill, { backgroundColor: tones.blush.wash, borderColor: tones.blush.deep }]}
+              >
+                <Text style={styles.signinPillText}>🌸 Sign in</Text>
+              </Pressable>
+            )}
           </View>
 
           {/* Slogan */}
@@ -366,8 +400,8 @@ export default function HomeScreen() {
             Nurturing Minds, Strengthening Human Connections
           </Text>
 
-          {/* Name prompt (only if no name and not dismissed) */}
-          {showNamePrompt ? (
+          {/* Name prompt (only if no name, not dismissed, and not signed in) */}
+          {showNamePrompt && !signedIn ? (
             <View style={styles.nameCard} testID="name-prompt">
               <Text style={styles.nameHeading}>What should we call you?</Text>
               <Text style={styles.nameSub}>
@@ -453,7 +487,7 @@ export default function HomeScreen() {
                 ) : (
                   <View style={styles.greetingLineRow}>
                     <Text style={styles.greetingSmall} testID="greeting-line">
-                      {greetingFor(name)}
+                      {greetingFor(authUser?.first_name || name)}
                     </Text>
                     <Pressable
                       testID="edit-name-btn"
@@ -1049,6 +1083,22 @@ const styles = StyleSheet.create({
     lineHeight: 30,
     flexShrink: 1,
   },
+  avatarCircle: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarInitials: { fontFamily: font.extrabold, fontSize: 16, color: colors.ink },
+  signinPill: {
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  signinPillText: { fontFamily: font.bold, fontSize: 12, color: colors.ink },
   slogan: {
     fontFamily: font.semibold,
     fontSize: 13,
