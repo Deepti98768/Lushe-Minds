@@ -1,4 +1,4 @@
-from fastapi import FastAPI, APIRouter, HTTPException, Query
+from fastapi import FastAPI, APIRouter, HTTPException, Query, Depends
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
@@ -8,7 +8,7 @@ import logging
 from pathlib import Path
 from datetime import datetime, timezone
 from pydantic import BaseModel, ConfigDict, Field, field_validator
-from typing import Optional, Literal
+from typing import Any, Optional, Literal
 
 from seed import seed_if_empty
 from daily_content import pick_for_date, resolve_local_date
@@ -17,6 +17,13 @@ from selfcare_content import (
     pick_learning,
     random_kindness,
     random_learning,
+)
+from auth import (
+    build_auth_router,
+    ensure_indexes as auth_ensure_indexes,
+    optional_user,
+    seed_therapist_users,
+    THERAPIST_USER_SEEDS,
 )
 
 ROOT_DIR = Path(__file__).parent
@@ -34,7 +41,9 @@ app = FastAPI(
     docs_url="/api/docs",
     redoc_url="/api/redoc",
 )
+app.state.db = db
 api_router = APIRouter(prefix="/api")
+api_router.include_router(build_auth_router(lambda: db))
 
 
 # ---------- Pydantic response models ----------
@@ -156,21 +165,25 @@ class MoodLog(BaseModel):
 
 
 @api_router.post("/mood-logs")
-async def upsert_mood_log(payload: MoodLogIn):
+async def upsert_mood_log(payload: MoodLogIn, user: Optional[dict] = Depends(optional_user)):
     now_iso = datetime.now(timezone.utc).isoformat()
     key = {"device_id": payload.device_id, "client_local_date": payload.client_local_date}
 
     existing = await db.mood_logs.find_one(key, {"_id": 0, "id": 1})
     doc_id = existing["id"] if existing else str(uuid.uuid4())
 
+    set_fields: dict[str, Any] = {
+        "mood": payload.mood,
+        "note": payload.note,
+        "updated_at": now_iso,
+    }
+    if user:
+        set_fields["user_id"] = user["id"]
+
     await db.mood_logs.update_one(
         key,
         {
-            "$set": {
-                "mood": payload.mood,
-                "note": payload.note,
-                "updated_at": now_iso,
-            },
+            "$set": set_fields,
             "$setOnInsert": {
                 "id": doc_id,
                 "device_id": payload.device_id,
@@ -242,7 +255,7 @@ class ReactionIn(BaseModel):
 
 
 @api_router.post("/daily-content/reactions")
-async def upsert_reaction(payload: ReactionIn):
+async def upsert_reaction(payload: ReactionIn, user: Optional[dict] = Depends(optional_user)):
     key = {
         "device_id": payload.device_id,
         "date": payload.date,
@@ -253,10 +266,13 @@ async def upsert_reaction(payload: ReactionIn):
         return {"ok": True, "action": "cleared"}
 
     now_iso = datetime.now(timezone.utc).isoformat()
+    set_fields: dict[str, Any] = {"reaction": payload.reaction, "updated_at": now_iso}
+    if user:
+        set_fields["user_id"] = user["id"]
     await db.daily_reactions.update_one(
         key,
         {
-            "$set": {"reaction": payload.reaction, "updated_at": now_iso},
+            "$set": set_fields,
             "$setOnInsert": {**key, "created_at": now_iso},
         },
         upsert=True,
@@ -321,20 +337,21 @@ class GratitudeEntry(BaseModel):
 
 
 @api_router.post("/gratitude")
-async def upsert_gratitude(payload: GratitudeIn):
+async def upsert_gratitude(payload: GratitudeIn, user: Optional[dict] = Depends(optional_user)):
     key = {"device_id": payload.device_id, "client_local_date": payload.client_local_date}
     now_iso = datetime.now(timezone.utc).isoformat()
 
     existing = await db.gratitude_entries.find_one(key, {"_id": 0, "id": 1})
     doc_id = existing["id"] if existing else str(uuid.uuid4())
 
+    set_fields: dict[str, Any] = {"text": payload.text.strip(), "updated_at": now_iso}
+    if user:
+        set_fields["user_id"] = user["id"]
+
     await db.gratitude_entries.update_one(
         key,
         {
-            "$set": {
-                "text": payload.text.strip(),
-                "updated_at": now_iso,
-            },
+            "$set": set_fields,
             "$setOnInsert": {
                 "id": doc_id,
                 "device_id": payload.device_id,
@@ -403,13 +420,16 @@ async def kindness_random():
 
 
 @api_router.post("/self-care/kindness/complete")
-async def kindness_complete(payload: KindnessCompleteIn):
+async def kindness_complete(payload: KindnessCompleteIn, user: Optional[dict] = Depends(optional_user)):
     key = {"device_id": payload.device_id, "date": payload.date}
     now_iso = datetime.now(timezone.utc).isoformat()
+    set_fields: dict[str, Any] = {"updated_at": now_iso}
+    if user:
+        set_fields["user_id"] = user["id"]
     await db.kindness_completions.update_one(
         key,
         {
-            "$set": {"updated_at": now_iso},
+            "$set": set_fields,
             "$setOnInsert": {**key, "created_at": now_iso},
         },
         upsert=True,
@@ -467,6 +487,19 @@ async def on_startup():
         logger.info("Seed complete: %s", inserted)
     except Exception as e:
         logger.exception("Seed failed: %s", e)
+    try:
+        await auth_ensure_indexes(db)
+        created = await seed_therapist_users(db)
+        if created:
+            logger.info("Therapist users seeded: %s", created)
+        # Always print pre-seeded therapist creds so the human agent can share them.
+        logger.info("=== THERAPIST TEST CREDENTIALS ===")
+        for spec in THERAPIST_USER_SEEDS:
+            logger.info("  %s / %s  (role=therapist, therapist_id=%s)",
+                        spec["email"], spec["password"], spec["therapist_id"])
+        logger.info("==================================")
+    except Exception as e:
+        logger.exception("Auth setup failed: %s", e)
 
 
 @app.on_event("shutdown")
