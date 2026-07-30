@@ -101,11 +101,47 @@ AFFIRMATIONS: list[str] = [
     "I am proud of who I am becoming.",
 ]
 
+CONNECTION_PROMPTS: list[str] = [
+    "What made you laugh today?",
+    "If you had a superpower for just one day at school, what would it be?",
+    "What's one thing you'd like more of in our home?",
+    "If our family were a movie, what would it be called?",
+    "What was the best part of your week?",
+    "What's a silly rule you'd add to our house?",
+    "If you could design your own dinner, what would we eat?",
+    "What's something new you learned this week?",
+    "Who made you smile today?",
+    "If you could have any pet in the world, what would you pick?",
+    "What's your favourite thing about our weekends?",
+    "If we could take a family trip anywhere tomorrow, where would we go?",
+    "What's one thing you're proud of yourself for this week?",
+    "If you could invent something to make life easier, what would it be?",
+    "What's a song that always puts you in a good mood?",
+    "If you were the parent for a day, what would you do differently?",
+    "What's a memory that always makes you happy when you think about it?",
+    "What's something kind someone did for you recently?",
+    "If our family had a mascot, what animal would it be and why?",
+    "What's a tiny thing that made today feel good?",
+    "If you could ask me any question and I had to answer honestly, what would you ask?",
+    "What's something you'd like to try that you haven't yet?",
+    "What's your favourite thing about being part of this family?",
+    "If today had a colour, what colour would it be?",
+    "What's one thing you'd like us to do together this week?",
+]
+
 EPOCH = date(1970, 1, 1)
 
 
 def days_since_epoch(d: date) -> int:
     return (d - EPOCH).days
+
+
+def pick_connection_card(d: date) -> dict[str, str]:
+    n = days_since_epoch(d)
+    return {
+        "date": d.isoformat(),
+        "prompt": CONNECTION_PROMPTS[(n + 17) % len(CONNECTION_PROMPTS)],
+    }
 
 
 def pick_for_date(d: date) -> dict[str, str]:

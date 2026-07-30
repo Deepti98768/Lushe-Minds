@@ -85,7 +85,6 @@ export default function SelfCareScreen() {
         showsVerticalScrollIndicator={false}
       >
         <SectionHeader
-          eyebrow="LM Self Care"
           title="Small rituals for a calmer mind 🕊️"
           subtitle="Pick a gentle practice to reset, ground, or reflect."
         />

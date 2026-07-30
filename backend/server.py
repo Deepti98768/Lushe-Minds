@@ -11,7 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from typing import Any, Optional, Literal
 
 from seed import seed_if_empty
-from daily_content import pick_for_date, resolve_local_date
+from daily_content import pick_for_date, resolve_local_date, pick_connection_card, CONNECTION_PROMPTS
 from selfcare_content import (
     pick_kindness,
     pick_learning,
@@ -484,6 +484,34 @@ async def learning_today(
 async def learning_random_ep():
     n = random_learning()
     return {"title": n["title"], "body": n["body"]}
+
+
+# ---------- Parents Corner: Daily Connection Card ----------
+class ConnectionCard(BaseModel):
+    date: str
+    prompt: str
+
+
+class ConnectionCardRandom(BaseModel):
+    prompt: str
+
+
+@api_router.get("/parents-corner/daily-card", response_model=ConnectionCard)
+async def parents_corner_daily_card(
+    date: Optional[str] = Query(None, description="YYYY-MM-DD"),
+    tz_offset_minutes: Optional[int] = Query(None),
+):
+    try:
+        d = resolve_local_date(date, tz_offset_minutes)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e)) from e
+    return pick_connection_card(d)
+
+
+@api_router.get("/parents-corner/daily-card/random", response_model=ConnectionCardRandom)
+async def parents_corner_random_card():
+    import random
+    return {"prompt": random.choice(CONNECTION_PROMPTS)}
 
 
 app.include_router(api_router)

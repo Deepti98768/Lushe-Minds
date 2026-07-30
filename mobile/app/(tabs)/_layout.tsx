@@ -5,16 +5,19 @@ import { colors, tones, font } from '@/src/theme';
 
 const TAB_EMOJI: Record<string, string> = {
   index: '🏡',
+  'parents-corner': '🧸',
   selfcare: '🪷',
   services: '🌿',
   specialists: '💗',
 };
 
+// 5 tabs on ~360px — drop "LM " prefix to keep labels readable.
 const TAB_LABEL: Record<string, string> = {
   index: 'Home',
-  selfcare: 'LM Self Care',
-  services: 'LM Services',
-  specialists: 'LM Specialists',
+  'parents-corner': 'Parents',
+  selfcare: 'Self Care',
+  services: 'Services',
+  specialists: 'Specialists',
 };
 
 export default function TabsLayout() {
@@ -28,6 +31,8 @@ export default function TabsLayout() {
             ? tones.blush
             : route.name === 'selfcare'
             ? tones.dustyLilac
+            : route.name === 'parents-corner'
+            ? tones.peach
             : tones.peach;
 
         return {
@@ -35,7 +40,7 @@ export default function TabsLayout() {
           tabBarActiveTintColor: colors.ink,
           tabBarInactiveTintColor: colors.mist,
           tabBarShowLabel: true,
-          tabBarLabelStyle: { fontFamily: font.semibold, fontSize: 10, marginBottom: 4 },
+          tabBarLabelStyle: { fontFamily: font.semibold, fontSize: 9.5, marginBottom: 4 },
           tabBarStyle: {
             backgroundColor: '#FFFFFF',
             borderTopWidth: 0,
@@ -62,6 +67,10 @@ export default function TabsLayout() {
       }}
     >
       <Tabs.Screen name="index" options={{ title: TAB_LABEL.index, tabBarTestID: 'tab-home' }} />
+      <Tabs.Screen
+        name="parents-corner"
+        options={{ title: TAB_LABEL['parents-corner'], tabBarTestID: 'tab-parents-corner' }}
+      />
       <Tabs.Screen
         name="selfcare"
         options={{ title: TAB_LABEL.selfcare, tabBarTestID: 'tab-selfcare' }}

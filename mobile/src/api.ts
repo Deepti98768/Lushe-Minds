@@ -151,6 +151,16 @@ export const api = {
   },
   learningRandom: () => request<{ title: string; body: string }>('/self-care/learning/random'),
 
+  connectionCardToday: (params?: { date?: string; tz_offset_minutes?: number }) => {
+    const qs = new URLSearchParams();
+    if (params?.date) qs.set('date', params.date);
+    if (params?.tz_offset_minutes !== undefined)
+      qs.set('tz_offset_minutes', String(params.tz_offset_minutes));
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return request<{ date: string; prompt: string }>(`/parents-corner/daily-card${suffix}`);
+  },
+  connectionCardRandom: () => request<{ prompt: string }>('/parents-corner/daily-card/random'),
+
   // ---------- Auth ----------
   emailSignup: (body: EmailSignupBody) =>
     postJson<AuthResponse & { is_new_user: boolean }>(`/auth/email/signup`, body),
