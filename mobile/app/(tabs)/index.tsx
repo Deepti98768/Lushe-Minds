@@ -1086,6 +1086,7 @@ const styles = StyleSheet.create({
   logo: {
     width: 220,
     height: 74,
+    backgroundColor: '#FFF5E1',
   },
   brandDot: { width: 16, height: 16, borderRadius: 999 },
   wordmark: {
