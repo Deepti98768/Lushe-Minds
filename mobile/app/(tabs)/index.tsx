@@ -369,9 +369,14 @@ function ClientHome() {
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
         >
-          {/* Top-right auth avatar / sign-in pill */}
+          {/* Header row: logo left, sign-in / avatar right */}
           <View style={styles.brandRow} testID="home-brand">
-            <View style={{ flex: 1 }} />
+            <Image
+              source={require('../../assets/images/lm-logo.png')}
+              style={styles.logo}
+              resizeMode="contain"
+              testID="home-logo"
+            />
             {signedIn && authUser ? (
               <Pressable
                 testID="home-avatar-signed-in"
@@ -392,14 +397,6 @@ function ClientHome() {
               </Pressable>
             )}
           </View>
-
-          {/* Logo */}
-          <Image
-            source={require('../../assets/images/lm-logo.png')}
-            style={styles.logo}
-            resizeMode="contain"
-            testID="home-logo"
-          />
 
           {/* Slogan */}
           <Text style={styles.slogan} testID="home-slogan">
@@ -1080,15 +1077,12 @@ const styles = StyleSheet.create({
   brandRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.sm,
-    marginBottom: 6,
+    justifyContent: 'space-between',
+    marginBottom: 10,
   },
   logo: {
-    width: 180,
-    height: 180,
-    alignSelf: 'center',
-    marginTop: 8,
-    marginBottom: 4,
+    width: 90,
+    height: 34,
   },
   brandDot: { width: 16, height: 16, borderRadius: 999 },
   wordmark: {
