@@ -57,11 +57,8 @@ export default function VerticalServicesScreen() {
           <Ionicons name="arrow-back" size={20} color={colors.ink} />
         </Pressable>
         <View style={styles.headerText}>
-          <Text style={[typography.small, { color: colors.mist, letterSpacing: 2 }]}>
-            {vertical?.emoji} VERTICAL
-          </Text>
           <Text style={styles.title} numberOfLines={2}>
-            {vertical?.name ?? 'Services'}
+            {vertical?.emoji} {vertical?.name ?? 'Services'}
           </Text>
         </View>
       </View>

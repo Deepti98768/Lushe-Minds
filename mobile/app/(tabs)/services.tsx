@@ -50,9 +50,8 @@ export default function ServicesScreen() {
     >
       <View style={{ paddingHorizontal: spacing.lg }}>
         <SectionHeader
-          eyebrow="LM Services"
-          title="Choose a path"
-          subtitle="Two focused verticals. Each guides you into the right kind of conversation."
+          title="LM Services"
+          subtitle="We offer compassionate guidance through personalized 1-on-1 consultations. Our accredited specialists equip you with practical tools for parent-child bonding, relational wellness, and personal self-healing."
         />
       </View>
 
@@ -90,6 +89,8 @@ export default function ServicesScreen() {
                   <Text style={styles.sub}>
                     {item.id === 'child_psychology_parenting'
                       ? 'Guidance for parents raising thriving children.'
+                      : item.id === 'self_healing_emotional_balance'
+                      ? 'Personal healing, emotional balance, and inner resilience.'
                       : 'Support for individuals and couples navigating relationships.'}
                   </Text>
                 </View>

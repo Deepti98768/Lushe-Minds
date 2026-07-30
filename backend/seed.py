@@ -23,6 +23,13 @@ PRICING_SET_B: dict[str, dict[str, int]] = {
     "60min": {"chat": 2199, "voice": 2499, "video": 3299},
 }
 
+PRICING_SET_C: dict[str, dict[str, int]] = {
+    "15min": {"chat": 699,  "voice": 1099, "video": 1399},
+    "30min": {"chat": 1149, "voice": 1749, "video": 2349},
+    "45min": {"chat": 1649, "voice": 2149, "video": 2749},
+    "60min": {"chat": 2099, "voice": 2749, "video": 3299},
+}
+
 
 VERTICALS: list[dict[str, Any]] = [
     {
@@ -33,11 +40,18 @@ VERTICALS: list[dict[str, Any]] = [
         "order": 1,
     },
     {
+        "id": "self_healing_emotional_balance",
+        "name": "Self Healing & Emotional Balance",
+        "tone": "sage",
+        "emoji": "🌱",
+        "order": 2,
+    },
+    {
         "id": "relational_wellness_counseling",
         "name": "Relational Wellness & Counseling",
         "tone": "lavender",
         "emoji": "💞",
-        "order": 2,
+        "order": 3,
     },
 ]
 
@@ -139,6 +153,54 @@ SERVICES: list[dict[str, Any]] = [
         "pricing": PRICING_SET_B,
         "order": 3,
     },
+    # Vertical 3 — Self Healing & Emotional Balance (Pricing Set C)
+    {
+        "id": "quick_emotional_clarity_reset",
+        "vertical_id": "self_healing_emotional_balance",
+        "title": "💡 Quick Emotional Clarity & Mindset Reset",
+        "tagline": "Swift, targeted psychological grounding for acute stress, overthinking, or sudden decision fatigue",
+        "about": "Feeling overwhelmed by racing thoughts, work exhaustion, or a difficult life decision? This high-focus 1-on-1 consultation helps you unpack immediate emotional clutter, regain objective mental clarity, and build an actionable coping strategy for your week ahead. Designed for individuals needing fast-acting psychological perspective without committing to long-term therapy immediately, this session zeroes in on your most pressing stressor.",
+        "bullets": [
+            "🎯 Single Stressor Focus: De-construct immediate anxiety, overthinking, or decision paralysis.",
+            "🧠 Rapid Grounding Micro-Tools: Practical CBT techniques to regulate an overactive nervous system.",
+            "🛣️ Clear Action Plan: Step-by-step guidance for your next immediate life or work decision.",
+        ],
+        "tone": "sage",
+        "pricing": PRICING_SET_C,
+        "order": 1,
+    },
+    {
+        "id": "stress_anxiety_inner_peace",
+        "vertical_id": "self_healing_emotional_balance",
+        "title": "🌱 Stress, Anxiety & Inner Peace Guidance",
+        "tagline": "CBT-backed guidance to navigate chronic worry, low mood, emotional fatigue, and burnout recovery",
+        "about": "Living with persistent anxiety, emotional heaviness, or constant overthinking can feel deeply draining. This structured session provides a safe, empathetic space to uncover negative thought loops, process emotional triggers, and master proven cognitive-behavioral tools to restore peace and inner equilibrium. Whether you are recovering from severe burnout or navigating daily worry, we help you quiet the mental noise and build sustainable emotional resilience.",
+        "bullets": [
+            "🧩 Cognitive Pattern Mapping: Identifying automatic negative thoughts and reframing anxiety triggers.",
+            "🛡️ Emotional Regulation Tools: Evidence-based grounding, mindfulness, and mood-stabilizing practices.",
+            "📈 Personal Resilience Roadmap: Tailored coping frameworks designed for your daily routine.",
+            "🌿 Long-Term Wellbeing: Building lasting emotional strength against recurring burnout and stress.",
+        ],
+        "tone": "sage",
+        "pricing": PRICING_SET_C,
+        "order": 2,
+    },
+    {
+        "id": "self_worth_boundaries_identity",
+        "vertical_id": "self_healing_emotional_balance",
+        "title": "🛡️ Self-Worth, Boundaries & Personal Identity Alignment",
+        "tagline": "Build unshakable self-confidence, break people-pleasing loops, and establish healthy life boundaries",
+        "about": "Struggling with imposter syndrome, difficulty saying \"no\", or feeling disconnected from your authentic self? This transformational counseling consultation equips you to overcome harsh self-criticism, rebuild self-esteem, and establish strong, loving boundaries without guilt. We explore the subconscious origins of people-pleasing behaviors and teach you practical communication tools to honor your needs in work, family, and romantic dynamics.",
+        "bullets": [
+            "💎 Self-Worth Integration: Shifting from toxic self-criticism to authentic self-compassion.",
+            "🛑 Boundary Blueprint: Clear communication scripts to protect your time, energy, and mental peace.",
+            "✨ Identity Realignment: Clarifying core values and overcoming people-pleasing tendencies.",
+            "💪 Imposter Syndrome Overhaul: Reclaiming confidence in your personal and professional capabilities.",
+        ],
+        "tone": "sage",
+        "pricing": PRICING_SET_C,
+        "order": 3,
+    },
 ]
 
 
@@ -182,16 +244,22 @@ THERAPISTS: list[dict[str, Any]] = [
 
 
 async def seed_if_empty(db) -> dict[str, int]:
-    """Idempotent seed. Returns count of inserted docs per collection."""
+    """Idempotent seed. Returns count of inserted docs per collection.
+    Per-item upserts so newly-added verticals/services get picked up on
+    restart without wiping user data. Existing docs are refreshed with the
+    latest copy (name / pricing / bullets / order).
+    """
     inserted = {"verticals": 0, "services": 0, "therapists": 0}
 
-    if await db.verticals.count_documents({}) == 0:
-        await db.verticals.insert_many([dict(v) for v in VERTICALS])
-        inserted["verticals"] = len(VERTICALS)
+    for v in VERTICALS:
+        res = await db.verticals.update_one({"id": v["id"]}, {"$set": dict(v)}, upsert=True)
+        if res.upserted_id is not None:
+            inserted["verticals"] += 1
 
-    if await db.services.count_documents({}) == 0:
-        await db.services.insert_many([dict(s) for s in SERVICES])
-        inserted["services"] = len(SERVICES)
+    for s in SERVICES:
+        res = await db.services.update_one({"id": s["id"]}, {"$set": dict(s)}, upsert=True)
+        if res.upserted_id is not None:
+            inserted["services"] += 1
 
     if await db.therapists.count_documents({}) == 0:
         await db.therapists.insert_many([dict(t) for t in THERAPISTS])

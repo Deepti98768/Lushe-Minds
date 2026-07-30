@@ -4,6 +4,7 @@ import {
   Alert,
   Animated,
   Easing,
+  Image,
   Keyboard,
   KeyboardAvoidingView,
   Platform,
@@ -368,12 +369,8 @@ function ClientHome() {
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
         >
-          {/* Wordmark + top-right avatar */}
+          {/* Top-right auth avatar / sign-in pill */}
           <View style={styles.brandRow} testID="home-brand">
-            <View style={[styles.brandDot, { backgroundColor: tones.blush.deep }]} />
-            <Text style={styles.wordmark} numberOfLines={1} adjustsFontSizeToFit>
-              LUSHE MINDS
-            </Text>
             <View style={{ flex: 1 }} />
             {signedIn && authUser ? (
               <Pressable
@@ -395,6 +392,14 @@ function ClientHome() {
               </Pressable>
             )}
           </View>
+
+          {/* Logo */}
+          <Image
+            source={require('../../assets/images/lm-logo.png')}
+            style={styles.logo}
+            resizeMode="contain"
+            testID="home-logo"
+          />
 
           {/* Slogan */}
           <Text style={styles.slogan} testID="home-slogan">
@@ -1078,6 +1083,13 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     marginBottom: 6,
   },
+  logo: {
+    width: 180,
+    height: 180,
+    alignSelf: 'center',
+    marginTop: 8,
+    marginBottom: 4,
+  },
   brandDot: { width: 16, height: 16, borderRadius: 999 },
   wordmark: {
     fontFamily: font.extrabold,
@@ -1108,7 +1120,7 @@ const styles = StyleSheet.create({
     fontSize: 13,
     lineHeight: 18,
     color: colors.mist,
-    marginLeft: spacing.md + 8,
+    textAlign: 'center',
     marginBottom: spacing.lg,
   },
 
