@@ -398,7 +398,7 @@ function ClientHome() {
           </Text>
 
           {/* Slogan */}
-          <Text style={styles.slogan} testID="home-slogan">
+          <Text style={styles.slogan} testID="home-slogan" numberOfLines={1} adjustsFontSizeToFit>
             Nurturing Minds, Strengthening Human Connections
           </Text>
 
@@ -1111,6 +1111,7 @@ const styles = StyleSheet.create({
     lineHeight: 18,
     color: colors.mist,
     textAlign: 'center',
+    marginTop: 14,
     marginBottom: spacing.lg,
   },
 
