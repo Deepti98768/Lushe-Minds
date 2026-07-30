@@ -1078,11 +1078,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    marginHorizontal: -spacing.lg,
+    paddingRight: spacing.md,
+    backgroundColor: '#FFF5E1',
     marginBottom: 10,
   },
   logo: {
-    width: 200,
-    height: 67,
+    width: 220,
+    height: 74,
   },
   brandDot: { width: 16, height: 16, borderRadius: 999 },
   wordmark: {
