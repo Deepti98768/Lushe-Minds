@@ -5,7 +5,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 
-import { api, AuthUser, Booking } from '@/src/api';
+import { api, AuthUser, Booking, TherapistEarnings } from '@/src/api';
 import { formatIstFull, modeEmoji, modeLabel } from '@/src/bookingUtils';import { tones, colors, spacing, font, radius, shadow } from '@/src/theme';
 import OpenChatButton from './OpenChatButton';
 import OpenSessionButton from './OpenSessionButton';
@@ -21,6 +21,12 @@ const DECLINE_REASONS: { key: string; label: string }[] = [
   { key: 'schedule_conflict', label: '📆 Schedule conflict' },
   { key: 'other', label: '💭 Other' },
 ];
+
+const PERIOD_LABEL: Record<'this_week' | 'this_month' | 'all_time', string> = {
+  this_week: 'This week',
+  this_month: 'This month',
+  all_time: 'All time',
+};
 
 function labelForClient(b: Booking): string {
   if (b.client_display_name) return b.client_display_name;
@@ -45,6 +51,17 @@ export default function TherapistHome({ user }: Props) {
   const [err, setErr] = useState<string | null>(null);
   const [declineFor, setDeclineFor] = useState<Booking | null>(null);
   const [declining, setDeclining] = useState(false);
+  const [earnings, setEarnings] = useState<TherapistEarnings | null>(null);
+  const [earningsPeriod, setEarningsPeriod] = useState<'this_week' | 'this_month' | 'all_time'>('this_month');
+  const [showPeriodMenu, setShowPeriodMenu] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    api.therapistEarnings(earningsPeriod)
+      .then((e) => { if (alive) setEarnings(e); })
+      .catch(() => { /* ignore */ });
+    return () => { alive = false; };
+  }, [earningsPeriod]);
 
   const load = useCallback(
     async (t: Tab, pull = false) => {
@@ -141,6 +158,52 @@ export default function TherapistHome({ user }: Props) {
           <Ionicons name="sparkles-outline" size={16} color={colors.ink} />
           <Text style={styles.bannerText}>Full workspace with session tools coming in the next update ✨</Text>
         </View>
+
+        {/* Earnings widget */}
+        {earnings ? (
+          <View
+            testID="therapist-earnings-card"
+            style={[styles.earningsCard, { backgroundColor: tones.dustyLilac.base, borderColor: tones.dustyLilac.deep }]}
+          >
+            <View style={styles.earningsHeaderRow}>
+              <Text style={styles.earningsEyebrow}>
+                YOUR EARNINGS · {PERIOD_LABEL[earnings.period]}
+              </Text>
+              <Pressable
+                testID="therapist-earnings-period"
+                onPress={() => setShowPeriodMenu((v) => !v)}
+                style={[styles.periodBtn, { backgroundColor: '#FFFFFF', borderColor: tones.dustyLilac.deep }]}
+              >
+                <Text style={styles.periodBtnText}>{PERIOD_LABEL[earnings.period]} ▾</Text>
+              </Pressable>
+            </View>
+            <Text style={styles.earningsBig} testID="therapist-earnings-net">
+              {earnings.display.net}
+            </Text>
+            <Text style={styles.earningsCaption}>net payout</Text>
+            <View style={styles.earningsDivider} />
+            <Text style={styles.earningsBreakdown}>
+              {earnings.sessions_count} {earnings.sessions_count === 1 ? 'session' : 'sessions'} · gross {earnings.display.gross} · platform fee {earnings.display.fee} · gateway fee {earnings.display.gateway}
+            </Text>
+            <Text style={styles.earningsFoot}>Net payouts are transferred to your registered bank account bi-weekly.</Text>
+            {showPeriodMenu ? (
+              <View style={[styles.periodMenu, { backgroundColor: '#FFFFFF', borderColor: tones.dustyLilac.deep }]}>
+                {(['this_week', 'this_month', 'all_time'] as const).map((p) => (
+                  <Pressable
+                    key={p}
+                    testID={`therapist-earnings-period-${p}`}
+                    onPress={() => { setEarningsPeriod(p); setShowPeriodMenu(false); }}
+                    style={styles.periodMenuRow}
+                  >
+                    <Text style={[styles.periodMenuText, earningsPeriod === p && { fontFamily: font.extrabold }]}>
+                      {PERIOD_LABEL[p]}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
+            ) : null}
+          </View>
+        ) : null}
 
         {/* Tabs */}
         <View style={styles.tabsRow} testID="therapist-tabs">
@@ -363,4 +426,34 @@ const styles = StyleSheet.create({
   sheetSub: { fontFamily: font.semibold, fontSize: 12, color: colors.mist, marginTop: 2 },
   reasonBtn: { paddingVertical: 12, borderRadius: radius.pill, borderWidth: 1, alignItems: 'center' },
   reasonText: { fontFamily: font.bold, fontSize: 14, color: colors.ink },
+
+  earningsCard: {
+    marginTop: spacing.md,
+    padding: spacing.lg,
+    borderRadius: radius.xl,
+    borderWidth: 1,
+    ...shadow.soft,
+    position: 'relative',
+  },
+  earningsHeaderRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  earningsEyebrow: { fontFamily: font.bold, fontSize: 11, letterSpacing: 1.5, color: colors.ink },
+  periodBtn: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, borderWidth: 1 },
+  periodBtnText: { fontFamily: font.bold, fontSize: 11, color: colors.ink },
+  earningsBig: { fontFamily: font.extrabold, fontSize: 34, color: colors.ink, marginTop: 6 },
+  earningsCaption: { fontFamily: font.semibold, fontSize: 12, color: colors.ink, opacity: 0.75, marginTop: 2 },
+  earningsDivider: { height: 1, backgroundColor: 'rgba(0,0,0,0.08)', marginVertical: spacing.md },
+  earningsBreakdown: { fontFamily: font.semibold, fontSize: 12, color: colors.ink, opacity: 0.8, lineHeight: 18 },
+  earningsFoot: { fontFamily: font.regular, fontSize: 11, color: colors.mist, marginTop: 8, fontStyle: 'italic' },
+  periodMenu: {
+    position: 'absolute',
+    top: 44,
+    right: spacing.lg,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    overflow: 'hidden',
+    ...shadow.soft,
+    zIndex: 20,
+  },
+  periodMenuRow: { paddingVertical: 10, paddingHorizontal: 14 },
+  periodMenuText: { fontFamily: font.semibold, fontSize: 13, color: colors.ink },
 });

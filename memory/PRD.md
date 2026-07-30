@@ -516,3 +516,71 @@ Added: `createReview`, `updateReview`, `myReviews`, `reviewByBooking`, `therapis
 
 ## Explicitly out of scope for Phase 5
 - Therapist responses to reviews, admin moderation, review helpful/report actions, notifications to therapists on new reviews, average-star bumps in the client home upcoming card. Reserved for later.
+
+---
+
+# Post-MVP polish batch — Logo + Legal + Platform Fee (Feb 2026)
+
+## Logo swap on Home — DEFERRED
+Logo file was not accessible from tooling in this session (no upload found in `/app/uploads/`, `/tmp/`, or via `get_assets_tool`). Left the existing text wordmark intact so the Home screen stays functional. See handoff note in main-agent reply for direct file-drop path.
+
+## Legal & Support section on Profile — DONE
+`/app/mobile/app/auth/profile.tsx` now has a `LEGAL & SUPPORT` card between the `My Bookings` link and Sign out. Four rows with pastel icon avatars:
+- 📄 Privacy Policy (sky) — opens `EXPO_PUBLIC_PRIVACY_POLICY_URL`
+- 📜 Terms of Service (mint) — opens `EXPO_PUBLIC_TERMS_URL`
+- 💸 Refund & Cancellation Policy (apricot) — opens `EXPO_PUBLIC_REFUND_POLICY_URL`
+- 📞 Crisis Support (rose) — opens a bottom-sheet with 4 India helplines (iCall, Vandrevala, AASRA, Emergency 112); each is a tappable `tel:` link.
+
+Missing-URL fallback: friendly Alert `Coming soon — will be live before launch.` (cross-platform via `window.alert` on web / `Alert.alert` on native).
+
+Env additions to `/app/mobile/.env`:
+```
+EXPO_PUBLIC_PRIVACY_POLICY_URL=
+EXPO_PUBLIC_TERMS_URL=
+EXPO_PUBLIC_REFUND_POLICY_URL=
+```
+
+## Platform fee (30% default, 0% for Deepthi) — DONE
+
+### Backend
+- `therapists` collection now carries `platform_fee_percentage` (float). Idempotent seed backfill:
+  - `deepthi_santosh` → `0.0` (platform owner keeps 100% minus gateway)
+  - `dr_p_anuradha` → `30.0`
+  - Any new therapist without the field defaults to `30.0`.
+- `POST /api/bookings/{id}/verify-payment` now snapshots fee math onto the booking at time of confirmation:
+  - `platform_fee_percentage` (from therapist doc)
+  - `platform_fee_paise = round(amount_paise * fee% / 100)`
+  - `gateway_fee_estimate_paise = round(amount_paise * 0.0236)` (~2.36% Razorpay incl. GST)
+  - `therapist_payout_paise = amount_paise - platform_fee - gateway`
+- New `GET /api/therapist/earnings?period=this_week|this_month|all_time` (Bearer, role=therapist).
+  - Filters `bookings` by `therapist_id + status IN (confirmed, completed) + scheduled_at >= period_start`.
+  - Returns `{ period, sessions_count, gross_paise, platform_fee_paise, gateway_fee_paise, net_payout_paise, display: { gross, fee, gateway, net } }` with pretty INR strings.
+  - Legacy bookings (confirmed before fee snapshotting) are transparently computed using the therapist's CURRENT fee_percentage so old data still adds up.
+- Non-therapist callers → 403.
+
+### Mobile — Therapist Dashboard earnings widget
+Dusty-lilac pastel card between the "Full workspace coming" banner and the tabs. Shows:
+- `YOUR EARNINGS · This month` eyebrow + `This month ▾` period toggle button
+- Big `₹X,XXX.XX` net payout
+- Divider + one-line breakdown: `N sessions · gross ₹X · platform fee ₹X · gateway fee ₹X`
+- Small footnote: "Net payouts are transferred to your registered bank account bi-weekly." (reality: manual for now)
+- Dropdown lets you switch between This week / This month / All time — refetches on change.
+
+Deepthi (fee=0): shows `platform fee ₹0` naturally. Anuradha (fee=30): platform fee is 30% of gross.
+
+## Curl smoke (all pass)
+1. `/api/therapists/deepthi_santosh` → `platform_fee_percentage: 0.0` ✅
+2. `/api/therapists/dr_p_anuradha` → `platform_fee_percentage: 30.0` ✅
+3. `GET /api/therapist/earnings?period=this_month` as Deepthi → 12 sessions, gross ₹12,788, platform fee ₹0, gateway ₹301.80, net ₹12,486.20 ✅
+4. As Anuradha (no confirmed bookings yet) → 0 sessions, all zeros ✅
+5. Client (Alice) calling `/api/therapist/earnings` → 403 "Therapist accounts only" ✅
+
+## Verified spot checks
+- Deepthi's Therapist Home shows the earnings widget with correct math + `This month ▾` toggle. ✅
+- Anuradha's Therapist Home shows the widget in empty state (₹0 across the board). ✅
+- Profile → Legal & Support card renders with all 4 pastel-iconed rows. ✅
+- Crisis Support modal opens with 4 helplines, all `tel:` links + Close row. ✅
+- Zero regressions on client home, chat, calls, reviews, self-care.
+
+## Deviations
+- **Logo swap deferred** — asset file was not reachable from tooling. All other parts of the batch shipped; user is asked in the main reply where to drop the file so the swap is a quick one-liner next turn.

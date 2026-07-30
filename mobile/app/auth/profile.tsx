@@ -3,6 +3,8 @@ import {
   ActivityIndicator,
   Alert,
   KeyboardAvoidingView,
+  Linking,
+  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -39,6 +41,21 @@ export default function ProfileScreen() {
   const [savedFlash, setSavedFlash] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [showCrisis, setShowCrisis] = useState(false);
+
+  const openLegalUrl = useCallback((urlEnv: string | undefined, title: string) => {
+    const url = (urlEnv ?? '').trim();
+    if (!url) {
+      const message = 'Coming soon — will be live before launch.';
+      if (Platform.OS === 'web') {
+        if (typeof window !== 'undefined') window.alert(`${title}\n\n${message}`);
+      } else {
+        Alert.alert(title, message);
+      }
+      return;
+    }
+    Linking.openURL(url).catch(() => {});
+  }, []);
 
   const dirty = useMemo(() => {
     if (!user) return false;
@@ -320,6 +337,40 @@ export default function ProfileScreen() {
             <Ionicons name="chevron-forward" size={18} color={colors.ink} />
           </Pressable>
 
+          {/* Legal & Support */}
+          <Text style={styles.legalHeader}>LEGAL & SUPPORT</Text>
+          <View style={styles.legalCard}>
+            <LegalRow
+              testID="profile-legal-privacy"
+              icon="📄"
+              label="Privacy Policy"
+              tone={tones.sky}
+              onPress={() => openLegalUrl(process.env.EXPO_PUBLIC_PRIVACY_POLICY_URL, 'Privacy Policy')}
+            />
+            <LegalRow
+              testID="profile-legal-terms"
+              icon="📜"
+              label="Terms of Service"
+              tone={tones.mint}
+              onPress={() => openLegalUrl(process.env.EXPO_PUBLIC_TERMS_URL, 'Terms of Service')}
+            />
+            <LegalRow
+              testID="profile-legal-refund"
+              icon="💸"
+              label="Refund & Cancellation Policy"
+              tone={tones.apricot}
+              onPress={() => openLegalUrl(process.env.EXPO_PUBLIC_REFUND_POLICY_URL, 'Refund & Cancellation Policy')}
+            />
+            <LegalRow
+              testID="profile-legal-crisis"
+              icon="📞"
+              label="Crisis Support"
+              tone={tones.rose}
+              onPress={() => setShowCrisis(true)}
+              last
+            />
+          </View>
+
           {/* Sign out */}
           <Pressable
             testID="profile-signout"
@@ -345,9 +396,87 @@ export default function ProfileScreen() {
           </Text>
         </ScrollView>
       </KeyboardAvoidingView>
+
+      {/* Crisis Support modal */}
+      <Modal
+        transparent
+        visible={showCrisis}
+        animationType="fade"
+        onRequestClose={() => setShowCrisis(false)}
+      >
+        <Pressable style={styles.crisisOverlay} onPress={() => setShowCrisis(false)}>
+          <Pressable style={[styles.crisisSheet, { paddingBottom: insets.bottom + spacing.md }]}>
+            <Text style={styles.crisisTitle}>Crisis Support · India</Text>
+            <Text style={styles.crisisSub}>You&apos;re not alone. Reach out — help is a call away.</Text>
+            {CRISIS_LINES.map((line) => (
+              <Pressable
+                key={line.name}
+                testID={`crisis-${line.name.toLowerCase().replace(/[^a-z]/g, '')}`}
+                onPress={() => Linking.openURL(`tel:${line.tel}`)}
+                style={[styles.crisisRow, { backgroundColor: tones.rose.base, borderColor: tones.rose.deep }]}
+              >
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.crisisName}>{line.name}</Text>
+                  <Text style={styles.crisisNumber}>{line.display}</Text>
+                </View>
+                <Ionicons name="call" size={18} color={colors.ink} />
+              </Pressable>
+            ))}
+            <Pressable
+              testID="crisis-close"
+              onPress={() => setShowCrisis(false)}
+              style={[styles.crisisRow, { backgroundColor: '#FFFFFF', borderColor: colors.mist, justifyContent: 'center' }]}
+            >
+              <Text style={[styles.crisisName, { color: colors.mist }]}>Close</Text>
+            </Pressable>
+          </Pressable>
+        </Pressable>
+      </Modal>
     </LinearGradient>
   );
 }
+
+const CRISIS_LINES: { name: string; tel: string; display: string }[] = [
+  { name: 'iCall',      tel: '9152987821',   display: '+91 9152 987 821' },
+  { name: 'Vandrevala', tel: '18602662345',  display: '1860-2662-345' },
+  { name: 'AASRA',      tel: '9820466726',   display: '+91 9820 466 726' },
+  { name: 'Emergency',  tel: '112',          display: '112' },
+];
+
+function LegalRow({
+  icon, label, tone, onPress, testID, last,
+}: { icon: string; label: string; tone: any; onPress: () => void; testID: string; last?: boolean }) {
+  return (
+    <Pressable
+      testID={testID}
+      onPress={onPress}
+      style={({ pressed }) => [
+        legalRowStyles.row,
+        { borderBottomColor: last ? 'transparent' : 'rgba(0,0,0,0.05)', opacity: pressed ? 0.85 : 1 },
+      ]}
+    >
+      <View style={[legalRowStyles.iconWrap, { backgroundColor: tone.base, borderColor: tone.deep }]}>
+        <Text style={legalRowStyles.iconEmoji}>{icon}</Text>
+      </View>
+      <Text style={legalRowStyles.label}>{label}</Text>
+      <Ionicons name="chevron-forward" size={16} color={colors.mist} />
+    </Pressable>
+  );
+}
+
+const legalRowStyles = StyleSheet.create({
+  row: {
+    flexDirection: 'row', alignItems: 'center', gap: spacing.md,
+    paddingVertical: 12, paddingHorizontal: spacing.md,
+    borderBottomWidth: 1,
+  },
+  iconWrap: {
+    width: 34, height: 34, borderRadius: 17, borderWidth: 1,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  iconEmoji: { fontSize: 16 },
+  label: { flex: 1, fontFamily: font.semibold, fontSize: 14, color: colors.ink },
+});
 
 const styles = StyleSheet.create({
   loadingWrap: { flex: 1, alignItems: 'center', justifyContent: 'center' },
@@ -515,4 +644,37 @@ const styles = StyleSheet.create({
     color: colors.mist,
     textAlign: 'center',
   },
+  legalHeader: {
+    marginTop: spacing.xl,
+    fontFamily: font.bold,
+    fontSize: 11,
+    letterSpacing: 1.6,
+    color: colors.mist,
+    marginBottom: spacing.sm,
+    paddingHorizontal: 4,
+  },
+  legalCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: radius.xl,
+    borderWidth: 1,
+    borderColor: tones.blush.border,
+    overflow: 'hidden',
+    ...shadow.soft,
+  },
+  crisisOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'flex-end' },
+  crisisSheet: {
+    backgroundColor: '#FFFFFF',
+    padding: spacing.lg,
+    borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl,
+    gap: spacing.sm,
+  },
+  crisisTitle: { fontFamily: font.extrabold, fontSize: 18, color: colors.ink },
+  crisisSub: { fontFamily: font.semibold, fontSize: 13, color: colors.ink, opacity: 0.75, marginBottom: 4 },
+  crisisRow: {
+    flexDirection: 'row', alignItems: 'center', gap: spacing.md,
+    paddingHorizontal: spacing.md, paddingVertical: 12,
+    borderRadius: radius.lg, borderWidth: 1,
+  },
+  crisisName: { fontFamily: font.extrabold, fontSize: 14, color: colors.ink },
+  crisisNumber: { fontFamily: font.semibold, fontSize: 12, color: colors.ink, opacity: 0.75, marginTop: 2 },
 });

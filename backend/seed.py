@@ -197,4 +197,21 @@ async def seed_if_empty(db) -> dict[str, int]:
         await db.therapists.insert_many([dict(t) for t in THERAPISTS])
         inserted["therapists"] = len(THERAPISTS)
 
+    # Idempotent backfill of platform_fee_percentage. Deepthi is the platform
+    # owner (0% fee). Anuradha (and any future third-party therapist) → 30%.
+    PLATFORM_FEE_DEFAULTS = {
+        "deepthi_santosh": 0.0,
+        "dr_p_anuradha": 30.0,
+    }
+    for tid, fee in PLATFORM_FEE_DEFAULTS.items():
+        await db.therapists.update_one(
+            {"id": tid, "platform_fee_percentage": {"$exists": False}},
+            {"$set": {"platform_fee_percentage": fee}},
+        )
+    # Any therapist added later without a fee → default to 30.
+    await db.therapists.update_many(
+        {"platform_fee_percentage": {"$exists": False}},
+        {"$set": {"platform_fee_percentage": 30.0}},
+    )
+
     return inserted

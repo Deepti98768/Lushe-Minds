@@ -238,6 +238,18 @@ export const api = {
   },
   therapistRatingSummary: (id: string) =>
     request<RatingSummary>(`/therapists/${id}/rating-summary`),
+  therapistEarnings: (period: 'this_week' | 'this_month' | 'all_time' = 'this_month') =>
+    request<TherapistEarnings>(`/therapist/earnings?period=${period}`),
+};
+
+export type TherapistEarnings = {
+  period: 'this_week' | 'this_month' | 'all_time';
+  sessions_count: number;
+  gross_paise: number;
+  platform_fee_paise: number;
+  gateway_fee_paise: number;
+  net_payout_paise: number;
+  display: { gross: string; fee: string; gateway: string; net: string };
 };
 
 export type Review = {

@@ -394,6 +394,15 @@ def build_bookings_router(db_getter: Callable[[], Any]) -> APIRouter:
             )
             raise HTTPException(status_code=400, detail="Signature verification failed")
 
+        # Look up the therapist's current platform_fee_percentage so we can
+        # snapshot fee math on the booking at time of confirmation.
+        ther_doc = await db.therapists.find_one({"id": b["therapist_id"]}, {"_id": 0, "platform_fee_percentage": 1})
+        fee_pct = float((ther_doc or {}).get("platform_fee_percentage", 30.0))
+        gross = int(b["amount_paise"])
+        platform_fee_paise = round(gross * fee_pct / 100)
+        gateway_fee_estimate_paise = round(gross * 0.0236)
+        therapist_payout_paise = gross - platform_fee_paise - gateway_fee_estimate_paise
+
         await db.bookings.update_one(
             {"id": booking_id},
             {
@@ -401,6 +410,10 @@ def build_bookings_router(db_getter: Callable[[], Any]) -> APIRouter:
                     "razorpay_payment_id": payload.razorpay_payment_id,
                     "razorpay_signature": payload.razorpay_signature,
                     "status": "confirmed",
+                    "platform_fee_percentage": fee_pct,
+                    "platform_fee_paise": platform_fee_paise,
+                    "gateway_fee_estimate_paise": gateway_fee_estimate_paise,
+                    "therapist_payout_paise": therapist_payout_paise,
                     "updated_at_iso": now_iso,
                 }
             },
@@ -711,6 +724,73 @@ def build_bookings_router(db_getter: Callable[[], Any]) -> APIRouter:
             "peer_first_name": peer_name,
             "peer_role": peer_role,
             "self_display_name": self_name,
+        }
+
+    # ---- therapist earnings ----
+    @router.get("/therapist/earnings")
+    async def therapist_earnings(
+        period: Literal["this_week", "this_month", "all_time"] = "this_month",
+        user: dict = Depends(require_user),
+    ):
+        if user.get("role") != "therapist" or not user.get("therapist_id"):
+            raise HTTPException(status_code=403, detail="Therapist accounts only")
+        db = _db()
+        now = _now_utc()
+        q: dict[str, Any] = {
+            "therapist_id": user["therapist_id"],
+            "status": {"$in": ["confirmed", "completed"]},
+        }
+        if period == "this_week":
+            start = now - timedelta(days=now.weekday())
+            start = start.replace(hour=0, minute=0, second=0, microsecond=0)
+            q["scheduled_at_iso"] = {"$gte": _iso(start)}
+        elif period == "this_month":
+            start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+            q["scheduled_at_iso"] = {"$gte": _iso(start)}
+        # all_time → no date filter
+        rows = await db.bookings.find(
+            q,
+            {"_id": 0, "amount_paise": 1, "platform_fee_paise": 1,
+             "gateway_fee_estimate_paise": 1, "therapist_payout_paise": 1},
+        ).to_list(2000)
+
+        def sum_field(fld: str) -> int:
+            return int(sum((r.get(fld) or 0) for r in rows))
+
+        gross = sum_field("amount_paise")
+        # Bookings confirmed BEFORE we snapshotted fees won't have the fields —
+        # compute on the fly using the therapist's current fee percentage.
+        ther_doc = await db.therapists.find_one({"id": user["therapist_id"]}, {"_id": 0, "platform_fee_percentage": 1})
+        fee_pct_now = float((ther_doc or {}).get("platform_fee_percentage", 30.0))
+        platform_fee = sum_field("platform_fee_paise")
+        gateway_fee = sum_field("gateway_fee_estimate_paise")
+        net_payout = sum_field("therapist_payout_paise")
+        # Backfill totals for any legacy rows missing the fields.
+        legacy_gross = sum(int(r.get("amount_paise") or 0) for r in rows if not r.get("platform_fee_paise") and not r.get("therapist_payout_paise"))
+        if legacy_gross:
+            legacy_platform = round(legacy_gross * fee_pct_now / 100)
+            legacy_gateway = round(legacy_gross * 0.0236)
+            platform_fee += legacy_platform
+            gateway_fee += legacy_gateway
+            net_payout += legacy_gross - legacy_platform - legacy_gateway
+
+        def rupee(paise: int) -> str:
+            n = paise / 100
+            return f"₹{int(n):,}" if n == int(n) else f"₹{n:,.2f}"
+
+        return {
+            "period": period,
+            "sessions_count": len(rows),
+            "gross_paise": gross,
+            "platform_fee_paise": platform_fee,
+            "gateway_fee_paise": gateway_fee,
+            "net_payout_paise": net_payout,
+            "display": {
+                "gross": rupee(gross),
+                "fee": rupee(platform_fee),
+                "gateway": rupee(gateway_fee),
+                "net": rupee(net_payout),
+            },
         }
 
     return router
