@@ -50,7 +50,7 @@ export default function ServicesScreen() {
     >
       <View style={{ paddingHorizontal: spacing.lg }}>
         <SectionHeader
-          title="LM Services"
+          title="LM SERVICES"
           subtitle="We offer compassionate guidance through personalized 1-on-1 consultations. Our accredited specialists equip you with practical tools for parent-child bonding, relational wellness, and personal self-healing."
         />
       </View>

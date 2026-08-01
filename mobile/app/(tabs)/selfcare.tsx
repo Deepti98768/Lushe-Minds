@@ -84,10 +84,7 @@ export default function SelfCareScreen() {
         contentContainerStyle={{ padding: spacing.lg, paddingBottom: 140 }}
         showsVerticalScrollIndicator={false}
       >
-        <SectionHeader
-          title="Small rituals for a calmer mind 🕊️"
-          subtitle="Pick a gentle practice to reset, ground, or reflect."
-        />
+        <SectionHeader title="LM SELF CARE" />
 
         <View style={{ gap: spacing.md, marginTop: spacing.sm }}>
           {TOOLS.map((t) => (

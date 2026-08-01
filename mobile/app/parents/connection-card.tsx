@@ -122,11 +122,145 @@ export default function ConnectionCardScreen() {
           ) : null}
         </View>
 
+        <HomeEnvironmentCheck />
+
         <Text style={styles.footNote}>Try this at dinner tonight 🌸</Text>
       </ScrollView>
     </View>
   );
 }
+
+// ============================================================
+// Home Environment Check
+// ============================================================
+type EnvKey = 'calm' | 'tense' | 'overwhelmed';
+type EnvOption = { key: EnvKey; emoji: string; label: string };
+const ENV_OPTIONS: EnvOption[] = [
+  { key: 'calm', emoji: '😌', label: 'Calm and connected' },
+  { key: 'tense', emoji: '😟', label: 'A bit tense' },
+  { key: 'overwhelmed', emoji: '😵\u200d💫', label: 'Overwhelmed' },
+];
+
+const ENV_ADVICE: Record<EnvKey, string> = {
+  calm: 'Beautiful. Keep small rituals alive \u2014 bedtime chats, shared meals, a hug when they walk in.',
+  tense:
+    'Try one micro-repair today: apologise for a small slip, notice one thing they did well, or start dinner with a Connection Card.',
+  overwhelmed:
+    'Take a breath. Kids co-regulate off adult calm. Try tonight: a 3-minute breathing exercise with your child, and a lower-stimulus routine. If this feels persistent, please reach out to a specialist.',
+};
+
+function HomeEnvironmentCheck() {
+  const router = useRouter();
+  const [pick, setPick] = useState<EnvKey | null>(null);
+
+  return (
+    <View style={heStyles.wrap} testID="home-env-check">
+      <Text style={heStyles.eyebrow}>HOW&rsquo;S HOME FEELING?</Text>
+      <View style={heStyles.chipRow}>
+        {ENV_OPTIONS.map((opt) => {
+          const selected = pick === opt.key;
+          return (
+            <Pressable
+              key={opt.key}
+              testID={`env-chip-${opt.key}`}
+              onPress={() => setPick(opt.key)}
+              style={[
+                heStyles.chip,
+                {
+                  backgroundColor: selected ? tones.sage.deep : '#FFFFFF',
+                  borderColor: selected ? tones.sage.deep : tones.sage.border,
+                },
+              ]}
+            >
+              <Text style={heStyles.chipEmoji}>{opt.emoji}</Text>
+              <Text style={heStyles.chipText}>{opt.label}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+
+      {pick ? (
+        <View style={heStyles.adviceCard} testID={`env-advice-${pick}`}>
+          <Text style={heStyles.adviceText}>{ENV_ADVICE[pick]}</Text>
+          {pick === 'overwhelmed' ? (
+            <Pressable
+              testID="env-cta-specialists"
+              onPress={() => router.push('/(tabs)/specialists' as any)}
+              style={heStyles.ctaBtn}
+            >
+              <Text style={heStyles.ctaText}>Talk to a specialist</Text>
+              <Ionicons name="arrow-forward" size={14} color={colors.ink} />
+            </Pressable>
+          ) : null}
+        </View>
+      ) : null}
+
+      <Text style={heStyles.note}>
+        Signs of child stress to watch: sleep changes, appetite shifts, clinginess, sudden regression, or new fears.
+        These are cues, not verdicts. When in doubt, ask a specialist.
+      </Text>
+    </View>
+  );
+}
+
+const heStyles = StyleSheet.create({
+  wrap: { marginTop: spacing.xl },
+  eyebrow: {
+    fontFamily: font.bold,
+    fontSize: 11,
+    letterSpacing: 1.4,
+    color: colors.mist,
+    marginBottom: spacing.sm,
+  },
+  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  chip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+  },
+  chipEmoji: { fontSize: 14 },
+  chipText: { fontFamily: font.bold, fontSize: 12, color: colors.ink },
+  adviceCard: {
+    marginTop: spacing.md,
+    backgroundColor: tones.sage.base,
+    borderRadius: radius.xl,
+    borderWidth: 1,
+    borderColor: tones.sage.deep,
+    padding: spacing.md,
+  },
+  adviceText: {
+    fontFamily: font.semibold,
+    fontSize: 14,
+    lineHeight: 21,
+    color: colors.ink,
+  },
+  ctaBtn: {
+    marginTop: spacing.sm,
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: tones.blush.deep,
+    backgroundColor: tones.blush.base,
+  },
+  ctaText: { fontFamily: font.bold, fontSize: 12, color: colors.ink },
+  note: {
+    marginTop: spacing.md,
+    fontFamily: font.regular,
+    fontSize: 11,
+    lineHeight: 16,
+    color: colors.mist,
+    fontStyle: 'italic',
+  },
+});
 
 const styles = StyleSheet.create({
   container: { flex: 1 },

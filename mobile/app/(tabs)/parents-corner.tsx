@@ -77,7 +77,7 @@ export default function ParentsCornerScreen() {
         showsVerticalScrollIndicator={false}
       >
         <SectionHeader
-          title="LM Parents Corner 🧸"
+          title="LM PARENTS CORNER"
           subtitle="Warm, psychology-backed tools for the everyday challenges of raising kids."
         />
 

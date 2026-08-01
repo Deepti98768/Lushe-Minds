@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Stack, useRouter } from 'expo-router';
@@ -6,7 +6,8 @@ import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import PastelButton from '@/components/PastelButton';
-import { tones, colors, spacing, font, radius, shadow } from '@/src/theme';
+import { tones, Tone, colors, spacing, font, radius, shadow } from '@/src/theme';
+import { pickDailySlice } from '@/src/dailyPick';
 
 type Bracket = { key: string; label: string };
 const BRACKETS: Bracket[] = [
@@ -56,6 +57,21 @@ const MILESTONES: Record<string, string[]> = {
   ],
 };
 
+type Cta = { emoji: string; label: string; route: string };
+
+const CTA_POOL: Cta[] = [
+  { emoji: '👩\u200d⚕️', label: 'Talk to a specialist', route: '/(tabs)/specialists' },
+  { emoji: '🧠', label: "Read today's parenting insight", route: '/(tabs)/?scrollTo=daily' },
+  { emoji: '✨', label: 'Try a Connection Card tonight', route: '/parents/connection-card' },
+  { emoji: '💬', label: 'Get script ideas for common battles', route: '/parents/scripts' },
+  { emoji: '🌱', label: 'Read Age Guides for your bracket', route: '/parents/age-guides' },
+  { emoji: '🧸', label: "Take today's stress check", route: '/parents/stress-check' },
+  { emoji: '🪷', label: 'Try a 5-min grounding exercise', route: '/selfcare/grounding' },
+  { emoji: '💛', label: 'Write in your Gratitude Journal', route: '/selfcare/journal' },
+  { emoji: '🌬️', label: '3-minute breathing', route: '/selfcare/breathing?duration=3' },
+  { emoji: '📚', label: 'Read a learning nugget', route: '/selfcare/learning' },
+];
+
 const KEY = (bracket: string) => `milestones_${bracket}_checked`;
 
 export default function MilestonesScreen() {
@@ -93,6 +109,16 @@ export default function MilestonesScreen() {
 
   const items = MILESTONES[active];
   const doneCount = items.filter((_, i) => checked[String(i)]).length;
+  const pct = items.length ? doneCount / items.length : 0;
+
+  const summary: { tone: Tone; message: string } = useMemo(() => {
+    if (pct >= 0.8) return { tone: 'sage', message: 'Your child seems to be tracking beautifully 🌸' };
+    if (pct >= 0.5)
+      return { tone: 'butter', message: "Some milestones are still on the way \u2014 that's completely normal." };
+    return { tone: 'apricot', message: 'A few gentle nudges may help. A specialist can offer reassurance.' };
+  }, [pct]);
+
+  const dailyCtas = useMemo(() => pickDailySlice(CTA_POOL, 3, 31), []);
 
   return (
     <View
@@ -154,6 +180,28 @@ export default function MilestonesScreen() {
               </Pressable>
             );
           })}
+        </View>
+
+        <View style={[styles.summaryCard, { backgroundColor: tones[summary.tone].base, borderColor: tones[summary.tone].deep }]} testID="milestones-summary">
+          <Text style={styles.summaryText}>{summary.message}</Text>
+        </View>
+
+        <Text style={styles.ctaEyebrow}>SUGGESTED NEXT STEPS · TODAY</Text>
+        <View style={{ gap: spacing.sm, marginTop: 4 }}>
+          {dailyCtas.map((cta, i) => (
+            <Pressable
+              key={cta.label}
+              testID={`milestones-cta-${i}`}
+              onPress={() => router.push(cta.route as any)}
+              style={({ pressed }) => [styles.ctaBtn, { opacity: pressed ? 0.85 : 1 }]}
+            >
+              <Text style={styles.ctaEmoji}>{cta.emoji}</Text>
+              <Text style={styles.ctaLabel} numberOfLines={2}>
+                {cta.label}
+              </Text>
+              <Ionicons name="chevron-forward" size={16} color={colors.ink} />
+            </Pressable>
+          ))}
         </View>
 
         <View style={styles.noteCard}>
@@ -219,6 +267,41 @@ const styles = StyleSheet.create({
   },
   itemText: { flex: 1, fontFamily: font.semibold, fontSize: 14, lineHeight: 20, color: colors.ink },
   itemTextChecked: { opacity: 0.7 },
+  summaryCard: {
+    marginTop: spacing.lg,
+    borderRadius: radius.xl,
+    borderWidth: 1,
+    padding: spacing.md,
+  },
+  summaryText: {
+    fontFamily: font.semibold,
+    fontStyle: 'italic',
+    fontSize: 15,
+    lineHeight: 22,
+    color: colors.ink,
+  },
+  ctaEyebrow: {
+    marginTop: spacing.lg,
+    fontFamily: font.bold,
+    fontSize: 11,
+    letterSpacing: 1.2,
+    color: colors.mist,
+    textTransform: 'uppercase',
+  },
+  ctaBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    backgroundColor: '#FFFFFF',
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: tones.sage.border,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    minHeight: 52,
+  },
+  ctaEmoji: { fontSize: 20 },
+  ctaLabel: { flex: 1, fontFamily: font.bold, fontSize: 14, lineHeight: 19, color: colors.ink },
   noteCard: {
     marginTop: spacing.xl,
     backgroundColor: tones.blush.wash,

@@ -8,9 +8,11 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import PastelCard from '@/components/PastelCard';
 import PastelButton from '@/components/PastelButton';
 import { tones, Tone, colors, spacing, font, radius, shadow } from '@/src/theme';
+import { pickDailySlice, todayLocalYMD } from '@/src/dailyPick';
 
+type Scoring = 'standard' | 'reversed';
 type Option = { label: string; score: number };
-type Question = { id: string; text: string; options: Option[] };
+type Question = { text: string; scoring: Scoring };
 
 const STD_OPTIONS: Option[] = [
   { label: 'Never', score: 0 },
@@ -19,7 +21,6 @@ const STD_OPTIONS: Option[] = [
   { label: 'Often', score: 3 },
   { label: 'Every day', score: 4 },
 ];
-
 const REV_OPTIONS: Option[] = [
   { label: 'Never', score: 4 },
   { label: 'Rarely', score: 3 },
@@ -28,32 +29,37 @@ const REV_OPTIONS: Option[] = [
   { label: 'Every day', score: 0 },
 ];
 
-const QUESTIONS: Question[] = [
-  {
-    id: 'q1',
-    text: "In the past week, how often did you feel overwhelmed by your child's behavior?",
-    options: STD_OPTIONS,
-  },
-  {
-    id: 'q2',
-    text: 'How often did you lose patience or raise your voice with your child?',
-    options: STD_OPTIONS,
-  },
-  {
-    id: 'q3',
-    text: 'Did you feel emotionally drained at the end of most days?',
-    options: STD_OPTIONS,
-  },
-  {
-    id: 'q4',
-    text: 'Did you find yourself enjoying small parenting moments?',
-    options: REV_OPTIONS,
-  },
-  {
-    id: 'q5',
-    text: 'Did you feel supported by your partner or family?',
-    options: REV_OPTIONS,
-  },
+const QUESTION_POOL: Question[] = [
+  { text: "In the past week, how often did you feel overwhelmed by your child's behavior?", scoring: 'standard' },
+  { text: 'How often did you lose patience or raise your voice with your child?', scoring: 'standard' },
+  { text: 'Did you feel emotionally drained at the end of most days?', scoring: 'standard' },
+  { text: 'Did you find yourself enjoying small parenting moments?', scoring: 'reversed' },
+  { text: 'Did you feel supported by your partner or family?', scoring: 'reversed' },
+  { text: 'Did you sleep at least 6 hours most nights?', scoring: 'reversed' },
+  { text: 'Did screen time or homework battles leave you exhausted?', scoring: 'standard' },
+  { text: 'Did you have a moment just for yourself this week?', scoring: 'reversed' },
+  { text: 'Did you feel guilt about your parenting?', scoring: 'standard' },
+  { text: "Did your child's meltdown feel disproportionate to the trigger?", scoring: 'standard' },
+  { text: 'Did you snap at your partner or family over parenting stress?', scoring: 'standard' },
+  { text: 'Did you connect meaningfully with your child today?', scoring: 'reversed' },
+  { text: 'Did you feel resentful of the demands of parenting?', scoring: 'standard' },
+  { text: 'Did you enjoy a full meal without interruption?', scoring: 'reversed' },
+  { text: 'Did small daily tasks feel harder than usual?', scoring: 'standard' },
+  { text: 'Did you laugh out loud with your child?', scoring: 'reversed' },
+  { text: 'Did you feel isolated or lonely as a parent?', scoring: 'standard' },
+  { text: 'Did you have time to move your body (walk, stretch, exercise)?', scoring: 'reversed' },
+  { text: 'Did bedtime routines feel like a battle?', scoring: 'standard' },
+  { text: 'Did you feel proud of a small parenting choice you made?', scoring: 'reversed' },
+  { text: 'Did you find yourself scrolling to numb out at night?', scoring: 'standard' },
+  { text: 'Did you ask for help when you needed it?', scoring: 'reversed' },
+  { text: 'Did you feel like you were on autopilot most of the week?', scoring: 'standard' },
+  { text: 'Did you notice a moment of pure joy with your child?', scoring: 'reversed' },
+  { text: 'Did you compare yourself to other parents (online or in person)?', scoring: 'standard' },
+  { text: 'Did you eat regular meals during the day?', scoring: 'reversed' },
+  { text: "Did your child's behaviour feel like a reflection of your worth?", scoring: 'standard' },
+  { text: 'Did you make space to talk with your partner (or a trusted friend)?', scoring: 'reversed' },
+  { text: 'Did you feel a knot in your chest when you thought about tomorrow?', scoring: 'standard' },
+  { text: 'Did you catch yourself using kind, warm words with your child?', scoring: 'reversed' },
 ];
 
 type Band = { min: number; max: number; tone: Tone; message: string };
@@ -64,19 +70,21 @@ const BANDS: Band[] = [
   { min: 16, max: 20, tone: 'blush', message: "You're carrying a lot 💗 — reaching out to a specialist is a strong, caring step." },
 ];
 
-const todayLocal = () => {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-};
-
 const LAST_KEY_PREFIX = 'stress_check_last_';
+const NUM_QUESTIONS = 5;
 
 export default function StressCheckScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const dateKey = useMemo(() => todayLocal(), []);
+  const dateKey = useMemo(() => todayLocalYMD(), []);
 
-  const [answers, setAnswers] = useState<Record<string, number | null>>({});
+  // Deterministic daily slice — offset +23 so it doesn't sync with other daily content.
+  const todaysQuestions = useMemo(
+    () => pickDailySlice(QUESTION_POOL, NUM_QUESTIONS, 23),
+    [dateKey], // eslint-disable-line react-hooks/exhaustive-deps
+  );
+
+  const [answers, setAnswers] = useState<Record<number, number | null>>({});
   const [submitted, setSubmitted] = useState(false);
   const [lastCheckIn, setLastCheckIn] = useState<{ date: string; score: number } | null>(null);
 
@@ -104,7 +112,7 @@ export default function StressCheckScreen() {
     return Object.values(answers).reduce<number>((sum, v) => sum + (v ?? 0), 0);
   }, [answers]);
 
-  const allAnswered = QUESTIONS.every((q) => answers[q.id] !== undefined && answers[q.id] !== null);
+  const allAnswered = todaysQuestions.every((_, i) => answers[i] !== undefined && answers[i] !== null);
   const band = useMemo(() => BANDS.find((b) => total >= b.min && total <= b.max) ?? BANDS[0], [total]);
 
   const onSubmit = useCallback(async () => {
@@ -179,10 +187,17 @@ export default function StressCheckScreen() {
           <Text style={styles.backText}>Back</Text>
         </Pressable>
 
-        <Text style={styles.h1}>Parenting Stress Check 🧸</Text>
+        <Text style={styles.h1}>Parenting Stress Check</Text>
         <Text style={styles.sub}>
           Answer honestly — this is only for you. Takes about a minute.
         </Text>
+
+        <View style={styles.dailyPill} testID="stress-daily-pill">
+          <Ionicons name="sparkles" size={12} color={colors.ink} />
+          <Text style={styles.dailyPillText}>
+            Today&rsquo;s questions · Come back tomorrow for a fresh set.
+          </Text>
+        </View>
 
         {lastCheckIn ? (
           <View style={styles.lastPill} testID="stress-last-pill">
@@ -194,38 +209,41 @@ export default function StressCheckScreen() {
         ) : null}
 
         <View style={{ gap: spacing.md, marginTop: spacing.md }}>
-          {QUESTIONS.map((q, idx) => (
-            <View key={q.id} style={styles.qCard} testID={`stress-q-${q.id}`}>
-              <Text style={styles.qNum}>{`Q${idx + 1}`}</Text>
-              <Text style={styles.qText}>{q.text}</Text>
-              <View style={styles.optRow}>
-                {q.options.map((opt) => {
-                  const selected = answers[q.id] === opt.score;
-                  return (
-                    <Pressable
-                      key={opt.label}
-                      testID={`stress-${q.id}-${opt.label}`}
-                      onPress={() => setAnswers((prev) => ({ ...prev, [q.id]: opt.score }))}
-                      style={[
-                        styles.optChip,
-                        {
-                          backgroundColor: selected ? tones.apricot.deep : '#FFFFFF',
-                          borderColor: selected ? tones.apricot.deep : tones.apricot.border,
-                        },
-                      ]}
-                    >
-                      <Text style={styles.optText}>{opt.label}</Text>
-                    </Pressable>
-                  );
-                })}
+          {todaysQuestions.map((q, idx) => {
+            const options = q.scoring === 'reversed' ? REV_OPTIONS : STD_OPTIONS;
+            return (
+              <View key={idx} style={styles.qCard} testID={`stress-q-${idx}`}>
+                <Text style={styles.qNum}>{`Q${idx + 1}`}</Text>
+                <Text style={styles.qText}>{q.text}</Text>
+                <View style={styles.optRow}>
+                  {options.map((opt) => {
+                    const selected = answers[idx] === opt.score;
+                    return (
+                      <Pressable
+                        key={opt.label}
+                        testID={`stress-q${idx}-${opt.label}`}
+                        onPress={() => setAnswers((prev) => ({ ...prev, [idx]: opt.score }))}
+                        style={[
+                          styles.optChip,
+                          {
+                            backgroundColor: selected ? tones.apricot.deep : '#FFFFFF',
+                            borderColor: selected ? tones.apricot.deep : tones.apricot.border,
+                          },
+                        ]}
+                      >
+                        <Text style={styles.optText}>{opt.label}</Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
               </View>
-            </View>
-          ))}
+            );
+          })}
         </View>
 
         <PastelButton
           tone="apricot"
-          label={allAnswered ? 'See my result' : `Answer all ${QUESTIONS.length} questions`}
+          label={allAnswered ? 'See my result' : `Answer all ${todaysQuestions.length} questions`}
           disabled={!allAnswered}
           onPress={onSubmit}
           testID="stress-submit"
@@ -243,12 +261,26 @@ const styles = StyleSheet.create({
   eyebrow: { fontFamily: font.bold, fontSize: 11, letterSpacing: 1.4, color: colors.mist },
   h1: { fontFamily: font.extrabold, fontSize: 26, color: colors.ink, marginTop: 2 },
   sub: { fontFamily: font.regular, fontSize: 14, lineHeight: 20, color: colors.mist, marginTop: 4 },
-  lastPill: {
+  dailyPill: {
     alignSelf: 'flex-start',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
     marginTop: spacing.md,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    backgroundColor: tones.butter.base,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: tones.butter.border,
+  },
+  dailyPillText: { fontFamily: font.semibold, fontSize: 11, color: colors.ink },
+  lastPill: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: spacing.sm,
     paddingHorizontal: 10,
     paddingVertical: 4,
     backgroundColor: tones.apricot.base,
