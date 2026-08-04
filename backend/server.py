@@ -46,6 +46,7 @@ from store import (
     ensure_store_indexes,
     seed_store_products,
 )
+from specialists import build_specialists_admin_router
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
@@ -72,6 +73,7 @@ api_router.include_router(build_reviews_router(lambda: db))
 api_router.include_router(build_subscription_router(lambda: db))
 api_router.include_router(build_store_router(lambda: db))
 api_router.include_router(build_store_uploads_router())
+api_router.include_router(build_specialists_admin_router(lambda: db))
 
 
 # ---------- Pydantic response models ----------
@@ -148,7 +150,11 @@ async def get_service(service_id: str):
 
 @api_router.get("/therapists")
 async def list_therapists():
-    docs = await db.therapists.find({}, {"_id": 0}).sort("order", 1).to_list(100)
+    docs = (
+        await db.therapists.find({"is_active": {"$ne": False}}, {"_id": 0})
+        .sort("order", 1)
+        .to_list(100)
+    )
     out = []
     for d in docs:
         summary = await rating_summary_for(db, d["id"])

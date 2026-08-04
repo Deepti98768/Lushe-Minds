@@ -76,8 +76,11 @@ class OrderVerifyIn(BaseModel):
 
 
 def _require_admin(user: dict) -> None:
-    if user.get("role") != "therapist":
-        raise HTTPException(status_code=403, detail="Admin (therapist) role required")
+    # DEPRECATED: only used as an old inline gate. Prefer require_owner_admin dependency.
+    from admin_gate import is_owner_admin
+
+    if not is_owner_admin(user):
+        raise HTTPException(status_code=403, detail="Owner admin only")
 
 
 def _rupee(paise: int) -> str:

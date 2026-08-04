@@ -37,13 +37,14 @@ export default function ManageProductsScreen() {
   }, []);
 
   useEffect(() => {
+    if (!hydrated) return;
     load();
-  }, [load]);
+  }, [load, hydrated]);
 
   useFocusEffect(
     useCallback(() => {
-      load();
-    }, [load]),
+      if (hydrated) load();
+    }, [load, hydrated]),
   );
 
   const onToggleActive = useCallback(
@@ -85,7 +86,8 @@ export default function ManageProductsScreen() {
 
   if (!hydrated) return null;
 
-  if (user?.role !== 'therapist') {
+  const isOwnerAdmin = (user?.email || '').toLowerCase() === 'deepthi@lushemindsapp.com';
+  if (!isOwnerAdmin) {
     return (
       <View style={[styles.container, { paddingTop: insets.top + spacing.md, backgroundColor: tones.cream.wash }]}>
         <Stack.Screen options={{ title: 'Store Admin' }} />

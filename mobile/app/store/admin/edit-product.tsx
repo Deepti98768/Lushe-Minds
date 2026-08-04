@@ -135,7 +135,8 @@ export default function EditProductScreen() {
   }, [description, digitalUrl, emoji, isActive, isNew, priceInr, productId, router, thumbnail, title]);
 
   if (!hydrated) return null;
-  if (user?.role !== 'therapist') {
+  const isOwnerAdmin = (user?.email || '').toLowerCase() === 'deepthi@lushemindsapp.com';
+  if (!isOwnerAdmin) {
     return (
       <View style={[styles.container, { paddingTop: insets.top + spacing.md, backgroundColor: tones.cream.wash }]}>
         <Stack.Screen options={{ title: 'Store Admin' }} />

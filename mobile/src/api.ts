@@ -92,6 +92,7 @@ export type Therapist = {
   emoji_avatar: string;
   tone: string;
   order: number;
+  is_active?: boolean;
   rating_summary?: { avg_stars: number; count: number };
 };
 
@@ -267,6 +268,14 @@ export const api = {
   storeAdminUploadImage: (formData: FormData) =>
     postFormData<{ image_url: string }>(`/store/admin/upload`, formData),
   storeAdminOrders: () => request<{ orders: StoreOrder[] }>(`/store/admin/orders`),
+
+  // ---------- Specialists admin (Owner only) ----------
+  specialistsAdminList: () => request<{ specialists: Therapist[] }>(`/specialists/admin/list`),
+  specialistCreate: (payload: SpecialistInput) =>
+    postJson<{ specialist: Therapist }>(`/specialists`, payload),
+  specialistUpdate: (id: string, payload: Partial<SpecialistInput>) =>
+    patchJson<{ specialist: Therapist }>(`/specialists/${id}`, payload),
+  specialistDelete: (id: string) => deleteJson<{ ok: boolean }>(`/specialists/${id}`),
 
   // ---------- Chat ----------
   chatThread: (bookingId: string) =>
@@ -600,4 +609,15 @@ export type StoreOrder = {
   product_emoji?: string;
   product_thumbnail_image_url?: string | null;
   buyer_display_name?: string;
+};
+
+export type SpecialistInput = {
+  full_name: string;
+  title_role?: string;
+  years_experience: number;
+  languages_spoken?: string[];
+  specialities?: string[];
+  short_bio?: string;
+  emoji?: string | null;
+  is_active?: boolean;
 };

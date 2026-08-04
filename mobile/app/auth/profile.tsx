@@ -156,6 +156,7 @@ export default function ProfileScreen() {
 
   const initial = (user.first_name?.[0] ?? '').toUpperCase() || '🌸';
   const isTherapist = user.role === 'therapist';
+  const isOwnerAdmin = (user.email || '').toLowerCase() === 'deepthi@lushemindsapp.com';
 
   return (
     <LinearGradient
@@ -337,29 +338,6 @@ export default function ProfileScreen() {
             <Ionicons name="chevron-forward" size={18} color={colors.ink} />
           </Pressable>
 
-          {/* LM PLUS Membership link */}
-          <Pressable
-            testID="profile-lm-plus"
-            onPress={() => router.push('/subscription/plan' as any)}
-            style={({ pressed }) => [
-              styles.linkRow,
-              {
-                backgroundColor: tones.dustyLilac.base,
-                borderColor: tones.dustyLilac.deep,
-                transform: [{ scale: pressed ? 0.99 : 1 }],
-              },
-            ]}
-          >
-            <View style={[styles.linkRowIcon, { backgroundColor: tones.dustyLilac.wash, borderColor: tones.dustyLilac.deep }]}>
-              <Text style={{ fontSize: 18 }}>⭐</Text>
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.linkRowTitle}>LM PLUS Membership</Text>
-              <Text style={styles.linkRowSub}>₹399/mo · 20% off consults · 10% off store</Text>
-            </View>
-            <Ionicons name="chevron-forward" size={18} color={colors.ink} />
-          </Pressable>
-
           {/* My Store Orders */}
           <Pressable
             testID="profile-my-orders"
@@ -383,7 +361,30 @@ export default function ProfileScreen() {
             <Ionicons name="chevron-forward" size={18} color={colors.ink} />
           </Pressable>
 
-          {isTherapist ? (
+          {/* LM PLUS Membership link */}
+          <Pressable
+            testID="profile-lm-plus"
+            onPress={() => router.push('/subscription/plan' as any)}
+            style={({ pressed }) => [
+              styles.linkRow,
+              {
+                backgroundColor: tones.dustyLilac.base,
+                borderColor: tones.dustyLilac.deep,
+                transform: [{ scale: pressed ? 0.99 : 1 }],
+              },
+            ]}
+          >
+            <View style={[styles.linkRowIcon, { backgroundColor: tones.dustyLilac.wash, borderColor: tones.dustyLilac.deep }]}>
+              <Text style={{ fontSize: 18 }}>⭐</Text>
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.linkRowTitle}>LM PLUS Subscription</Text>
+              <Text style={styles.linkRowSub}>₹399/mo · 20% off consults · 10% off store</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={colors.ink} />
+          </Pressable>
+
+          {isOwnerAdmin ? (
             <Pressable
               testID="profile-store-admin"
               onPress={() => router.push('/store/admin/manage-products' as any)}
@@ -402,6 +403,30 @@ export default function ProfileScreen() {
               <View style={{ flex: 1 }}>
                 <Text style={styles.linkRowTitle}>Store Admin</Text>
                 <Text style={styles.linkRowSub}>Manage LM Store products &amp; orders</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={colors.ink} />
+            </Pressable>
+          ) : null}
+
+          {isOwnerAdmin ? (
+            <Pressable
+              testID="profile-consult-admin"
+              onPress={() => router.push('/consult/admin/manage-specialists' as any)}
+              style={({ pressed }) => [
+                styles.linkRow,
+                {
+                  backgroundColor: tones.blush.base,
+                  borderColor: tones.blush.deep,
+                  transform: [{ scale: pressed ? 0.99 : 1 }],
+                },
+              ]}
+            >
+              <View style={[styles.linkRowIcon, { backgroundColor: tones.blush.wash, borderColor: tones.blush.deep }]}>
+                <Text style={{ fontSize: 18 }}>👩‍⚕️</Text>
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.linkRowTitle}>LM Consult Admin</Text>
+                <Text style={styles.linkRowSub}>Manage specialists &amp; profiles</Text>
               </View>
               <Ionicons name="chevron-forward" size={18} color={colors.ink} />
             </Pressable>

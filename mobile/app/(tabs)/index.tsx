@@ -25,7 +25,7 @@ import TherapistHome from '@/components/TherapistHome';
 import UpcomingBookingCard from '@/components/UpcomingBookingCard';
 import EmotionalCardOfDay from '@/components/EmotionalCardOfDay';
 import WeeklyMoodChart from '@/components/WeeklyMoodChart';
-import StoreEntryCard from '@/components/StoreEntryCard';
+import StoreCarouselBanner from '@/components/StoreCarouselBanner';
 import LmPlusHomePill from '@/components/LmPlusHomePill';
 import { tones, Tone, colors, spacing, font, radius, shadow } from '@/src/theme';
 import { api, DailyContent, DailyItemType, MoodKey, ReactionKind } from '@/src/api';
@@ -386,13 +386,22 @@ function ClientHome() {
                 </Text>
               </Pressable>
             ) : (
-              <Pressable
-                testID="home-signin-pill"
-                onPress={() => router.push('/auth/welcome' as any)}
-                style={[styles.signinPill, { backgroundColor: tones.blush.wash, borderColor: tones.blush.deep }]}
-              >
-                <Text style={styles.signinPillText}>🌸 Sign in</Text>
-              </Pressable>
+              <>
+                <Pressable
+                  testID="home-signin-pill"
+                  onPress={() => router.push('/auth/welcome' as any)}
+                  style={[styles.signinPill, { backgroundColor: tones.blush.wash, borderColor: tones.blush.deep }]}
+                >
+                  <Text style={styles.signinPillText}>🌸 Sign in</Text>
+                </Pressable>
+                <Pressable
+                  testID="home-avatar-guest"
+                  onPress={() => router.push('/auth/welcome' as any)}
+                  style={[styles.avatarCircle, { backgroundColor: tones.dustyLilac.base, borderColor: tones.dustyLilac.deep }]}
+                >
+                  <Text style={styles.avatarInitials}>👤</Text>
+                </Pressable>
+              </>
             )}
           </View>
 
@@ -451,10 +460,13 @@ function ClientHome() {
             </View>
           ) : null}
 
-          {/* ------------------ 1. Upcoming session (signed-in clients) ------------------ */}
+          {/* ------------------ 1. LM Store carousel banner ------------------ */}
+          <StoreCarouselBanner />
+
+          {/* ------------------ 2. Upcoming session (signed-in clients) ------------------ */}
           <UpcomingBookingCard pulseNonce={pulseNonce} />
 
-          {/* ------------------ 2. Today's parenting insight ------------------ */}
+          {/* ------------------ 3. Today's parenting insight ------------------ */}
           <View style={{ marginTop: spacing.md }} onLayout={(e) => setDailyCardY(e.nativeEvent.layout.y)}>
             <DailyBadge
               tone="mint"
@@ -669,10 +681,7 @@ function ClientHome() {
           {/* ------------------ 5. Emotional card of the day ------------------ */}
           <EmotionalCardOfDay />
 
-          {/* ------------------ 6. LM Store entry card ------------------ */}
-          <StoreEntryCard />
-
-          {/* ------------------ 7. Remaining daily wellness cards ------------------ */}
+          {/* ------------------ 6. Remaining daily wellness cards ------------------ */}
           <View>
             <DailyBadge
               tone="lavender"
