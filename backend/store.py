@@ -1,0 +1,402 @@
+"""LUSHE MINDS — LM STORE (digital products MVP).
+
+Public: browse + buy. LM PLUS members get 10% off at order creation time.
+Admin (therapist role): CRUD products + upload thumbnail images + view orders.
+Digital delivery: on order confirmation we snapshot `product.digital_file_url`
+onto the order; the mobile UI opens it via `Linking.openURL()`.
+"""
+from __future__ import annotations
+
+import logging
+import mimetypes
+import uuid
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Callable, Literal, Optional
+
+from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
+from fastapi.responses import FileResponse
+from pydantic import BaseModel, ConfigDict, Field
+
+from auth import require_user
+import razorpay_client as rzp
+from subscription import is_lm_plus_active, store_discount_paise
+
+logger = logging.getLogger(__name__)
+
+STORE_UPLOADS_DIR = Path("/app/backend/uploads/store")
+STORE_UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
+ALLOWED_IMG_MIME = {"image/jpeg", "image/png", "image/webp"}
+MAX_IMG_BYTES = 5 * 1024 * 1024
+
+
+def _now_utc() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def _iso(dt: datetime) -> str:
+    return dt.isoformat()
+
+
+# ---------------- Pydantic ----------------
+
+
+class ProductIn(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    title: str = Field(min_length=1, max_length=140)
+    description: str = Field(default="", max_length=4000)
+    price_paise: int = Field(ge=100)  # min ₹1
+    thumbnail_image_url: Optional[str] = None
+    emoji: Optional[str] = Field(default=None, max_length=10)
+    digital_file_url: str = Field(min_length=1)
+    is_active: bool = True
+
+
+class ProductPatch(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    title: Optional[str] = Field(default=None, max_length=140)
+    description: Optional[str] = Field(default=None, max_length=4000)
+    price_paise: Optional[int] = Field(default=None, ge=100)
+    thumbnail_image_url: Optional[str] = None
+    emoji: Optional[str] = Field(default=None, max_length=10)
+    digital_file_url: Optional[str] = None
+    is_active: Optional[bool] = None
+
+
+class OrderCreateIn(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    product_id: str
+
+
+class OrderVerifyIn(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    razorpay_order_id: str
+    razorpay_payment_id: str
+    razorpay_signature: str
+
+
+def _require_admin(user: dict) -> None:
+    if user.get("role") != "therapist":
+        raise HTTPException(status_code=403, detail="Admin (therapist) role required")
+
+
+def _rupee(paise: int) -> str:
+    inr = int(paise) // 100
+    return f"₹{inr:,}"
+
+
+def _enrich_product(p: dict) -> dict:
+    return {**p, "price_display": _rupee(int(p.get("price_paise", 0)))}
+
+
+def _enrich_order(o: dict, product: Optional[dict] = None) -> dict:
+    row = {
+        **o,
+        "amount_display": _rupee(int(o.get("amount_paise", 0))),
+        "discount_display": _rupee(int(o.get("subscription_discount_paise", 0))),
+    }
+    if product:
+        row["product_title"] = product.get("title", "")
+        row["product_emoji"] = product.get("emoji", "")
+        row["product_thumbnail_image_url"] = product.get("thumbnail_image_url")
+    return row
+
+
+# ---------------- Router ----------------
+
+
+def build_store_router(db_getter: Callable[[], Any]) -> APIRouter:
+    router = APIRouter(prefix="/store", tags=["store"])
+    _db = db_getter
+
+    # ----- Public product endpoints -----
+    @router.get("/products")
+    async def list_products(active_only: bool = Query(True)):
+        q: dict[str, Any] = {"is_active": True} if active_only else {}
+        rows = await _db().store_products.find(q, {"_id": 0}).sort("created_at_iso", -1).to_list(200)
+        return {"products": [_enrich_product(r) for r in rows]}
+
+    @router.get("/products/{product_id}")
+    async def get_product(product_id: str):
+        p = await _db().store_products.find_one({"id": product_id}, {"_id": 0})
+        if not p:
+            raise HTTPException(status_code=404, detail="Product not found")
+        return {"product": _enrich_product(p)}
+
+    # ----- Order creation (LM PLUS discount applied) -----
+    @router.post("/orders")
+    async def create_order(payload: OrderCreateIn, user: dict = Depends(require_user)):
+        if user.get("role") != "client":
+            raise HTTPException(status_code=403, detail="Only client accounts can purchase")
+        db = _db()
+        p = await db.store_products.find_one({"id": payload.product_id, "is_active": True}, {"_id": 0})
+        if not p:
+            raise HTTPException(status_code=404, detail="Product unavailable")
+        base_paise = int(p["price_paise"])
+        lm_plus = await is_lm_plus_active(db, user["id"])
+        discount = store_discount_paise(base_paise) if lm_plus else 0
+        amount_paise = base_paise - discount
+
+        try:
+            order = rzp.create_order(
+                amount_paise=amount_paise,
+                receipt=f"store-{payload.product_id[:20]}",
+                notes={"user_id": user["id"], "product_id": payload.product_id},
+            )
+        except Exception as e:
+            logger.exception("Razorpay store order creation failed: %s", e)
+            raise HTTPException(status_code=502, detail="Payment provider unavailable") from e
+
+        oid = str(uuid.uuid4())
+        now_iso = _iso(_now_utc())
+        doc = {
+            "id": oid,
+            "user_id": user["id"],
+            "product_id": payload.product_id,
+            "base_amount_paise": base_paise,
+            "subscription_discount_paise": discount,
+            "lm_plus_at_purchase": bool(lm_plus),
+            "amount_paise": amount_paise,
+            "currency": "INR",
+            "status": "pending_payment",
+            "razorpay_order_id": order["id"],
+            "razorpay_payment_id": None,
+            "razorpay_signature": None,
+            "digital_delivery_url": None,
+            "created_at_iso": now_iso,
+            "confirmed_at_iso": None,
+        }
+        await db.store_orders.insert_one(dict(doc))
+        return {
+            "order": _enrich_order({k: v for k, v in doc.items() if k != "_id"}, p),
+            "razorpay": {
+                "key_id": rzp.public_key_id(),
+                "order_id": order["id"],
+                "amount_paise": amount_paise,
+                "currency": "INR",
+                "is_dev_mode": rzp.is_dev_mode(),
+                "prefill": {
+                    "name": (user.get("first_name") or "")
+                    + (" " + user["last_name"] if user.get("last_name") else ""),
+                    "email": user.get("email") or "",
+                    "contact": user.get("phone") or "",
+                },
+            },
+        }
+
+    @router.post("/orders/{order_id}/verify-payment")
+    async def verify_order_payment(
+        order_id: str, payload: OrderVerifyIn, user: dict = Depends(require_user)
+    ):
+        db = _db()
+        o = await db.store_orders.find_one({"id": order_id}, {"_id": 0})
+        if not o:
+            raise HTTPException(status_code=404, detail="Order not found")
+        if o["user_id"] != user["id"]:
+            raise HTTPException(status_code=403, detail="Not your order")
+        if o["status"] != "pending_payment":
+            raise HTTPException(status_code=400, detail=f"Order is {o['status']}")
+        if o["razorpay_order_id"] != payload.razorpay_order_id:
+            raise HTTPException(status_code=400, detail="Order id mismatch")
+        ok = rzp.verify_signature(
+            order_id=payload.razorpay_order_id,
+            payment_id=payload.razorpay_payment_id,
+            signature=payload.razorpay_signature,
+        )
+        if not ok:
+            raise HTTPException(status_code=400, detail="Signature verification failed")
+        p = await db.store_products.find_one({"id": o["product_id"]}, {"_id": 0})
+        now_iso = _iso(_now_utc())
+        digital_url = (p or {}).get("digital_file_url") or ""
+        await db.store_orders.update_one(
+            {"id": order_id},
+            {
+                "$set": {
+                    "status": "confirmed",
+                    "razorpay_payment_id": payload.razorpay_payment_id,
+                    "razorpay_signature": payload.razorpay_signature,
+                    "digital_delivery_url": digital_url,
+                    "confirmed_at_iso": now_iso,
+                }
+            },
+        )
+        updated = await db.store_orders.find_one({"id": order_id}, {"_id": 0})
+        return {"order": _enrich_order(updated, p)}
+
+    @router.get("/orders/mine")
+    async def list_my_orders(user: dict = Depends(require_user)):
+        db = _db()
+        rows = (
+            await db.store_orders.find({"user_id": user["id"]}, {"_id": 0})
+            .sort("created_at_iso", -1)
+            .to_list(200)
+        )
+        prod_ids = list({r["product_id"] for r in rows})
+        products: dict[str, dict] = {}
+        if prod_ids:
+            async for p in db.store_products.find({"id": {"$in": prod_ids}}, {"_id": 0}):
+                products[p["id"]] = p
+        return {"orders": [_enrich_order(o, products.get(o["product_id"])) for o in rows]}
+
+    # ----- Admin endpoints -----
+    @router.post("/admin/products")
+    async def admin_create_product(payload: ProductIn, user: dict = Depends(require_user)):
+        _require_admin(user)
+        db = _db()
+        pid = str(uuid.uuid4())
+        now_iso = _iso(_now_utc())
+        doc = {
+            "id": pid,
+            "created_by_user_id": user["id"],
+            "created_at_iso": now_iso,
+            "updated_at_iso": now_iso,
+            **payload.model_dump(),
+        }
+        await db.store_products.insert_one(dict(doc))
+        return {"product": _enrich_product({k: v for k, v in doc.items() if k != "_id"})}
+
+    @router.patch("/admin/products/{product_id}")
+    async def admin_update_product(
+        product_id: str, payload: ProductPatch, user: dict = Depends(require_user)
+    ):
+        _require_admin(user)
+        db = _db()
+        updates = {k: v for k, v in payload.model_dump(exclude_unset=True).items() if v is not None}
+        if not updates:
+            raise HTTPException(status_code=400, detail="No changes provided")
+        updates["updated_at_iso"] = _iso(_now_utc())
+        res = await db.store_products.update_one({"id": product_id}, {"$set": updates})
+        if not res.matched_count:
+            raise HTTPException(status_code=404, detail="Product not found")
+        doc = await db.store_products.find_one({"id": product_id}, {"_id": 0})
+        return {"product": _enrich_product(doc)}
+
+    @router.delete("/admin/products/{product_id}")
+    async def admin_soft_delete_product(product_id: str, user: dict = Depends(require_user)):
+        _require_admin(user)
+        db = _db()
+        res = await db.store_products.update_one(
+            {"id": product_id},
+            {"$set": {"is_active": False, "updated_at_iso": _iso(_now_utc())}},
+        )
+        if not res.matched_count:
+            raise HTTPException(status_code=404, detail="Product not found")
+        return {"ok": True}
+
+    @router.get("/admin/orders")
+    async def admin_list_orders(user: dict = Depends(require_user)):
+        _require_admin(user)
+        db = _db()
+        rows = (
+            await db.store_orders.find({}, {"_id": 0})
+            .sort("created_at_iso", -1)
+            .to_list(500)
+        )
+        # Mask user identity: only first name + last initial.
+        user_ids = list({r["user_id"] for r in rows})
+        names: dict[str, str] = {}
+        if user_ids:
+            async for u in db.users.find(
+                {"id": {"$in": user_ids}},
+                {"_id": 0, "id": 1, "first_name": 1, "last_name": 1},
+            ):
+                first = (u.get("first_name") or "Client").strip()
+                ln = (u.get("last_name") or "").strip()
+                last_i = (ln[0].upper() + ".") if ln else ""
+                names[u["id"]] = f"{first} {last_i}".strip()
+        prod_ids = list({r["product_id"] for r in rows})
+        products: dict[str, dict] = {}
+        if prod_ids:
+            async for p in db.store_products.find({"id": {"$in": prod_ids}}, {"_id": 0}):
+                products[p["id"]] = p
+        enriched = []
+        for r in rows:
+            row = _enrich_order(r, products.get(r["product_id"]))
+            row["buyer_display_name"] = names.get(r["user_id"], "Client")
+            enriched.append(row)
+        return {"orders": enriched}
+
+    @router.post("/admin/upload")
+    async def admin_upload_image(
+        file: UploadFile = File(...), user: dict = Depends(require_user)
+    ):
+        _require_admin(user)
+        ct = (file.content_type or "").lower()
+        if ct not in ALLOWED_IMG_MIME:
+            raise HTTPException(status_code=400, detail=f"Unsupported content-type: {ct}")
+        data = await file.read()
+        if len(data) > MAX_IMG_BYTES:
+            raise HTTPException(status_code=400, detail="Image too large (max 5 MB)")
+        ext = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp"}[ct]
+        fname = f"{uuid.uuid4().hex}.{ext}"
+        fpath = STORE_UPLOADS_DIR / fname
+        fpath.write_bytes(data)
+        return {"image_url": f"/api/uploads/store/{fname}"}
+
+    return router
+
+
+def build_store_uploads_router() -> APIRouter:
+    router = APIRouter(prefix="/uploads", tags=["uploads"])
+
+    @router.get("/store/{filename}")
+    async def get_store_image(filename: str):
+        # Product thumbnails are public — anyone browsing the store may see them.
+        if "/" in filename or ".." in filename:
+            raise HTTPException(status_code=400, detail="Invalid filename")
+        fpath = STORE_UPLOADS_DIR / filename
+        if not fpath.is_file():
+            raise HTTPException(status_code=404, detail="Not found")
+        ctype, _ = mimetypes.guess_type(str(fpath))
+        return FileResponse(
+            path=str(fpath),
+            media_type=ctype or "application/octet-stream",
+            headers={"Cache-Control": "public, max-age=86400"},
+        )
+
+    return router
+
+
+# ---------- Seed ----------
+STORE_PRODUCT_SEEDS: list[dict[str, Any]] = [
+    {
+        "id": "the_warm_parent_handbook",
+        "title": "The Warm Parent Handbook",
+        "description": "A gentle, psychology-backed guide from Deepthi Santosh — everyday tools for calmer parenting.",
+        "price_paise": 299 * 100,
+        "emoji": "📗",
+        "thumbnail_image_url": None,
+        "digital_file_url": "https://drive.google.com/file/d/warm-parent-handbook-placeholder/view",
+        "is_active": True,
+    },
+    {
+        "id": "family_connection_comics_vol_1",
+        "title": "Family Connection Comics Vol. 1",
+        "description": "A cosy comic collection to read with your child — sparks conversation and warmth.",
+        "price_paise": 149 * 100,
+        "emoji": "📚",
+        "thumbnail_image_url": None,
+        "digital_file_url": "https://drive.google.com/file/d/family-connection-comics-vol-1-placeholder/view",
+        "is_active": True,
+    },
+]
+
+
+async def seed_store_products(db) -> list[str]:
+    created: list[str] = []
+    now_iso = _iso(_now_utc())
+    for spec in STORE_PRODUCT_SEEDS:
+        existing = await db.store_products.find_one({"id": spec["id"]}, {"_id": 0, "id": 1})
+        if not existing:
+            await db.store_products.insert_one(
+                {**spec, "created_by_user_id": "system", "created_at_iso": now_iso, "updated_at_iso": now_iso}
+            )
+            created.append(spec["id"])
+    return created
+
+
+async def ensure_store_indexes(db) -> None:
+    await db.store_products.create_index("is_active")
+    await db.store_orders.create_index("user_id")
+    await db.store_orders.create_index("product_id")
+    await db.store_orders.create_index("status")

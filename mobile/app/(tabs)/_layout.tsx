@@ -7,16 +7,15 @@ const TAB_EMOJI: Record<string, string> = {
   index: '🏡',
   'parents-corner': '🧸',
   selfcare: '🪷',
-  services: '🌿',
+  store: '🛒',
   specialists: '💗',
 };
 
-// 5 tabs on ~360px — drop "LM " prefix to keep labels readable.
 const TAB_LABEL: Record<string, string> = {
   index: 'Home',
   'parents-corner': 'Parents',
   selfcare: 'Self Care',
-  services: 'Services',
+  store: 'Store',
   specialists: 'LM Consult',
 };
 
@@ -31,6 +30,8 @@ export default function TabsLayout() {
             ? tones.blush
             : route.name === 'selfcare'
             ? tones.dustyLilac
+            : route.name === 'store'
+            ? tones.butter
             : route.name === 'parents-corner'
             ? tones.peach
             : tones.peach;
@@ -40,7 +41,7 @@ export default function TabsLayout() {
           tabBarActiveTintColor: colors.ink,
           tabBarInactiveTintColor: colors.mist,
           tabBarShowLabel: true,
-          tabBarLabelStyle: { fontFamily: font.semibold, fontSize: 9.5, marginBottom: 4 },
+          tabBarLabelStyle: { fontFamily: font.semibold, fontSize: 9, marginBottom: 4 },
           tabBarStyle: {
             backgroundColor: '#FFFFFF',
             borderTopWidth: 0,
@@ -75,11 +76,12 @@ export default function TabsLayout() {
         name="selfcare"
         options={{ title: TAB_LABEL.selfcare, tabBarTestID: 'tab-selfcare' }}
       />
-      <Tabs.Screen name="services" options={{ title: TAB_LABEL.services, tabBarTestID: 'tab-services' }} />
+      <Tabs.Screen name="store" options={{ title: TAB_LABEL.store, tabBarTestID: 'tab-store' }} />
       <Tabs.Screen
         name="specialists"
         options={{ title: TAB_LABEL.specialists, tabBarTestID: 'tab-specialists' }}
       />
+      <Tabs.Screen name="services" options={{ title: 'Services', href: null }} />
     </Tabs>
   );
 }

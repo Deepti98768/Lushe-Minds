@@ -40,6 +40,12 @@ from chat import (
 from chat import MANAGER as CHAT_MANAGER
 from reviews import build_reviews_router, ensure_review_indexes, rating_summary_for
 from subscription import build_subscription_router
+from store import (
+    build_store_router,
+    build_store_uploads_router,
+    ensure_store_indexes,
+    seed_store_products,
+)
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
@@ -64,6 +70,8 @@ api_router.include_router(build_chat_router(lambda: db))
 api_router.include_router(build_uploads_router(lambda: db))
 api_router.include_router(build_reviews_router(lambda: db))
 api_router.include_router(build_subscription_router(lambda: db))
+api_router.include_router(build_store_router(lambda: db))
+api_router.include_router(build_store_uploads_router())
 
 
 # ---------- Pydantic response models ----------
@@ -569,6 +577,13 @@ async def on_startup():
         await ensure_review_indexes(db)
     except Exception as e:
         logger.exception("Reviews setup failed: %s", e)
+    try:
+        await ensure_store_indexes(db)
+        created_products = await seed_store_products(db)
+        if created_products:
+            logger.info("Seeded store products: %s", ", ".join(created_products))
+    except Exception as e:
+        logger.exception("Store setup failed: %s", e)
 
 
 @app.on_event("shutdown")

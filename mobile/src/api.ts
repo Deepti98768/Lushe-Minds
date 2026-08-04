@@ -38,6 +38,27 @@ async function postJson<T>(path: string, body: unknown, extra?: RequestInit): Pr
   });
 }
 
+async function patchJson<T>(path: string, body: unknown, extra?: RequestInit): Promise<T> {
+  return request<T>(path, {
+    method: 'PATCH',
+    ...extra,
+    headers: { 'Content-Type': 'application/json', ...(extra?.headers ?? {}) },
+    body: JSON.stringify(body),
+  });
+}
+
+async function deleteJson<T>(path: string): Promise<T> {
+  return request<T>(path, { method: 'DELETE' });
+}
+
+async function postFormData<T>(path: string, formData: FormData): Promise<T> {
+  // Do NOT set Content-Type — fetch/undici must inject its own boundary.
+  return request<T>(path, {
+    method: 'POST',
+    body: formData as any,
+  });
+}
+
 export type Vertical = {
   id: string;
   name: string;
@@ -216,6 +237,27 @@ export const api = {
     postJson<{ razorpay: RazorpayCheckout }>(`/subscription/create-order`, {}),
   subscriptionVerify: (body: VerifyPaymentBody) =>
     postJson<{ subscription: Subscription }>(`/subscription/verify-payment`, body),
+
+  // ---------- Store ----------
+  storeProducts: (activeOnly = true) =>
+    request<{ products: StoreProduct[] }>(`/store/products?active_only=${activeOnly ? 'true' : 'false'}`),
+  storeProduct: (id: string) => request<{ product: StoreProduct }>(`/store/products/${id}`),
+  storeCreateOrder: (productId: string) =>
+    postJson<{ order: StoreOrder; razorpay: RazorpayCheckout }>(`/store/orders`, { product_id: productId }),
+  storeVerifyOrder: (orderId: string, body: VerifyPaymentBody) =>
+    postJson<{ order: StoreOrder }>(`/store/orders/${orderId}/verify-payment`, body),
+  storeMyOrders: () => request<{ orders: StoreOrder[] }>(`/store/orders/mine`),
+  storeAdminList: (activeOnly = false) =>
+    request<{ products: StoreProduct[] }>(`/store/products?active_only=${activeOnly ? 'true' : 'false'}`),
+  storeAdminCreate: (payload: StoreProductInput) =>
+    postJson<{ product: StoreProduct }>(`/store/admin/products`, payload),
+  storeAdminUpdate: (id: string, payload: Partial<StoreProductInput>) =>
+    patchJson<{ product: StoreProduct }>(`/store/admin/products/${id}`, payload),
+  storeAdminDelete: (id: string) =>
+    deleteJson<{ ok: boolean }>(`/store/admin/products/${id}`),
+  storeAdminUploadImage: (formData: FormData) =>
+    postFormData<{ image_url: string }>(`/store/admin/upload`, formData),
+  storeAdminOrders: () => request<{ orders: StoreOrder[] }>(`/store/admin/orders`),
 
   // ---------- Chat ----------
   chatThread: (bookingId: string) =>
@@ -495,4 +537,58 @@ export type GratitudeEntry = {
   client_local_date: string;
   created_at: string;
   updated_at: string;
+};
+
+
+// ---------- Store ----------
+export type StoreProduct = {
+  id: string;
+  title: string;
+  description: string;
+  price_paise: number;
+  price_display: string;
+  emoji?: string | null;
+  thumbnail_image_url?: string | null;
+  digital_file_url: string;
+  is_active: boolean;
+  created_at_iso: string;
+  updated_at_iso?: string;
+  created_by_user_id?: string;
+};
+
+export type StoreProductInput = {
+  title: string;
+  description?: string;
+  price_paise: number;
+  emoji?: string | null;
+  thumbnail_image_url?: string | null;
+  digital_file_url: string;
+  is_active?: boolean;
+};
+
+export type StoreOrderStatus = 'pending_payment' | 'confirmed' | 'refunded';
+
+export type StoreOrder = {
+  id: string;
+  user_id: string;
+  product_id: string;
+  base_amount_paise: number;
+  subscription_discount_paise: number;
+  lm_plus_at_purchase: boolean;
+  amount_paise: number;
+  amount_display: string;
+  discount_display?: string;
+  currency: 'INR';
+  status: StoreOrderStatus;
+  razorpay_order_id: string;
+  razorpay_payment_id: string | null;
+  razorpay_signature: string | null;
+  digital_delivery_url: string | null;
+  created_at_iso: string;
+  confirmed_at_iso: string | null;
+  // enriched:
+  product_title?: string;
+  product_emoji?: string;
+  product_thumbnail_image_url?: string | null;
+  buyer_display_name?: string;
 };
