@@ -84,7 +84,7 @@ export default function GroundingScreen() {
         </Pressable>
         <View style={{ flex: 1 }}>
           <Text style={styles.eyebrow}>5·4·3·2·1 GROUNDING</Text>
-          <Text style={styles.title}>Anchor yourself here 🌿</Text>
+          <Text style={styles.title}>ANCHOR YOURSELF HERE</Text>
         </View>
       </View>
 

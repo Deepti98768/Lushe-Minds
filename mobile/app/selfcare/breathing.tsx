@@ -183,7 +183,7 @@ export default function BreathingScreen() {
           </Pressable>
           <View style={{ flex: 1 }}>
             <Text style={styles.eyebrow}>GUIDED BREATHING</Text>
-            <Text style={styles.title}>Box Breathing 4-4-4-4</Text>
+          <Text style={styles.title}>BOX BREATHING 4-4-4-4</Text>
           </View>
         </View>
 

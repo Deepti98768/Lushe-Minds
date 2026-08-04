@@ -146,7 +146,7 @@ export default function BookingsScreen() {
           >
             <Ionicons name="arrow-back" size={20} color={colors.ink} />
           </Pressable>
-          <Text style={styles.title}>My Bookings</Text>
+          <Text style={styles.title}>MY BOOKINGS</Text>
         </View>
 
         {/* Tabs */}

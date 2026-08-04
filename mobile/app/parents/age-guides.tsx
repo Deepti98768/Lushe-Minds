@@ -133,7 +133,7 @@ export default function AgeGuidesScreen() {
           <Text style={styles.backText}>Back</Text>
         </Pressable>
 
-        <Text style={styles.h1}>Age-Based Behavior Guides 🧩</Text>
+        <Text style={styles.h1}>AGE-BASED BEHAVIOR GUIDES</Text>
         <Text style={styles.sub}>
           Bite-sized psychology tips for each stage. Tap a bracket to explore.
         </Text>

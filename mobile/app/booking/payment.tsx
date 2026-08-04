@@ -97,7 +97,7 @@ export default function PaymentScreen() {
           <Text style={styles.stepText}>Payment</Text>
         </View>
 
-        <Text style={styles.title}>Complete your payment</Text>
+        <Text style={styles.title}>COMPLETE YOUR PAYMENT</Text>
 
         {isDevMode ? (
           <View style={[styles.devChip, { backgroundColor: tones.butter.base, borderColor: tones.butter.deep }]} testID="payment-dev-chip">

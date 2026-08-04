@@ -69,7 +69,7 @@ export default function ConnectionCardScreen() {
           <Text style={styles.backText}>Back</Text>
         </Pressable>
 
-        <Text style={styles.h1}>Daily Family Connection ✨</Text>
+        <Text style={styles.h1}>DAILY FAMILY CONNECTION</Text>
         <Text style={styles.sub}>
           A warm prompt to spark a real conversation with your child tonight.
         </Text>

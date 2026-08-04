@@ -76,7 +76,7 @@ export default function SelectTherapistScreen() {
           <Text style={styles.stepText}>Step 1 of 4</Text>
         </View>
 
-        <Text style={styles.title}>Choose your specialist</Text>
+        <Text style={styles.title}>CHOOSE YOUR SPECIALIST</Text>
         <Text style={styles.sub}>
           {svc ? svc.title : 'Loading service…'}
         </Text>

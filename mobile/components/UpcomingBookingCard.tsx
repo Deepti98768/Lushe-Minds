@@ -14,10 +14,12 @@ export default function UpcomingBookingCard({ pulseNonce }: { pulseNonce?: numbe
   const router = useRouter();
   const { signedIn, hydrated, user } = useAuth();
   const [booking, setBooking] = useState<Booking | null>(null);
+  const [loaded, setLoaded] = useState(false);
 
   const load = useCallback(async () => {
     if (!hydrated || !signedIn || user?.role !== 'client') {
       setBooking(null);
+      setLoaded(true);
       return;
     }
     try {
@@ -25,6 +27,8 @@ export default function UpcomingBookingCard({ pulseNonce }: { pulseNonce?: numbe
       setBooking(res.booking);
     } catch {
       setBooking(null);
+    } finally {
+      setLoaded(true);
     }
   }, [hydrated, signedIn, user]);
 
@@ -32,7 +36,33 @@ export default function UpcomingBookingCard({ pulseNonce }: { pulseNonce?: numbe
     load();
   }, [load, pulseNonce]);
 
-  if (!booking) return null;
+  // Guests / not-yet-loaded / non-clients → render nothing.
+  if (!hydrated || !signedIn || user?.role !== 'client' || !loaded) return null;
+
+  // Signed-in client with no upcoming session → empty state.
+  if (!booking) {
+    return (
+      <Pressable
+        testID="home-upcoming-empty"
+        onPress={() => router.push('/(tabs)/parents-corner' as any)}
+        style={({ pressed }) => [
+          styles.card,
+          {
+            backgroundColor: tones.peach.wash,
+            borderColor: tones.peach.deep,
+            transform: [{ scale: pressed ? 0.99 : 1 }],
+          },
+        ]}
+      >
+        <Text style={styles.eyebrow}>NO UPCOMING APPOINTMENTS</Text>
+        <Text style={styles.emptySub}>Book a session anytime from your Parents Corner tools.</Text>
+        <View style={styles.linkRow}>
+          <Text style={styles.linkText}>Explore Parents Corner</Text>
+          <Ionicons name="chevron-forward" size={14} color={colors.ink} />
+        </View>
+      </Pressable>
+    );
+  }
 
   return (
     <Pressable
@@ -124,6 +154,7 @@ const styles = StyleSheet.create({
   pillText: { fontFamily: font.bold, fontSize: 10, color: colors.ink },
   title: { fontFamily: font.extrabold, fontSize: 16, color: colors.ink, marginTop: 6 },
   sub: { fontFamily: font.semibold, fontSize: 13, color: colors.ink, opacity: 0.75, marginTop: 2 },
+  emptySub: { fontFamily: font.regular, fontSize: 13, lineHeight: 18, color: colors.ink, opacity: 0.75, marginTop: 6 },
   metaRow: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 8, gap: 6 },
   metaChip: {
     flexDirection: 'row', alignItems: 'center', gap: 6,

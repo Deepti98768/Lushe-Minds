@@ -92,7 +92,7 @@ export default function ScheduleScreen() {
           <Text style={styles.stepText}>Step 3 of 4</Text>
         </View>
 
-        <Text style={styles.title}>Pick a date & time</Text>
+        <Text style={styles.title}>PICK A DATE & TIME</Text>
         <Text style={styles.tzNote}>All times shown in IST (Asia/Kolkata)</Text>
 
         {/* Date row */}

@@ -31,7 +31,7 @@ export default function WelcomeScreen() {
 
         <View style={styles.heroCard} testID="welcome-hero">
           <Text style={styles.heroEmoji}>🌸</Text>
-          <Text style={styles.heroTitle}>Sign in to save your journey.</Text>
+          <Text style={styles.heroTitle}>SIGN IN TO SAVE YOUR JOURNEY.</Text>
           <Text style={styles.heroBody}>
             Your mood check-ins, gratitude notes, and small acts of kindness will follow you across
             devices. You can also continue as a guest — nothing changes.

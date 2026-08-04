@@ -186,7 +186,7 @@ export default function ProfileScreen() {
             >
               <Ionicons name="arrow-back" size={20} color={colors.ink} />
             </Pressable>
-            <Text style={styles.title}>Your profile</Text>
+          <Text style={styles.title}>YOUR PROFILE</Text>
           </View>
 
           {/* Avatar + role pill */}

@@ -121,7 +121,7 @@ export default function VerifyOtpScreen() {
             </Pressable>
             <View style={{ flex: 1 }}>
               <Text style={styles.eyebrow}>VERIFY YOUR PHONE</Text>
-              <Text style={styles.title}>Enter the 6-digit code</Text>
+            <Text style={styles.title}>ENTER THE 6-DIGIT CODE</Text>
             </View>
           </View>
 

@@ -21,9 +21,9 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-import PastelCard from '@/components/PastelCard';
 import TherapistHome from '@/components/TherapistHome';
 import UpcomingBookingCard from '@/components/UpcomingBookingCard';
+import EmotionalCardOfDay from '@/components/EmotionalCardOfDay';
 import { tones, Tone, colors, spacing, font, radius, shadow } from '@/src/theme';
 import { api, DailyContent, DailyItemType, MoodKey, ReactionKind } from '@/src/api';
 import { useAuth } from '@/src/auth';
@@ -677,48 +677,8 @@ function ClientHome() {
             />
           </View>
 
-          {/* ------------------ Entry cards ------------------ */}
-          <View style={styles.grid}>
-            <PastelCard
-              tone="mint"
-              onPress={() => router.push('/(tabs)/services')}
-              padding="lg"
-              style={styles.entry}
-              testID="home-card-services"
-            >
-              <View style={styles.entryHeader}>
-                <View style={[styles.emojiBubble, { backgroundColor: tones.mint.deep }]}>
-                  <Text style={styles.emojiBubbleText}>🌿</Text>
-                </View>
-                <Ionicons name="arrow-forward" size={18} color={colors.ink} />
-              </View>
-              <Text style={styles.entryTitle}>LM Services</Text>
-              <Text style={styles.entrySub}>
-                Supporting emotional wellness through child psychology, parenting guidance, and
-                individual and relationship counselling.
-              </Text>
-            </PastelCard>
-
-            <PastelCard
-              tone="blush"
-              onPress={() => router.push('/(tabs)/specialists')}
-              padding="lg"
-              style={styles.entry}
-              testID="home-card-specialists"
-            >
-              <View style={styles.entryHeader}>
-                <View style={[styles.emojiBubble, { backgroundColor: tones.blush.deep }]}>
-                  <Text style={styles.emojiBubbleText}>💗</Text>
-                </View>
-                <Ionicons name="arrow-forward" size={18} color={colors.ink} />
-              </View>
-              <Text style={styles.entryTitle}>LM Specialists</Text>
-              <Text style={styles.entrySub}>
-                Meet our experienced specialists, dedicated to supporting your mental and emotional
-                well-being.
-              </Text>
-            </PastelCard>
-          </View>
+          {/* ------------------ Emotional card of the day ------------------ */}
+          <EmotionalCardOfDay />
 
           <View style={{ height: spacing.xxl }} />
         </ScrollView>

@@ -149,7 +149,7 @@ export default function TherapistHome({ user }: Props) {
 
         {/* Greeting */}
         <Text style={styles.greeting} testID="therapist-greeting-name">
-          Welcome, {fullName || 'Specialist'} 🌸
+          WELCOME, {(fullName || 'Specialist').toUpperCase()}
         </Text>
         <Text style={styles.greetingSub}>Your upcoming sessions</Text>
 

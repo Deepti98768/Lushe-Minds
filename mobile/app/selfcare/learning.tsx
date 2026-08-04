@@ -105,7 +105,7 @@ export default function LearningScreen() {
         </Pressable>
         <View style={{ flex: 1 }}>
           <Text style={styles.eyebrow}>LEARNING NUGGETS</Text>
-          <Text style={styles.title}>A bite of insight 📚</Text>
+          <Text style={styles.title}>A BITE OF INSIGHT</Text>
         </View>
       </View>
 

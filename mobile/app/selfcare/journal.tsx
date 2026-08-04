@@ -135,7 +135,7 @@ export default function GratitudeJournalScreen() {
         </Pressable>
         <View style={{ flex: 1 }}>
           <Text style={styles.eyebrow}>GRATITUDE JOURNAL</Text>
-          <Text style={styles.title}>Small things, noted 💛</Text>
+          <Text style={styles.title}>SMALL THINGS, NOTED</Text>
         </View>
       </View>
 

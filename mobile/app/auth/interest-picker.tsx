@@ -89,7 +89,7 @@ export default function InterestPickerScreen() {
       >
         <Text style={styles.eyebrow}>ONE SOFT QUESTION</Text>
         <Text style={styles.title} testID="interest-title">
-          What brings you to LUSHE MINDS today?
+          WHAT BRINGS YOU TO LUSHE MINDS TODAY?
         </Text>
         <Text style={styles.sub}>
           Pick the area closest to your heart right now. It helps us surface the right resources —

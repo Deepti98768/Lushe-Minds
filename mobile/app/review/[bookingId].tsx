@@ -152,7 +152,7 @@ export default function ReviewScreen() {
             <Ionicons name="arrow-back" size={18} color={colors.ink} />
           </Pressable>
 
-          <Text style={styles.title}>How was your session with {therapistFirst}?</Text>
+          <Text style={styles.title}>HOW WAS YOUR SESSION WITH {therapistFirst.toUpperCase()}?</Text>
           <Text style={styles.sub}>Your feedback is warm, private, and helps others find the right specialist.</Text>
 
           <View style={styles.starsRow} testID="review-stars">

@@ -132,7 +132,7 @@ export default function MilestonesScreen() {
           <Text style={styles.backText}>Back</Text>
         </Pressable>
 
-        <Text style={styles.h1}>Milestone Checklist 📈</Text>
+        <Text style={styles.h1}>MILESTONE CHECKLIST</Text>
         <Text style={styles.sub}>
           Gentle developmental markers. Tick what you\u2019ve seen — this is a snapshot, not a test.
         </Text>

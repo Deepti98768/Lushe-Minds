@@ -135,7 +135,7 @@ export default function ReviewScreen() {
             <Text style={styles.stepText}>Step 4 of 4</Text>
           </View>
 
-          <Text style={styles.title}>Review your booking</Text>
+          <Text style={styles.title}>REVIEW YOUR BOOKING</Text>
 
           {busy ? (
             <ActivityIndicator color={colors.ink} style={{ marginTop: spacing.xl }} />

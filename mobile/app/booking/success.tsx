@@ -57,7 +57,7 @@ export default function SuccessScreen() {
           <View style={[styles.checkBubble, { backgroundColor: tones.sage.base, borderColor: tones.sage.deep }]}>
             <Text style={styles.checkEmoji}>✓</Text>
           </View>
-          <Text style={styles.title} testID="success-title">Your session is confirmed 🌸</Text>
+          <Text style={styles.title}>YOUR SESSION IS CONFIRMED</Text>
           <Text style={styles.sub}>{"You'll get a reminder before it begins."}</Text>
         </View>
 

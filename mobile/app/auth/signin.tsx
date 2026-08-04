@@ -135,7 +135,7 @@ export default function SignInScreen() {
             >
               <Ionicons name="arrow-back" size={20} color={colors.ink} />
             </Pressable>
-            <Text style={styles.title}>Welcome</Text>
+          <Text style={styles.title}>WELCOME</Text>
           </View>
 
           {/* Sign in / Sign up toggle */}

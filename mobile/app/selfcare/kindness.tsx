@@ -124,7 +124,7 @@ export default function KindnessScreen() {
         </Pressable>
         <View style={{ flex: 1 }}>
           <Text style={styles.eyebrow}>KINDNESS PROMPTS</Text>
-          <Text style={styles.title}>A small act, today 💗</Text>
+          <Text style={styles.title}>A SMALL ACT, TODAY</Text>
         </View>
       </View>
 

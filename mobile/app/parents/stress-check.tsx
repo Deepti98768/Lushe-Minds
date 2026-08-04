@@ -141,8 +141,7 @@ export default function StressCheckScreen() {
             <Text style={styles.backText}>Back</Text>
           </Pressable>
 
-          <Text style={styles.eyebrow}>YOUR CHECK-IN</Text>
-          <Text style={styles.h1}>Score: {total} / 20</Text>
+          <Text style={styles.h1}>YOUR CHECK-IN · SCORE {total} / 20</Text>
 
           <PastelCard tone={band.tone} padding="lg" style={{ marginTop: spacing.md }} testID="stress-result-card">
             <Text style={styles.resultMessage}>{band.message}</Text>
@@ -187,7 +186,7 @@ export default function StressCheckScreen() {
           <Text style={styles.backText}>Back</Text>
         </Pressable>
 
-        <Text style={styles.h1}>Parenting Stress Check</Text>
+        <Text style={styles.h1}>PARENTING STRESS CHECK</Text>
         <Text style={styles.sub}>
           Answer honestly — this is only for you. Takes about a minute.
         </Text>

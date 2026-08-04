@@ -91,7 +91,7 @@ export default function SelectServiceScreen() {
           <Text style={styles.stepText}>Step 1 of 4</Text>
         </View>
 
-        <Text style={styles.title}>What would you like guidance on?</Text>
+        <Text style={styles.title}>WHAT WOULD YOU LIKE GUIDANCE ON?</Text>
         <Text style={styles.sub}>
           {therapist ? `${therapist.emoji_avatar}  ${therapist.name}` : 'Loading specialist…'}
         </Text>

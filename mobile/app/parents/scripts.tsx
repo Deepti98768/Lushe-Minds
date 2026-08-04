@@ -307,7 +307,7 @@ export default function ScriptsScreen() {
             <Text style={styles.backText}>Back</Text>
           </Pressable>
 
-          <Text style={styles.h1}>&ldquo;What to Say&rdquo; Scripts</Text>
+          <Text style={styles.h1}>&ldquo;WHAT TO SAY&rdquo; SCRIPTS</Text>
           <Text style={styles.sub}>Pick a common trigger. Try the warm phrases. Skip the sharp ones.</Text>
 
           <View style={styles.dailyPill} testID="scripts-daily-pill">
@@ -452,10 +452,6 @@ export default function ScriptsScreen() {
               </View>
             ) : null}
           </View>
-
-          <Text style={styles.footNote}>
-            Warm words don\u2019t fix everything, but they change what your child remembers.
-          </Text>
         </ScrollView>
       </KeyboardAvoidingView>
     </View>

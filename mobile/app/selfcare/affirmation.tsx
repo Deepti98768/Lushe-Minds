@@ -122,7 +122,7 @@ export default function AffirmationScreen() {
         </Pressable>
         <View style={{ flex: 1 }}>
           <Text style={styles.eyebrow}>AFFIRMATION PRACTICE</Text>
-          <Text style={styles.title}>Words that hold you 🤍</Text>
+          <Text style={styles.title}>WORDS THAT HOLD YOU</Text>
         </View>
       </View>
 

@@ -94,7 +94,7 @@ export default function DurationModeScreen() {
           <Text style={styles.stepText}>Step 2 of 4</Text>
         </View>
 
-        <Text style={styles.title}>Duration & mode</Text>
+        <Text style={styles.title}>DURATION & MODE</Text>
         <Text style={styles.sub}>{svc ? svc.title : 'Loading service…'}</Text>
 
         {busy ? (
