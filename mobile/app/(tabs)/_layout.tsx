@@ -5,43 +5,40 @@ import { colors, tones, font } from '@/src/theme';
 
 const TAB_EMOJI: Record<string, string> = {
   index: '🏡',
-  'parents-corner': '🧸',
-  selfcare: '🪷',
-  store: '🛒',
+  services: '🌿',
   specialists: '💗',
+  'parents-corner': '🧸',
+  profile: '👤',
 };
 
 const TAB_LABEL: Record<string, string> = {
   index: 'Home',
-  'parents-corner': 'Parents',
-  selfcare: 'Self Care',
-  store: 'Store',
+  services: 'LM Services',
   specialists: 'LM Consult',
+  'parents-corner': 'LM Parents',
+  profile: 'Profile',
+};
+
+const TAB_TONE: Record<string, keyof typeof tones> = {
+  index: 'peach',
+  services: 'mint',
+  specialists: 'blush',
+  'parents-corner': 'peach',
+  profile: 'dustyLilac',
 };
 
 export default function TabsLayout() {
   return (
     <Tabs
       screenOptions={({ route }) => {
-        const activeTone =
-          route.name === 'services'
-            ? tones.mint
-            : route.name === 'specialists'
-            ? tones.blush
-            : route.name === 'selfcare'
-            ? tones.dustyLilac
-            : route.name === 'store'
-            ? tones.butter
-            : route.name === 'parents-corner'
-            ? tones.peach
-            : tones.peach;
-
+        const toneKey = TAB_TONE[route.name] ?? 'peach';
+        const activeTone = tones[toneKey];
         return {
           headerShown: false,
           tabBarActiveTintColor: colors.ink,
           tabBarInactiveTintColor: colors.mist,
           tabBarShowLabel: true,
-          tabBarLabelStyle: { fontFamily: font.semibold, fontSize: 9, marginBottom: 4 },
+          tabBarLabelStyle: { fontFamily: font.semibold, fontSize: 10, marginBottom: 4 },
           tabBarStyle: {
             backgroundColor: '#FFFFFF',
             borderTopWidth: 0,
@@ -68,20 +65,16 @@ export default function TabsLayout() {
       }}
     >
       <Tabs.Screen name="index" options={{ title: TAB_LABEL.index, tabBarTestID: 'tab-home' }} />
+      <Tabs.Screen name="services" options={{ title: TAB_LABEL.services, tabBarTestID: 'tab-services' }} />
+      <Tabs.Screen name="specialists" options={{ title: TAB_LABEL.specialists, tabBarTestID: 'tab-specialists' }} />
       <Tabs.Screen
         name="parents-corner"
         options={{ title: TAB_LABEL['parents-corner'], tabBarTestID: 'tab-parents-corner' }}
       />
-      <Tabs.Screen
-        name="selfcare"
-        options={{ title: TAB_LABEL.selfcare, tabBarTestID: 'tab-selfcare' }}
-      />
-      <Tabs.Screen name="store" options={{ title: TAB_LABEL.store, tabBarTestID: 'tab-store' }} />
-      <Tabs.Screen
-        name="specialists"
-        options={{ title: TAB_LABEL.specialists, tabBarTestID: 'tab-specialists' }}
-      />
-      <Tabs.Screen name="services" options={{ title: 'Services', href: null }} />
+      <Tabs.Screen name="profile" options={{ title: TAB_LABEL.profile, tabBarTestID: 'tab-profile' }} />
+      {/* Hidden from bar — still routable programmatically */}
+      <Tabs.Screen name="selfcare" options={{ href: null }} />
+      <Tabs.Screen name="store" options={{ href: null }} />
     </Tabs>
   );
 }

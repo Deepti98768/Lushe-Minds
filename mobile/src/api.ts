@@ -139,6 +139,15 @@ export const api = {
     note: string;
     client_local_date: string;
   }) => postJson<{ ok: boolean; id: string; updated: boolean }>(`/mood-logs`, body),
+  moodWeekly: (device_id: string) => {
+    const qs = new URLSearchParams({
+      device_id,
+      tz_offset_minutes: String(new Date().getTimezoneOffset()),
+    });
+    return request<{ days: { date: string; mood: MoodKey | null; score: number | null }[]; entries_count: number }>(
+      `/mood-logs/weekly?${qs.toString()}`,
+    );
+  },
   saveReaction: (body: {
     device_id: string;
     date: string;

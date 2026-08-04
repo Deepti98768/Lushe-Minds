@@ -24,6 +24,9 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import TherapistHome from '@/components/TherapistHome';
 import UpcomingBookingCard from '@/components/UpcomingBookingCard';
 import EmotionalCardOfDay from '@/components/EmotionalCardOfDay';
+import WeeklyMoodChart from '@/components/WeeklyMoodChart';
+import StoreEntryCard from '@/components/StoreEntryCard';
+import LmPlusHomePill from '@/components/LmPlusHomePill';
 import { tones, Tone, colors, spacing, font, radius, shadow } from '@/src/theme';
 import { api, DailyContent, DailyItemType, MoodKey, ReactionKind } from '@/src/api';
 import { useAuth } from '@/src/auth';
@@ -368,9 +371,10 @@ function ClientHome() {
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
         >
-          {/* Header row: sign-in / avatar on top-right */}
+          {/* Header row: sign-in / avatar + LM PLUS pill on top-right */}
           <View style={styles.brandRow} testID="home-brand">
             <View style={{ flex: 1 }} />
+            <LmPlusHomePill />
             {signedIn && authUser ? (
               <Pressable
                 testID="home-avatar-signed-in"
@@ -447,7 +451,24 @@ function ClientHome() {
             </View>
           ) : null}
 
-          {/* ------------------ Mood Card ------------------ */}
+          {/* ------------------ 1. Upcoming session (signed-in clients) ------------------ */}
+          <UpcomingBookingCard pulseNonce={pulseNonce} />
+
+          {/* ------------------ 2. Today's parenting insight ------------------ */}
+          <View style={{ marginTop: spacing.md }} onLayout={(e) => setDailyCardY(e.nativeEvent.layout.y)}>
+            <DailyBadge
+              tone="mint"
+              eyebrow="TODAY'S PARENTING INSIGHT"
+              body={daily?.parenting_insight}
+              itemType="parenting_insight"
+              dateKey={dateKey}
+              deviceId={deviceId}
+              pulseNonce={pulseNonce}
+              testID="daily-parenting"
+            />
+          </View>
+
+          {/* ------------------ 3. Mood Card ------------------ */}
           <View style={styles.moodCard} testID="mood-tracker">
             {/* Greeting header */}
             <View style={styles.greetingRow}>
@@ -642,21 +663,17 @@ function ClientHome() {
             </Text>
           </View>
 
-          {/* ------------------ Upcoming session (only when signed-in client has one) ------------------ */}
-          <UpcomingBookingCard pulseNonce={pulseNonce} />
+          {/* ------------------ 4. Weekly Mood Chart ------------------ */}
+          <WeeklyMoodChart deviceId={deviceId} refreshNonce={pulseNonce} />
 
-          {/* ------------------ Daily wellness cards ------------------ */}
-          <View onLayout={(e) => setDailyCardY(e.nativeEvent.layout.y)}>
-            <DailyBadge
-              tone="mint"
-              eyebrow="TODAY'S PARENTING INSIGHT"
-              body={daily?.parenting_insight}
-              itemType="parenting_insight"
-              dateKey={dateKey}
-              deviceId={deviceId}
-              pulseNonce={pulseNonce}
-              testID="daily-parenting"
-            />
+          {/* ------------------ 5. Emotional card of the day ------------------ */}
+          <EmotionalCardOfDay />
+
+          {/* ------------------ 6. LM Store entry card ------------------ */}
+          <StoreEntryCard />
+
+          {/* ------------------ 7. Remaining daily wellness cards ------------------ */}
+          <View>
             <DailyBadge
               tone="lavender"
               eyebrow="TODAY'S MOTIVATION"
@@ -676,9 +693,6 @@ function ClientHome() {
               testID="daily-affirmation"
             />
           </View>
-
-          {/* ------------------ Emotional card of the day ------------------ */}
-          <EmotionalCardOfDay />
 
           <View style={{ height: spacing.xxl }} />
         </ScrollView>
@@ -1036,7 +1050,7 @@ const styles = StyleSheet.create({
   brandRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.sm,
+    gap: 6,
     marginBottom: spacing.sm,
   },
   brandDot: { width: 16, height: 16, borderRadius: 999 },

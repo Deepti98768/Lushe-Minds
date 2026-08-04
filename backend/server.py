@@ -242,6 +242,59 @@ async def list_mood_logs(
     return docs
 
 
+# Weekly rollup (last 7 local days) — used by Home mood chart.
+class MoodWeekEntry(BaseModel):
+    date: str  # YYYY-MM-DD
+    mood: Optional[str] = None  # one of MoodKey or null if no entry
+    score: Optional[int] = None  # 1..5 mapped from mood, null when missing
+
+
+class MoodWeekly(BaseModel):
+    days: list[MoodWeekEntry]
+    entries_count: int
+
+
+_MOOD_SCORE: dict[str, int] = {
+    "sad": 1,
+    "anxious": 2,
+    "overwhelmed": 2,
+    "okay": 3,
+    "calm": 4,
+    "happy": 5,
+}
+
+
+@api_router.get("/mood-logs/weekly", response_model=MoodWeekly)
+async def mood_weekly(
+    device_id: str = Query(..., min_length=4, max_length=128),
+    tz_offset_minutes: Optional[int] = Query(None),
+):
+    try:
+        today = resolve_local_date(None, tz_offset_minutes)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e)) from e
+
+    # Build last 7 local dates ending today.
+    from datetime import timedelta as _td
+
+    dates: list[str] = [(today - _td(days=i)).isoformat() for i in range(6, -1, -1)]
+    docs = await db.mood_logs.find(
+        {"device_id": device_id, "client_local_date": {"$in": dates}},
+        {"_id": 0, "client_local_date": 1, "mood": 1},
+    ).to_list(20)
+    by_date: dict[str, str] = {d["client_local_date"]: d["mood"] for d in docs}
+
+    days = [
+        MoodWeekEntry(
+            date=d,
+            mood=by_date.get(d),
+            score=_MOOD_SCORE.get(by_date[d]) if d in by_date else None,
+        )
+        for d in dates
+    ]
+    return MoodWeekly(days=days, entries_count=sum(1 for d in days if d.mood))
+
+
 # ---------- Daily rotating content ----------
 class DailyContent(BaseModel):
     date: str

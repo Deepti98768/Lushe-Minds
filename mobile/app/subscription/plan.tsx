@@ -11,9 +11,8 @@ import { tones, colors, spacing, font, radius, shadow } from '@/src/theme';
 
 const BENEFITS: { emoji: string; label: string }[] = [
   { emoji: '🎫', label: '20% off all LM CONSULT sessions' },
-  { emoji: '🛒', label: '10% off LM Store purchases' },
-  { emoji: '⭐', label: '\u201CLM PLUS\u201D badge on your forum posts' },
-  { emoji: '🌸', label: 'Support LUSHE MINDS to grow' },
+  { emoji: '🛒', label: '10% off all LM Store purchases' },
+  { emoji: '🌷', label: 'Priority booking window on new slots' },
 ];
 
 export default function SubscriptionPlanScreen() {
@@ -92,7 +91,7 @@ export default function SubscriptionPlanScreen() {
         </Pressable>
 
         <Text style={styles.h1}>LM PLUS</Text>
-        <Text style={styles.sub}>A monthly membership that supports you and LUSHE MINDS.</Text>
+        <Text style={styles.sub}>Recurring monthly membership — cancel anytime. Renews at ₹399 every 30 days.</Text>
 
         {loading ? (
           <ActivityIndicator color={colors.mist} style={{ marginTop: 40 }} />
@@ -131,7 +130,7 @@ export default function SubscriptionPlanScreen() {
             <Text style={styles.price}>
               ₹399 <Text style={styles.pricePeriod}>/ month</Text>
             </Text>
-            <Text style={styles.priceHint}>30-day access · one-time payment (not recurring).</Text>
+            <Text style={styles.priceHint}>Recurring monthly membership · auto-renews · cancel anytime.</Text>
             <View style={styles.benefits}>
               {BENEFITS.map((b) => (
                 <View key={b.label} style={styles.benefitRow}>

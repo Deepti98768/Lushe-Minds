@@ -183,6 +183,7 @@ def build_subscription_router(db_getter: Callable[[], Any]) -> APIRouter:
         new_sub = {
             "status": "active",
             "plan": LM_PLUS_PLAN_ID,
+            "is_recurring": True,
             "started_at_iso": started,
             "expires_at_iso": _iso(new_expires),
             "razorpay_order_id": payload.razorpay_order_id,

@@ -360,6 +360,53 @@ export default function ProfileScreen() {
             <Ionicons name="chevron-forward" size={18} color={colors.ink} />
           </Pressable>
 
+          {/* My Store Orders */}
+          <Pressable
+            testID="profile-my-orders"
+            onPress={() => router.push('/store/orders' as any)}
+            style={({ pressed }) => [
+              styles.linkRow,
+              {
+                backgroundColor: tones.butter.base,
+                borderColor: tones.butter.deep,
+                transform: [{ scale: pressed ? 0.99 : 1 }],
+              },
+            ]}
+          >
+            <View style={[styles.linkRowIcon, { backgroundColor: tones.butter.wash, borderColor: tones.butter.deep }]}>
+              <Text style={{ fontSize: 18 }}>📦</Text>
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.linkRowTitle}>My Orders</Text>
+              <Text style={styles.linkRowSub}>Access your LM Store purchases</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={colors.ink} />
+          </Pressable>
+
+          {isTherapist ? (
+            <Pressable
+              testID="profile-store-admin"
+              onPress={() => router.push('/store/admin/manage-products' as any)}
+              style={({ pressed }) => [
+                styles.linkRow,
+                {
+                  backgroundColor: tones.mint.base,
+                  borderColor: tones.mint.deep,
+                  transform: [{ scale: pressed ? 0.99 : 1 }],
+                },
+              ]}
+            >
+              <View style={[styles.linkRowIcon, { backgroundColor: tones.mint.wash, borderColor: tones.mint.deep }]}>
+                <Text style={{ fontSize: 18 }}>🛠️</Text>
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.linkRowTitle}>Store Admin</Text>
+                <Text style={styles.linkRowSub}>Manage LM Store products &amp; orders</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={colors.ink} />
+            </Pressable>
+          ) : null}
+
           {/* Legal & Support */}
           <Text style={styles.legalHeader}>LEGAL & SUPPORT</Text>
           <View style={styles.legalCard}>
