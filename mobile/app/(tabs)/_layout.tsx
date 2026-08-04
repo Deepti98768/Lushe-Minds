@@ -17,7 +17,7 @@ const TAB_LABEL: Record<string, string> = {
   'parents-corner': 'Parents',
   selfcare: 'Self Care',
   services: 'Services',
-  specialists: 'Specialists',
+  specialists: 'LM Consult',
 };
 
 export default function TabsLayout() {

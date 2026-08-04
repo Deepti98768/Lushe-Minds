@@ -156,7 +156,7 @@ export default function StressCheckScreen() {
             />
             <PastelButton
               tone="blush"
-              label="Talk to a Specialist"
+              label="Book LM CONSULT"
               onPress={() => router.push('/(tabs)/specialists' as any)}
               testID="stress-cta-specialists"
             />

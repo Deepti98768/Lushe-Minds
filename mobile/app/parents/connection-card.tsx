@@ -188,7 +188,7 @@ function HomeEnvironmentCheck() {
               onPress={() => router.push('/(tabs)/specialists' as any)}
               style={heStyles.ctaBtn}
             >
-              <Text style={heStyles.ctaText}>Talk to a specialist</Text>
+              <Text style={heStyles.ctaText}>Book LM CONSULT</Text>
               <Ionicons name="arrow-forward" size={14} color={colors.ink} />
             </Pressable>
           ) : null}

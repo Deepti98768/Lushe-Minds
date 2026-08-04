@@ -22,6 +22,7 @@ from auth import require_user
 from pricing import get_price_paise, service_display
 import razorpay_client as rzp
 from chat import upsert_thread_for_booking, close_thread_for_booking, compute_window, window_status
+from subscription import is_lm_plus_active, consult_discount_paise
 
 logger = logging.getLogger(__name__)
 
@@ -270,11 +271,16 @@ def build_bookings_router(db_getter: Callable[[], Any]) -> APIRouter:
             raise HTTPException(status_code=404, detail="Therapist not found")
 
         try:
-            amount_paise = get_price_paise(
+            base_paise = get_price_paise(
                 payload.service_id, int(payload.duration_min), payload.mode
             )
         except ValueError as e:
             raise HTTPException(status_code=400, detail=str(e)) from e
+
+        # LM PLUS: 20% off before Razorpay order creation.
+        lm_plus_active = await is_lm_plus_active(db, user["id"])
+        subscription_discount_paise = consult_discount_paise(base_paise) if lm_plus_active else 0
+        amount_paise = int(base_paise) - int(subscription_discount_paise)
 
         start_utc = _parse_iso(payload.scheduled_at_iso)
         now = _now_utc()
@@ -310,6 +316,9 @@ def build_bookings_router(db_getter: Callable[[], Any]) -> APIRouter:
             "service_id": payload.service_id,
             "duration_min": int(payload.duration_min),
             "mode": payload.mode,
+            "base_amount_paise": int(base_paise),
+            "subscription_discount_paise": int(subscription_discount_paise),
+            "lm_plus_at_booking": bool(lm_plus_active),
             "amount_paise": amount_paise,
             "currency": "INR",
             "scheduled_at_iso": payload.scheduled_at_iso,

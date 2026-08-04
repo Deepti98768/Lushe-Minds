@@ -39,6 +39,7 @@ from chat import (
 )
 from chat import MANAGER as CHAT_MANAGER
 from reviews import build_reviews_router, ensure_review_indexes, rating_summary_for
+from subscription import build_subscription_router
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
@@ -62,6 +63,7 @@ api_router.include_router(build_bookings_router(lambda: db))
 api_router.include_router(build_chat_router(lambda: db))
 api_router.include_router(build_uploads_router(lambda: db))
 api_router.include_router(build_reviews_router(lambda: db))
+api_router.include_router(build_subscription_router(lambda: db))
 
 
 # ---------- Pydantic response models ----------

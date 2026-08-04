@@ -10,7 +10,7 @@
  *     inside a WebView / plain window handler.
  * Then call api.verifyPayment(bookingId, {...}) exactly as we do below.
  */
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -50,6 +50,20 @@ export default function PaymentScreen() {
   const isDevMode = isDev === '1';
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [discountPaise, setDiscountPaise] = useState(0);
+  const [basePaise, setBasePaise] = useState(0);
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const r = await api.getBooking(bookingId);
+        setDiscountPaise(Number(r.booking.subscription_discount_paise ?? 0));
+        setBasePaise(Number(r.booking.base_amount_paise ?? r.booking.amount_paise ?? 0));
+      } catch {
+        // silent — the amount from query is already correct
+      }
+    })();
+  }, [bookingId]);
 
   const pay = useCallback(async () => {
     setBusy(true);
@@ -110,6 +124,13 @@ export default function PaymentScreen() {
           <Text style={styles.amountBig} testID="payment-amount">
             {formatInrFromPaise(amt)}
           </Text>
+          {discountPaise > 0 ? (
+            <View style={styles.discountRow} testID="payment-lm-plus-discount">
+              <Text style={styles.discountSub}>
+                Base: {formatInrFromPaise(basePaise)} · LM PLUS 20% off: -{formatInrFromPaise(discountPaise)} ✨
+              </Text>
+            </View>
+          ) : null}
           <Text style={styles.amountFine}>Order: {orderId?.slice(0, 22)}…</Text>
         </View>
 
@@ -171,6 +192,8 @@ const styles = StyleSheet.create({
   amountLabel: { fontFamily: font.bold, fontSize: 11, letterSpacing: 1.8, color: colors.mist },
   amountBig: { fontFamily: font.extrabold, fontSize: 44, color: colors.ink, marginTop: 6 },
   amountFine: { fontFamily: font.semibold, fontSize: 11, color: colors.mist, marginTop: 8 },
+  discountRow: { marginTop: 6 },
+  discountSub: { fontFamily: font.semibold, fontSize: 12, color: colors.ink, opacity: 0.85 },
 
   errCard: {
     marginTop: spacing.md, padding: 12, borderRadius: radius.lg,

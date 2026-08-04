@@ -337,6 +337,29 @@ export default function ProfileScreen() {
             <Ionicons name="chevron-forward" size={18} color={colors.ink} />
           </Pressable>
 
+          {/* LM PLUS Membership link */}
+          <Pressable
+            testID="profile-lm-plus"
+            onPress={() => router.push('/subscription/plan' as any)}
+            style={({ pressed }) => [
+              styles.linkRow,
+              {
+                backgroundColor: tones.dustyLilac.base,
+                borderColor: tones.dustyLilac.deep,
+                transform: [{ scale: pressed ? 0.99 : 1 }],
+              },
+            ]}
+          >
+            <View style={[styles.linkRowIcon, { backgroundColor: tones.dustyLilac.wash, borderColor: tones.dustyLilac.deep }]}>
+              <Text style={{ fontSize: 18 }}>⭐</Text>
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.linkRowTitle}>LM PLUS Membership</Text>
+              <Text style={styles.linkRowSub}>₹399/mo · 20% off consults · 10% off store</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={colors.ink} />
+          </Pressable>
+
           {/* Legal & Support */}
           <Text style={styles.legalHeader}>LEGAL & SUPPORT</Text>
           <View style={styles.legalCard}>

@@ -113,7 +113,7 @@ const MOOD_RECOMMENDATIONS: Record<MoodKey, Recommendation[]> = {
     { key: 'breathing', emoji: '🌬️', label: '3-minute breathing', route: BREATHING(3) },
     { key: 'journal', emoji: '📝', label: 'Journal', route: JOURNAL_ROUTE },
     { key: 'grounding', emoji: '🌿', label: 'Grounding exercise', route: GROUNDING_ROUTE },
-    { key: 'specialist', emoji: '👩‍⚕️', label: 'Talk to a specialist', route: SPECIALISTS_ROUTE },
+    { key: 'specialist', emoji: '👩‍⚕️', label: 'Book LM CONSULT', route: SPECIALISTS_ROUTE },
   ],
   sad: [
     { key: 'mindfulness', emoji: '🌿', label: 'Mindfulness practice', route: BREATHING(3) },

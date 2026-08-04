@@ -60,7 +60,7 @@ const MILESTONES: Record<string, string[]> = {
 type Cta = { emoji: string; label: string; route: string };
 
 const CTA_POOL: Cta[] = [
-  { emoji: '👩\u200d⚕️', label: 'Talk to a specialist', route: '/(tabs)/specialists' },
+  { emoji: '👩\u200d⚕️', label: 'Book LM CONSULT', route: '/(tabs)/specialists' },
   { emoji: '🧠', label: "Read today's parenting insight", route: '/(tabs)/?scrollTo=daily' },
   { emoji: '✨', label: 'Try a Connection Card tonight', route: '/parents/connection-card' },
   { emoji: '💬', label: 'Get script ideas for common battles', route: '/parents/scripts' },
@@ -211,7 +211,7 @@ export default function MilestonesScreen() {
           </Text>
           <PastelButton
             tone="blush"
-            label="Talk to a Specialist"
+            label="Book LM CONSULT"
             onPress={() => router.push('/(tabs)/specialists' as any)}
             testID="milestones-cta-specialists"
             style={{ marginTop: spacing.sm }}

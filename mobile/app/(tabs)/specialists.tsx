@@ -52,7 +52,7 @@ export default function SpecialistsScreen() {
     >
       <View style={{ paddingHorizontal: spacing.lg }}>
         <SectionHeader
-          title="MEET OUR LM SPECIALISTS"
+          title="LM CONSULT"
           subtitle="Meet the compassionate minds dedicated to your transformation. Our accredited psychologists blend evidence-based care with genuine warmth, creating a safe haven where children, parents, and adults find clarity, healing, and strength."
         />
       </View>

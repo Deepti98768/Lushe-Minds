@@ -210,6 +210,13 @@ export const api = {
       new_scheduled_at_iso: newIso,
     }),
 
+  // ---------- Subscription (LM PLUS) ----------
+  subscriptionMe: () => request<{ subscription: Subscription }>(`/subscription/me`),
+  subscriptionCreateOrder: () =>
+    postJson<{ razorpay: RazorpayCheckout }>(`/subscription/create-order`, {}),
+  subscriptionVerify: (body: VerifyPaymentBody) =>
+    postJson<{ subscription: Subscription }>(`/subscription/verify-payment`, body),
+
   // ---------- Chat ----------
   chatThread: (bookingId: string) =>
     request<ChatThreadResponse>(`/chat/${bookingId}/thread`),
@@ -365,6 +372,9 @@ export type Booking = {
   duration_min: number;
   mode: BookingMode;
   amount_paise: number;
+  base_amount_paise?: number;
+  subscription_discount_paise?: number;
+  lm_plus_at_booking?: boolean;
   currency: 'INR';
   scheduled_at_iso: string;
   scheduled_tz: string;
@@ -416,6 +426,25 @@ export type VerifyPaymentBody = {
   razorpay_order_id: string;
   razorpay_payment_id: string;
   razorpay_signature: string;
+};
+
+export type RazorpayCheckout = {
+  key_id: string;
+  order_id: string;
+  amount_paise: number;
+  currency: 'INR';
+  prefill?: { name: string; email: string; contact: string };
+  is_dev_mode: boolean;
+};
+
+export type Subscription = {
+  status: 'none' | 'active' | 'expired';
+  plan: string | null;
+  started_at_iso: string | null;
+  expires_at_iso: string | null;
+  razorpay_order_id: string | null;
+  days_remaining: number;
+  is_active: boolean;
 };
 
 export type Role = 'client' | 'therapist';
