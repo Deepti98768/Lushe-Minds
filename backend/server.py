@@ -47,6 +47,7 @@ from store import (
     seed_store_products,
 )
 from specialists import build_specialists_admin_router
+from legal import build_legal_router, seed_legal_pages
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
@@ -74,6 +75,7 @@ api_router.include_router(build_subscription_router(lambda: db))
 api_router.include_router(build_store_router(lambda: db))
 api_router.include_router(build_store_uploads_router())
 api_router.include_router(build_specialists_admin_router(lambda: db))
+api_router.include_router(build_legal_router(lambda: db))
 
 
 # ---------- Pydantic response models ----------
@@ -643,6 +645,12 @@ async def on_startup():
             logger.info("Seeded store products: %s", ", ".join(created_products))
     except Exception as e:
         logger.exception("Store setup failed: %s", e)
+    try:
+        created_legal = await seed_legal_pages(db)
+        if created_legal:
+            logger.info("Seeded legal pages: %s", ", ".join(created_legal))
+    except Exception as e:
+        logger.exception("Legal seed failed: %s", e)
 
 
 @app.on_event("shutdown")

@@ -111,10 +111,14 @@ export const shadow = {
 };
 
 export const font = {
-  regular: 'Nunito_400Regular',
-  semibold: 'Nunito_600SemiBold',
-  bold: 'Nunito_700Bold',
-  extrabold: 'Nunito_800ExtraBold',
+  regular: 'PlayfairDisplay_400Regular',
+  semibold: 'PlayfairDisplay_600SemiBold',
+  bold: 'PlayfairDisplay_700Bold',
+  extrabold: 'PlayfairDisplay_700Bold',
+  // Sans-serif fallback — used for small UI labels / input fields where a serif looks awkward.
+  sans: 'Nunito_600SemiBold',
+  sansRegular: 'Nunito_400Regular',
+  sansBold: 'Nunito_700Bold',
   // System fallbacks (used until fonts finish loading)
   fallback: undefined as unknown as string,
 };

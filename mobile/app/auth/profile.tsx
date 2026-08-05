@@ -43,19 +43,9 @@ export default function ProfileScreen() {
   const [error, setError] = useState<string | null>(null);
   const [showCrisis, setShowCrisis] = useState(false);
 
-  const openLegalUrl = useCallback((urlEnv: string | undefined, title: string) => {
-    const url = (urlEnv ?? '').trim();
-    if (!url) {
-      const message = 'Coming soon — will be live before launch.';
-      if (Platform.OS === 'web') {
-        if (typeof window !== 'undefined') window.alert(`${title}\n\n${message}`);
-      } else {
-        Alert.alert(title, message);
-      }
-      return;
-    }
-    Linking.openURL(url).catch(() => {});
-  }, []);
+  const openLegal = useCallback((key: 'privacy' | 'terms' | 'refund') => {
+    router.push(`/legal/${key}` as any);
+  }, [router]);
 
   const dirty = useMemo(() => {
     if (!user) return false;
@@ -432,6 +422,54 @@ export default function ProfileScreen() {
             </Pressable>
           ) : null}
 
+          {isOwnerAdmin ? (
+            <Pressable
+              testID="profile-availability-admin"
+              onPress={() => router.push('/consult/admin/manage-availability' as any)}
+              style={({ pressed }) => [
+                styles.linkRow,
+                {
+                  backgroundColor: tones.lavender.base,
+                  borderColor: tones.lavender.deep,
+                  transform: [{ scale: pressed ? 0.99 : 1 }],
+                },
+              ]}
+            >
+              <View style={[styles.linkRowIcon, { backgroundColor: tones.lavender.wash, borderColor: tones.lavender.deep }]}>
+                <Text style={{ fontSize: 18 }}>🗓️</Text>
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.linkRowTitle}>Availability Admin</Text>
+                <Text style={styles.linkRowSub}>Set weekly schedules &amp; blackout dates</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={colors.ink} />
+            </Pressable>
+          ) : null}
+
+          {isOwnerAdmin ? (
+            <Pressable
+              testID="profile-legal-admin"
+              onPress={() => router.push('/legal/admin/edit-legal' as any)}
+              style={({ pressed }) => [
+                styles.linkRow,
+                {
+                  backgroundColor: tones.dustyLilac.base,
+                  borderColor: tones.dustyLilac.deep,
+                  transform: [{ scale: pressed ? 0.99 : 1 }],
+                },
+              ]}
+            >
+              <View style={[styles.linkRowIcon, { backgroundColor: tones.dustyLilac.wash, borderColor: tones.dustyLilac.deep }]}>
+                <Text style={{ fontSize: 18 }}>📝</Text>
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.linkRowTitle}>Edit Legal Docs</Text>
+                <Text style={styles.linkRowSub}>Privacy · T&amp;C · Refund policy</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={colors.ink} />
+            </Pressable>
+          ) : null}
+
           {/* Legal & Support */}
           <Text style={styles.legalHeader}>LEGAL & SUPPORT</Text>
           <View style={styles.legalCard}>
@@ -440,21 +478,21 @@ export default function ProfileScreen() {
               icon="📄"
               label="Privacy Policy"
               tone={tones.sky}
-              onPress={() => openLegalUrl(process.env.EXPO_PUBLIC_PRIVACY_POLICY_URL, 'Privacy Policy')}
+              onPress={() => openLegal('privacy')}
             />
             <LegalRow
               testID="profile-legal-terms"
               icon="📜"
               label="Terms of Service"
               tone={tones.mint}
-              onPress={() => openLegalUrl(process.env.EXPO_PUBLIC_TERMS_URL, 'Terms of Service')}
+              onPress={() => openLegal('terms')}
             />
             <LegalRow
               testID="profile-legal-refund"
               icon="💸"
               label="Refund & Cancellation Policy"
               tone={tones.apricot}
-              onPress={() => openLegalUrl(process.env.EXPO_PUBLIC_REFUND_POLICY_URL, 'Refund & Cancellation Policy')}
+              onPress={() => openLegal('refund')}
             />
             <LegalRow
               testID="profile-legal-crisis"

@@ -47,6 +47,7 @@ class ProductIn(BaseModel):
     description: str = Field(default="", max_length=4000)
     price_paise: int = Field(ge=100)  # min ₹1
     thumbnail_image_url: Optional[str] = None
+    image_urls: Optional[list[str]] = None
     emoji: Optional[str] = Field(default=None, max_length=10)
     digital_file_url: str = Field(min_length=1)
     is_active: bool = True
@@ -58,6 +59,7 @@ class ProductPatch(BaseModel):
     description: Optional[str] = Field(default=None, max_length=4000)
     price_paise: Optional[int] = Field(default=None, ge=100)
     thumbnail_image_url: Optional[str] = None
+    image_urls: Optional[list[str]] = None
     emoji: Optional[str] = Field(default=None, max_length=10)
     digital_file_url: Optional[str] = None
     is_active: Optional[bool] = None

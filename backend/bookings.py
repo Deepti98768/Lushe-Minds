@@ -19,6 +19,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field
 
 from auth import require_user
+from admin_gate import require_owner_admin
 from pricing import get_price_paise, service_display
 import razorpay_client as rzp
 from chat import upsert_thread_for_booking, close_thread_for_booking, compute_window, window_status
@@ -159,9 +160,17 @@ async def _slot_conflicts(
     start_utc: datetime,
     duration_min: int,
     exclude_booking_id: Optional[str] = None,
+    buffer_min: int = 0,
 ) -> bool:
-    """Return True if there's any overlapping active booking for this therapist."""
+    """Return True if there's any overlapping active booking for this therapist.
+
+    A `buffer_min` on either side is treated as blocked-out (mimics a real
+    therapist's required gap between sessions).
+    """
     end_utc = start_utc + timedelta(minutes=duration_min)
+    # Extend the candidate window by buffer on both sides.
+    candidate_start = start_utc - timedelta(minutes=buffer_min)
+    candidate_end = end_utc + timedelta(minutes=buffer_min)
 
     # Fetch active bookings on the same UTC day and check overlap in Python.
     # This keeps the query simple and avoids materialising per-booking end_iso.
@@ -179,8 +188,8 @@ async def _slot_conflicts(
     async for b in db.bookings.find(q, {"_id": 0}):
         b_start = _parse_iso(b["scheduled_at_iso"])
         b_end = b_start + timedelta(minutes=int(b["duration_min"]))
-        # Overlap check: [start, end) intersects [b_start, b_end)
-        if start_utc < b_end and b_start < end_utc:
+        # Overlap check with buffer: [candidate_start, candidate_end) intersects [b_start, b_end)
+        if candidate_start < b_end and b_start < candidate_end:
             return True
     return False
 
@@ -213,7 +222,8 @@ def build_bookings_router(db_getter: Callable[[], Any]) -> APIRouter:
 
         db = _db()
         avail = await _load_availability(db, therapist_id)
-        if not avail.get("is_active", True):
+        blackout_dates = set(avail.get("blackout_dates") or [])
+        if date in blackout_dates or not avail.get("is_active", True):
             return {
                 "therapist_id": therapist_id,
                 "date": date,
@@ -227,6 +237,7 @@ def build_bookings_router(db_getter: Callable[[], Any]) -> APIRouter:
         wd = WEEKDAYS[day_start_ist.weekday()]
         windows: list[dict] = avail["weekly_schedule"].get(wd, [])
         gran = int(avail.get("slot_granularity_min", 30))
+        buffer_min = int(avail.get("buffer_between_sessions_min", 0))
         now_utc = _now_utc()
         cutoff_utc = now_utc + timedelta(minutes=MIN_LEAD_MINUTES)
 
@@ -240,7 +251,9 @@ def build_bookings_router(db_getter: Callable[[], Any]) -> APIRouter:
                 start_ist = day_start_ist + timedelta(minutes=cursor)
                 start_utc = start_ist.astimezone(timezone.utc)
                 if start_utc >= cutoff_utc:
-                    if not await _slot_conflicts(db, therapist_id, start_utc, duration_min):
+                    if not await _slot_conflicts(
+                        db, therapist_id, start_utc, duration_min, buffer_min=buffer_min
+                    ):
                         h = start_ist.hour
                         m = start_ist.minute
                         suffix = "AM" if h < 12 else "PM"
@@ -256,6 +269,116 @@ def build_bookings_router(db_getter: Callable[[], Any]) -> APIRouter:
             "duration_min": duration_min,
             "slots": slots,
         }
+
+    # Alias for spec-compat: /available-slots?date=YYYY-MM-DD (defaults to 30min)
+    @router.get("/therapists/{therapist_id}/available-slots")
+    async def available_slots_alias(
+        therapist_id: str,
+        date: str = Query(..., description="YYYY-MM-DD in the therapist's TZ (IST)"),
+        duration_min: int = Query(30, ge=15, le=60),
+    ):
+        # Delegate to the primary handler (avoids duplicated logic).
+        return await availability(therapist_id=therapist_id, date=date, duration_min=duration_min)
+
+    # Public read of raw availability config (weekly template + blackouts).
+    @router.get("/therapists/{therapist_id}/availability-config")
+    async def get_availability_config(therapist_id: str):
+        db = _db()
+        doc = await db.therapist_availability.find_one(
+            {"therapist_id": therapist_id}, {"_id": 0}
+        )
+        if not doc:
+            # Default empty config, so admin UI can start editing without a 404.
+            return {
+                "therapist_id": therapist_id,
+                "timezone": "Asia/Kolkata",
+                "weekly_schedule": {wd: [] for wd in WEEKDAYS},
+                "slot_granularity_min": 30,
+                "buffer_between_sessions_min": 0,
+                "blackout_dates": [],
+                "is_active": True,
+            }
+        # Ensure new fields exist for legacy docs.
+        doc.setdefault("blackout_dates", [])
+        doc.setdefault("buffer_between_sessions_min", 0)
+        doc.setdefault("slot_granularity_min", 30)
+        doc.setdefault("is_active", True)
+        return doc
+
+    # Deepthi-only: update the config.
+    @router.put("/therapists/{therapist_id}/availability")
+    async def put_availability(
+        therapist_id: str,
+        payload: dict,
+        _admin: dict = Depends(require_owner_admin),
+    ):
+        db = _db()
+        # Verify therapist exists.
+        t = await db.therapists.find_one({"id": therapist_id}, {"_id": 0, "id": 1})
+        if not t:
+            raise HTTPException(status_code=404, detail="Therapist not found")
+
+        weekly = payload.get("weekly_schedule") or {}
+        if not isinstance(weekly, dict):
+            raise HTTPException(status_code=400, detail="weekly_schedule must be an object")
+        cleaned_weekly: dict[str, list[dict]] = {}
+        for wd in WEEKDAYS:
+            ranges = weekly.get(wd, [])
+            if not isinstance(ranges, list):
+                raise HTTPException(status_code=400, detail=f"weekly_schedule.{wd} must be a list")
+            cleaned: list[dict] = []
+            for r in ranges:
+                if not isinstance(r, dict):
+                    continue
+                s = str(r.get("start", "")).strip()
+                e = str(r.get("end", "")).strip()
+                if not s or not e:
+                    continue
+                # Basic HH:MM validation
+                try:
+                    _minutes(s); _minutes(e)
+                except Exception as exc:
+                    raise HTTPException(
+                        status_code=400,
+                        detail=f"Invalid time in {wd}: {s} - {e}",
+                    ) from exc
+                cleaned.append({"start": s, "end": e})
+            cleaned_weekly[wd] = cleaned
+
+        blackout = payload.get("blackout_dates") or []
+        if not isinstance(blackout, list):
+            raise HTTPException(status_code=400, detail="blackout_dates must be a list")
+        cleaned_blackout: list[str] = []
+        for d in blackout:
+            try:
+                datetime.strptime(str(d), "%Y-%m-%d")
+                cleaned_blackout.append(str(d))
+            except Exception:
+                continue
+
+        buffer_min = int(payload.get("buffer_between_sessions_min", 0) or 0)
+        if buffer_min < 0 or buffer_min > 120:
+            raise HTTPException(status_code=400, detail="buffer_between_sessions_min out of range")
+
+        doc = {
+            "therapist_id": therapist_id,
+            "timezone": payload.get("timezone", "Asia/Kolkata"),
+            "weekly_schedule": cleaned_weekly,
+            "slot_granularity_min": int(payload.get("slot_granularity_min", 30) or 30),
+            "buffer_between_sessions_min": buffer_min,
+            "blackout_dates": cleaned_blackout,
+            "is_active": bool(payload.get("is_active", True)),
+            "updated_at_iso": _iso(_now_utc()),
+        }
+        await db.therapist_availability.update_one(
+            {"therapist_id": therapist_id},
+            {"$set": doc},
+            upsert=True,
+        )
+        saved = await db.therapist_availability.find_one(
+            {"therapist_id": therapist_id}, {"_id": 0}
+        )
+        return {"availability": saved}
 
     # ---- create booking ----
     @router.post("/bookings")
@@ -293,6 +416,9 @@ def build_bookings_router(db_getter: Callable[[], Any]) -> APIRouter:
         # Availability must confirm the slot fits inside a working window.
         avail = await _load_availability(db, payload.therapist_id)
         start_ist = start_utc.astimezone(IST)
+        blackout_dates = set(avail.get("blackout_dates") or [])
+        if start_ist.date().isoformat() in blackout_dates:
+            raise HTTPException(status_code=400, detail="Therapist is unavailable on this date")
         wd = WEEKDAYS[start_ist.weekday()]
         windows = avail["weekly_schedule"].get(wd, [])
         slot_start_min = start_ist.hour * 60 + start_ist.minute
@@ -304,7 +430,13 @@ def build_bookings_router(db_getter: Callable[[], Any]) -> APIRouter:
         if not inside_window:
             raise HTTPException(status_code=400, detail="Slot is outside therapist availability window")
 
-        if await _slot_conflicts(db, payload.therapist_id, start_utc, int(payload.duration_min)):
+        if await _slot_conflicts(
+            db,
+            payload.therapist_id,
+            start_utc,
+            int(payload.duration_min),
+            buffer_min=int(avail.get("buffer_between_sessions_min", 0)),
+        ):
             raise HTTPException(status_code=409, detail="Slot just got taken. Please pick another.")
 
         booking_id = str(uuid.uuid4())

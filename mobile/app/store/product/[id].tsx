@@ -1,5 +1,5 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { ActivityIndicator, Dimensions, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -12,6 +12,54 @@ import { tones, colors, spacing, font, radius, shadow } from '@/src/theme';
 function fullImageUrl(u?: string | null) {
   if (!u) return undefined;
   return u.startsWith('http') ? u : `${API_BASE}${u}`;
+}
+
+function ProductGallery({ product }: { product: StoreProduct }) {
+  const width = Dimensions.get('window').width - 48; // account for lg padding
+  const imgs = useMemo(() => {
+    const arr = (product.image_urls && product.image_urls.length > 0)
+      ? product.image_urls
+      : product.thumbnail_image_url ? [product.thumbnail_image_url] : [];
+    return arr;
+  }, [product.image_urls, product.thumbnail_image_url]);
+  const [idx, setIdx] = useState(0);
+
+  if (imgs.length === 0) {
+    return (
+      <View style={styles.galleryWrap} testID="product-gallery">
+        <View style={[styles.gallerySlide, { width }]}>
+          <Text style={styles.galleryEmoji}>{product.emoji || '📦'}</Text>
+        </View>
+      </View>
+    );
+  }
+
+  return (
+    <View style={styles.galleryWrap} testID="product-gallery">
+      <ScrollView
+        horizontal
+        pagingEnabled
+        showsHorizontalScrollIndicator={false}
+        onMomentumScrollEnd={(e) => {
+          const i = Math.round(e.nativeEvent.contentOffset.x / width);
+          setIdx(i);
+        }}
+      >
+        {imgs.map((u, i) => (
+          <View key={`${u}-${i}`} style={[styles.gallerySlide, { width }]}>
+            <Image source={{ uri: fullImageUrl(u) }} style={styles.gallerySlideImg} />
+          </View>
+        ))}
+      </ScrollView>
+      {imgs.length > 1 ? (
+        <View style={styles.dotsRow} testID="product-gallery-dots">
+          {imgs.map((_, i) => (
+            <View key={i} style={[styles.dot, i === idx && styles.dotActive]} />
+          ))}
+        </View>
+      ) : null}
+    </View>
+  );
 }
 
 export default function ProductDetailScreen() {
@@ -62,13 +110,7 @@ export default function ProductDetailScreen() {
           <Text style={styles.err}>{error ?? 'Product not found.'}</Text>
         ) : (
           <>
-            <View style={styles.heroCard}>
-              {product.thumbnail_image_url ? (
-                <Image source={{ uri: fullImageUrl(product.thumbnail_image_url) }} style={styles.heroImg} />
-              ) : (
-                <Text style={styles.heroEmoji}>{product.emoji || '📦'}</Text>
-              )}
-            </View>
+            <ProductGallery product={product} />
 
             <Text style={styles.title}>{product.title}</Text>
             <Text style={styles.price}>{product.price_display}</Text>
@@ -94,19 +136,30 @@ const styles = StyleSheet.create({
   backBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, marginBottom: spacing.sm },
   backText: { fontFamily: font.semibold, fontSize: 14, color: colors.ink },
   err: { fontFamily: font.semibold, fontSize: 13, color: '#B04747', marginTop: 20 },
-  heroCard: {
-    height: 240,
+  galleryWrap: {
     borderRadius: radius.xl,
-    backgroundColor: tones.butter.base,
+    overflow: 'hidden',
     borderWidth: 1,
     borderColor: tones.butter.deep,
-    alignItems: 'center',
-    justifyContent: 'center',
-    overflow: 'hidden',
     ...shadow.card,
   },
-  heroEmoji: { fontSize: 96 },
-  heroImg: { width: '100%', height: '100%' },
+  gallerySlide: {
+    height: 240,
+    backgroundColor: tones.butter.base,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  gallerySlideImg: { width: '100%', height: '100%' },
+  galleryEmoji: { fontSize: 96 },
+  dotsRow: {
+    position: 'absolute', bottom: 8, left: 0, right: 0,
+    flexDirection: 'row', justifyContent: 'center', gap: 4,
+  },
+  dot: {
+    width: 6, height: 6, borderRadius: 3,
+    backgroundColor: 'rgba(255,255,255,0.6)',
+  },
+  dotActive: { backgroundColor: '#FFFFFF', width: 16 },
   title: { fontFamily: font.extrabold, fontSize: 24, color: colors.ink, marginTop: spacing.lg },
   price: { fontFamily: font.extrabold, fontSize: 26, color: colors.ink, marginTop: 6 },
   desc: { fontFamily: font.regular, fontSize: 15, lineHeight: 22, color: colors.ink, opacity: 0.8, marginTop: spacing.md },

@@ -1,14 +1,15 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
-  ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView,
+  ActivityIndicator, Alert, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView,
   StyleSheet, Switch, Text, TextInput, View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import * as ImagePicker from 'expo-image-picker';
 
 import PastelButton from '@/components/PastelButton';
-import { api, SpecialistInput } from '@/src/api';
+import { api, API_BASE, SpecialistInput } from '@/src/api';
 import { useAuth } from '@/src/auth';
 import { tones, colors, spacing, font, radius, shadow } from '@/src/theme';
 
@@ -20,6 +21,11 @@ function parseExperienceYears(s?: string): number {
   if (!s) return 0;
   const m = /(\d+)/.exec(s);
   return m ? parseInt(m[1], 10) : 0;
+}
+
+function fullImageUrl(u?: string | null) {
+  if (!u) return undefined;
+  return u.startsWith('http') ? u : `${API_BASE}${u}`;
 }
 
 export default function EditSpecialistScreen() {
@@ -37,6 +43,8 @@ export default function EditSpecialistScreen() {
   const [specialities, setSpecialities] = useState('');
   const [shortBio, setShortBio] = useState('');
   const [emoji, setEmoji] = useState('🌸');
+  const [photoUrl, setPhotoUrl] = useState<string | null>(null);
+  const [uploading, setUploading] = useState(false);
   const [isActive, setIsActive] = useState(true);
 
   const [loading, setLoading] = useState(!isNew);
@@ -56,6 +64,7 @@ export default function EditSpecialistScreen() {
         setSpecialities((t.specialities || []).join(', '));
         setShortBio(t.bio || '');
         setEmoji(t.emoji_avatar || '🌸');
+        setPhotoUrl(t.photo_url || null);
         setIsActive(t.is_active !== false);
       } catch (e: any) {
         setError(e?.message ?? 'Could not load specialist.');
@@ -81,6 +90,7 @@ export default function EditSpecialistScreen() {
         specialities: parseCsv(specialities),
         short_bio: shortBio.trim(),
         emoji: emoji.trim() || '🌸',
+        photo_url: photoUrl,
         is_active: isActive,
       };
       if (isNew) {
@@ -94,7 +104,39 @@ export default function EditSpecialistScreen() {
     } finally {
       setSaving(false);
     }
-  }, [emoji, fullName, isActive, isNew, languages, router, shortBio, specialistId, specialities, titleRole, yearsExperience]);
+  }, [emoji, fullName, isActive, isNew, languages, photoUrl, router, shortBio, specialistId, specialities, titleRole, yearsExperience]);
+
+  const pickPhoto = useCallback(async () => {
+    try {
+      const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!perm.granted) {
+        Alert.alert('Permission needed', 'Please allow photo access to upload a profile photo.');
+        return;
+      }
+      const picked = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        quality: 0.85,
+        allowsEditing: true,
+        aspect: [1, 1],
+      });
+      if (picked.canceled || !picked.assets?.length) return;
+      const asset = picked.assets[0];
+      setUploading(true);
+      const formData = new FormData();
+      // @ts-ignore - React Native FormData shape
+      formData.append('file', {
+        uri: asset.uri,
+        name: asset.fileName ?? `photo-${Date.now()}.jpg`,
+        type: asset.mimeType || 'image/jpeg',
+      });
+      const res = await api.storeAdminUploadImage(formData);
+      setPhotoUrl(res.image_url);
+    } catch (e: any) {
+      Alert.alert('Upload failed', e?.message ?? 'Try again');
+    } finally {
+      setUploading(false);
+    }
+  }, []);
 
   if (!hydrated) return null;
   const isOwnerAdmin = (user?.email || '').toLowerCase() === 'deepthi@lushemindsapp.com';
@@ -146,6 +188,36 @@ export default function EditSpecialistScreen() {
               <Text style={styles.label}>Emoji avatar</Text>
               <TextInput testID="edit-emoji" value={emoji} onChangeText={setEmoji} placeholder="🌸" placeholderTextColor={colors.mist} style={[styles.input, { maxWidth: 100 }]} />
 
+              <Text style={styles.label}>Profile photo</Text>
+              <View style={styles.photoRow}>
+                <View style={styles.photoBox}>
+                  {photoUrl ? (
+                    <Image source={{ uri: fullImageUrl(photoUrl) }} style={styles.photoImg} />
+                  ) : (
+                    <Text style={{ fontSize: 32 }}>{emoji || '🌸'}</Text>
+                  )}
+                </View>
+                <Pressable
+                  testID="edit-pick-photo"
+                  onPress={pickPhoto}
+                  disabled={uploading}
+                  style={[styles.uploadBtn, uploading && { opacity: 0.6 }]}
+                >
+                  <Ionicons name="cloud-upload-outline" size={14} color={colors.ink} />
+                  <Text style={styles.uploadText}>{uploading ? 'Uploading…' : photoUrl ? 'Replace' : 'Upload'}</Text>
+                </Pressable>
+                {photoUrl ? (
+                  <Pressable
+                    testID="edit-clear-photo"
+                    onPress={() => setPhotoUrl(null)}
+                    style={[styles.uploadBtn, { backgroundColor: '#FDECEC', borderColor: '#F0BFBF' }]}
+                  >
+                    <Ionicons name="close" size={14} color="#B04747" />
+                    <Text style={[styles.uploadText, { color: '#B04747' }]}>Remove</Text>
+                  </Pressable>
+                ) : null}
+              </View>
+
               <View style={styles.switchRow}>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.switchLabel}>Active</Text>
@@ -195,4 +267,17 @@ const styles = StyleSheet.create({
   switchLabel: { fontFamily: font.bold, fontSize: 14, color: colors.ink },
   switchSub: { fontFamily: font.regular, fontSize: 12, color: colors.mist, marginTop: 2 },
   err: { marginTop: spacing.md, fontFamily: font.semibold, fontSize: 13, color: '#B04747' },
+  photoRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 4 },
+  photoBox: {
+    width: 72, height: 72, borderRadius: 36,
+    backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: tones.blush.border,
+    alignItems: 'center', justifyContent: 'center', overflow: 'hidden',
+  },
+  photoImg: { width: '100%', height: '100%' },
+  uploadBtn: {
+    flexDirection: 'row', alignItems: 'center', gap: 4,
+    paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999,
+    borderWidth: 1, borderColor: tones.blush.deep, backgroundColor: '#FFFFFF',
+  },
+  uploadText: { fontFamily: font.bold, fontSize: 11, color: colors.ink },
 });

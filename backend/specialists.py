@@ -37,6 +37,7 @@ class SpecialistIn(BaseModel):
     specialities: list[str] = Field(default_factory=list)
     short_bio: str = Field(default="", max_length=4000)
     emoji: Optional[str] = Field(default=None, max_length=10)
+    photo_url: Optional[str] = None
     is_active: bool = True
 
 
@@ -49,6 +50,7 @@ class SpecialistPatch(BaseModel):
     specialities: Optional[list[str]] = None
     short_bio: Optional[str] = Field(default=None, max_length=4000)
     emoji: Optional[str] = Field(default=None, max_length=10)
+    photo_url: Optional[str] = None
     is_active: Optional[bool] = None
 
 
@@ -70,6 +72,8 @@ def _to_doc_fields(payload: dict) -> dict:
         out["bio"] = payload["short_bio"]
     if "emoji" in payload:
         out["emoji_avatar"] = payload["emoji"] or "🌸"
+    if "photo_url" in payload:
+        out["photo_url"] = payload["photo_url"] or None
     if "is_active" in payload:
         out["is_active"] = payload["is_active"]
     return out

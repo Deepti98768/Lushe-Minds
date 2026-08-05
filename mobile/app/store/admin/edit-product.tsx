@@ -41,6 +41,7 @@ export default function EditProductScreen() {
   const [priceInr, setPriceInr] = useState('');
   const [emoji, setEmoji] = useState('');
   const [thumbnail, setThumbnail] = useState<string | null>(null);
+  const [imageUrls, setImageUrls] = useState<string[]>([]);
   const [digitalUrl, setDigitalUrl] = useState('');
   const [isActive, setIsActive] = useState(true);
 
@@ -61,6 +62,7 @@ export default function EditProductScreen() {
         setPriceInr(String(Math.round(p.price_paise / 100)));
         setEmoji(p.emoji || '');
         setThumbnail(p.thumbnail_image_url || null);
+        setImageUrls(p.image_urls || (p.thumbnail_image_url ? [p.thumbnail_image_url] : []));
         setDigitalUrl(p.digital_file_url);
         setIsActive(p.is_active);
       } catch (e: any) {
@@ -95,13 +97,23 @@ export default function EditProductScreen() {
         type: asset.mimeType || 'image/jpeg',
       });
       const res = await api.storeAdminUploadImage(formData);
-      setThumbnail(res.image_url);
+      // Add to the gallery; if this is the first upload, also set as thumbnail.
+      setImageUrls((prev) => {
+        const next = prev.length >= 5 ? prev : [...prev, res.image_url];
+        return next;
+      });
+      setThumbnail((cur) => cur || res.image_url);
     } catch (e: any) {
       Alert.alert('Upload failed', e?.message ?? 'Try again');
     } finally {
       setUploading(false);
     }
   }, []);
+
+  const removeImage = useCallback((url: string) => {
+    setImageUrls((prev) => prev.filter((u) => u !== url));
+    setThumbnail((cur) => (cur === url ? (imageUrls.filter((u) => u !== url)[0] || null) : cur));
+  }, [imageUrls]);
 
   const onSave = useCallback(async () => {
     const priceNumber = parseInt(priceInr, 10);
@@ -117,7 +129,8 @@ export default function EditProductScreen() {
         description: description.trim(),
         price_paise: priceNumber * 100,
         emoji: emoji.trim() || null,
-        thumbnail_image_url: thumbnail || null,
+        thumbnail_image_url: thumbnail || (imageUrls[0] ?? null),
+        image_urls: imageUrls,
         digital_file_url: digitalUrl.trim(),
         is_active: isActive,
       };
@@ -132,7 +145,7 @@ export default function EditProductScreen() {
     } finally {
       setSaving(false);
     }
-  }, [description, digitalUrl, emoji, isActive, isNew, priceInr, productId, router, thumbnail, title]);
+  }, [description, digitalUrl, emoji, imageUrls, isActive, isNew, priceInr, productId, router, thumbnail, title]);
 
   if (!hydrated) return null;
   const isOwnerAdmin = (user?.email || '').toLowerCase() === 'deepthi@lushemindsapp.com';
@@ -205,33 +218,40 @@ export default function EditProductScreen() {
                 style={[styles.input, { maxWidth: 100 }]}
               />
 
-              <Text style={styles.label}>Thumbnail image</Text>
-              <View style={styles.thumbRow}>
-                <View style={styles.thumbBox}>
-                  {thumbnail ? (
-                    <Image source={{ uri: fullImageUrl(thumbnail) }} style={styles.thumbImg} />
-                  ) : (
-                    <Text style={{ fontSize: 32 }}>{emoji || '📦'}</Text>
-                  )}
-                </View>
-                <Pressable
-                  testID="edit-pick-image"
-                  onPress={pickImage}
-                  disabled={uploading}
-                  style={[styles.uploadBtn, uploading && { opacity: 0.6 }]}
-                >
-                  <Ionicons name="cloud-upload-outline" size={14} color={colors.ink} />
-                  <Text style={styles.uploadText}>{uploading ? 'Uploading…' : thumbnail ? 'Replace' : 'Upload'}</Text>
-                </Pressable>
-                {thumbnail ? (
+              <Text style={styles.label}>Gallery images (up to 5) — first is the thumbnail</Text>
+              <View style={styles.galleryWrap}>
+                {imageUrls.map((u) => (
+                  <View key={u} style={styles.galleryItem} testID={`gallery-item-${u}`}>
+                    <Image source={{ uri: fullImageUrl(u) }} style={styles.galleryImg} />
+                    <Pressable
+                      testID={`gallery-remove-${u}`}
+                      onPress={() => removeImage(u)}
+                      style={styles.galleryRemove}
+                    >
+                      <Ionicons name="close" size={12} color="#B04747" />
+                    </Pressable>
+                    {u === (thumbnail || imageUrls[0]) ? (
+                      <View style={styles.galleryBadge}>
+                        <Text style={styles.galleryBadgeText}>Cover</Text>
+                      </View>
+                    ) : null}
+                  </View>
+                ))}
+                {imageUrls.length < 5 ? (
                   <Pressable
-                    testID="edit-clear-image"
-                    onPress={() => setThumbnail(null)}
-                    style={[styles.uploadBtn, { backgroundColor: '#FDECEC', borderColor: '#F0BFBF' }]}
+                    testID="edit-pick-image"
+                    onPress={pickImage}
+                    disabled={uploading}
+                    style={[styles.galleryAdd, uploading && { opacity: 0.6 }]}
                   >
-                    <Ionicons name="close" size={14} color="#B04747" />
-                    <Text style={[styles.uploadText, { color: '#B04747' }]}>Remove</Text>
+                    <Ionicons name="add" size={20} color={colors.ink} />
+                    <Text style={styles.galleryAddText}>{uploading ? '…' : 'Add'}</Text>
                   </Pressable>
+                ) : null}
+                {imageUrls.length === 0 && !uploading ? (
+                  <View style={styles.thumbBox}>
+                    <Text style={{ fontSize: 32 }}>{emoji || '📦'}</Text>
+                  </View>
                 ) : null}
               </View>
 
@@ -348,4 +368,29 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: '#B04747',
   },
+  galleryWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 },
+  galleryItem: {
+    width: 72, height: 72, borderRadius: 12, overflow: 'hidden',
+    borderWidth: 1, borderColor: tones.butter.border, backgroundColor: '#FFFFFF',
+    position: 'relative',
+  },
+  galleryImg: { width: '100%', height: '100%' },
+  galleryRemove: {
+    position: 'absolute', top: 2, right: 2, width: 20, height: 20, borderRadius: 10,
+    backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center',
+    borderWidth: 1, borderColor: '#F0BFBF',
+  },
+  galleryBadge: {
+    position: 'absolute', bottom: 2, left: 2,
+    backgroundColor: 'rgba(61,59,75,0.85)',
+    paddingHorizontal: 5, paddingVertical: 2, borderRadius: 4,
+  },
+  galleryBadgeText: { fontFamily: font.sansBold, fontSize: 8, color: '#FFFFFF', letterSpacing: 0.5 },
+  galleryAdd: {
+    width: 72, height: 72, borderRadius: 12,
+    borderWidth: 1, borderStyle: 'dashed', borderColor: tones.butter.deep,
+    backgroundColor: tones.butter.wash,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  galleryAddText: { fontFamily: font.bold, fontSize: 10, color: colors.ink, marginTop: 2 },
 });

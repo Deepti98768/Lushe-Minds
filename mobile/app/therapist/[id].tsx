@@ -105,7 +105,7 @@ export default function TherapistDetailScreen() {
 
         {/* Profile card */}
         <PastelCard tone="blush" padding="lg" style={{ marginTop: spacing.md, alignItems: 'center' }}>
-          <EmojiAvatar emoji={therapist.emoji_avatar} tone="blush" size={104} />
+          <EmojiAvatar emoji={therapist.emoji_avatar} tone="blush" size={104} photoUrl={therapist.photo_url} />
           <Text style={styles.name} testID="therapist-name">
             {therapist.name}
           </Text>

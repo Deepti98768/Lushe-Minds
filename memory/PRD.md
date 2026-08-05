@@ -1,33 +1,31 @@
 # LUSHE MINDS — Product Requirements Document
 
-## Current status (Feb 2026 — MVP build complete)
+## Current status (Aug 2026 — Phase 8 Razorpay Test Mode LIVE)
 
 **What's live end-to-end** (all working, cross-platform on native + preview web):
-- Phase 0 — Pastel color-therapy design system, verticals + services + therapists seed, read-only content APIs, welcome + service + therapist screens.
-- Phase 1 — Email + phone (mocked OTP `000000`) + dev Google sign-in; JWT auth; guest mode with `x-guest-id`; profile edit; therapist accounts pre-provisioned.
-- Phase 2 — Booking backend (availability slots, pricing matrix, Razorpay DEV mode) + full mobile booking flow (select service → duration+mode → date+slot → review → payment → success) + `My Bookings` history (Upcoming / Past / Cancelled) with Reschedule + Cancel.
-- Phase 3 — Chat backend + mobile UI: WebSocket real-time messaging, session-window enforcement (`scheduled-5min` → `scheduled+duration+15min`), image sharing, read receipts, typing indicator, auto-reconnect.
-- Phase 4 — Voice + video calls via Jitsi Meet WebView (mobile) / iframe (web preview). Voice mode = audio-only; video = full camera. Session URL generated server-side; window rules mirror chat.
-- Phase 5 — Reviews & ratings (star + text, one per booking, editable 7 days). Public rating summary aggregated per therapist and inlined on `/api/therapists` + surfaced as `⭐ 4.8` chips. Therapist dashboard `Decline` flow with reason picker + auto-full-refund + chat-thread auto-close.
-- Self-Care library — mood tracker, gratitude journal, kindness journey, daily nuggets.
+- Phase 0 — Pastel color-therapy design system + Playfair Display serif typography (Nunito kept for small UI where serif is awkward).
+- Phase 1 — Email + phone (mocked OTP `000000`) + dev Google sign-in; JWT auth; guest mode.
+- Phase 2 — Booking backend (availability slots with buffer + blackout dates, pricing matrix, Razorpay TEST mode wired) + full mobile booking flow.
+- Phase 3 — Chat backend + mobile UI: WebSocket real-time messaging, image sharing, read receipts, typing indicator.
+- Phase 4 — Voice + video calls via Jitsi Meet WebView / iframe.
+- Phase 5 — Reviews & ratings (star + text, one per booking).
+- Phase 6 — LM Store (digital products MVP) with multi-image gallery upload (up to 5 images) + Deepthi-only admin, LM Plus subscription tier (₹399/mo, 20% off consults, 10% off store).
+- Phase 7 (this batch) — Marquee ticker on Home, Home layout restore (parenting insight back in), legal pages (Privacy, T&C, Refund) served from DB with Deepthi-only admin editor, therapist calendar/availability admin (weekly template + blackout dates + session buffer), specialist profile photo upload.
+- Phase 8 (this batch) — **Razorpay Test Mode LIVE** (`rzp_test_TMFchPoqvS5eYg`). Booking, LM Store, and LM Plus checkout all go through real Razorpay Standard Checkout on the web preview.
 
-**Still in DEV MODE** (each auto-flips to LIVE the moment its env var is set — see `/app/GETTING_STARTED_KEYS.md`):
-- **Razorpay payments** — fake `order_dev_*` orders + magic-success signature `dev_success`. Flip via `RAZORPAY_KEY_ID` + `RAZORPAY_KEY_SECRET` in `/app/backend/.env`.
-- **Phone OTP** — magic `000000` always succeeds. Flip by wiring MSG91 (Section 3 of the launch kit) — small ~1h developer task at `/app/backend/auth.py::send_otp_sms()`.
-- **Google Sign-In** — `POST /api/auth/dev/google` accepts any email. Flip via `GOOGLE_CLIENT_ID` in `/app/backend/.env`.
+**Still in DEV MODE** (auto-flips to LIVE the moment its env var is set):
+- **Phone OTP** — magic `000000` always succeeds. Flip via MSG91 keys.
+- **Google Sign-In** — `POST /api/auth/dev/google` accepts any email. Flip via `GOOGLE_CLIENT_ID`.
+- **Razorpay on native Expo Go** — currently only the web preview drives the real checkout widget. Native path shows a friendly "use web preview" message until a WebView-based Razorpay flow ships.
 
 **Production-ready as-is** (no keys needed):
-- Voice/video calls via Jitsi Meet public server (`meet.jit.si`) — free, no signup.
-- MongoDB, JWT auth, WebSockets, chat + image uploads, reviews, ratings, self-care library.
+- Voice/video calls via Jitsi Meet public server (`meet.jit.si`).
+- MongoDB, JWT auth, WebSockets, chat + image uploads, reviews, self-care library, legal pages.
 
-**Deferred to future updates** (not blocking launch):
-- Push notifications (session start, new chat, new review) — needs Expo push tokens + FCM/APNs setup.
-- Therapist responses to client reviews.
-- Admin moderation panel for reviews.
-- In-app `Change Password` screen (workaround: Appendix A of the launch kit).
-- Razorpay refund API call (currently only flags refund_amount_paise in DB — see Section 2.7 of the launch kit).
-- Presence detection during Jitsi calls (auto-hide `Waiting for peer` chip when peer joins — needs Jitsi IFrame API).
-- User account deletion endpoint (DPDP Act compliance).
+**Deferred to future updates**:
+- Native Razorpay checkout via WebView modal (Expo Go).
+- Push notifications, MSG91 SMS wiring (key already in `.env` as a commented line, ready to activate).
+- Admin moderation panel for reviews, account deletion endpoint (DPDP compliance).
 
 **Publish prep done in Phase 6**:
 - `app.json` branding: `name: "LUSHE MINDS"`, `slug: lushe-minds`, `scheme: lusheminds`, bundle ID/package `com.lusheminds.app`, `primaryColor: "#F7CAC9"` (blush deep), splash + adaptive-icon background switched to cream `#FFF5E1` for warmth.

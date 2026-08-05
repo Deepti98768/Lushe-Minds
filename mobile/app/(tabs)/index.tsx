@@ -27,6 +27,7 @@ import EmotionalCardOfDay from '@/components/EmotionalCardOfDay';
 import WeeklyMoodChart from '@/components/WeeklyMoodChart';
 import StoreCarouselBanner from '@/components/StoreCarouselBanner';
 import LmPlusHomePill from '@/components/LmPlusHomePill';
+import MarqueeTicker from '@/components/home/MarqueeTicker';
 import { tones, Tone, colors, spacing, font, radius, shadow } from '@/src/theme';
 import { api, DailyContent, DailyItemType, MoodKey, ReactionKind } from '@/src/api';
 import { useAuth } from '@/src/auth';
@@ -415,6 +416,9 @@ function ClientHome() {
             Nurturing Minds, Strengthening Human Connections
           </Text>
 
+          {/* Marquee ticker — soft rotating affirmations */}
+          <MarqueeTicker />
+
           {/* Name prompt (only if no name, not dismissed, and not signed in) */}
           {showNamePrompt && !signedIn ? (
             <View style={styles.nameCard} testID="name-prompt">
@@ -460,27 +464,7 @@ function ClientHome() {
             </View>
           ) : null}
 
-          {/* ------------------ 1. LM Store carousel banner ------------------ */}
-          <StoreCarouselBanner />
-
-          {/* ------------------ 2. Upcoming session (signed-in clients) ------------------ */}
-          <UpcomingBookingCard pulseNonce={pulseNonce} />
-
-          {/* ------------------ 3. Today's parenting insight ------------------ */}
-          <View style={{ marginTop: spacing.md }} onLayout={(e) => setDailyCardY(e.nativeEvent.layout.y)}>
-            <DailyBadge
-              tone="mint"
-              eyebrow="TODAY'S PARENTING INSIGHT"
-              body={daily?.parenting_insight}
-              itemType="parenting_insight"
-              dateKey={dateKey}
-              deviceId={deviceId}
-              pulseNonce={pulseNonce}
-              testID="daily-parenting"
-            />
-          </View>
-
-          {/* ------------------ 3. Mood Card ------------------ */}
+          {/* ------------------ 1. Mood Card ------------------ */}
           <View style={styles.moodCard} testID="mood-tracker">
             {/* Greeting header */}
             <View style={styles.greetingRow}>
@@ -678,10 +662,30 @@ function ClientHome() {
           {/* ------------------ 4. Weekly Mood Chart ------------------ */}
           <WeeklyMoodChart deviceId={deviceId} refreshNonce={pulseNonce} />
 
-          {/* ------------------ 5. Emotional card of the day ------------------ */}
+          {/* ------------------ 5. LM Store carousel banner ------------------ */}
+          <StoreCarouselBanner />
+
+          {/* ------------------ 6. Emotional card of the day ------------------ */}
           <EmotionalCardOfDay />
 
-          {/* ------------------ 6. Remaining daily wellness cards ------------------ */}
+          {/* ------------------ 7. Today's parenting insight ------------------ */}
+          <View style={{ marginTop: spacing.md }} onLayout={(e) => setDailyCardY(e.nativeEvent.layout.y)}>
+            <DailyBadge
+              tone="mint"
+              eyebrow="TODAY'S PARENTING INSIGHT"
+              body={daily?.parenting_insight}
+              itemType="parenting_insight"
+              dateKey={dateKey}
+              deviceId={deviceId}
+              pulseNonce={pulseNonce}
+              testID="daily-parenting"
+            />
+          </View>
+
+          {/* ------------------ 8. Upcoming session (signed-in clients) ------------------ */}
+          <UpcomingBookingCard pulseNonce={pulseNonce} />
+
+          {/* ------------------ 9. Remaining daily wellness cards ------------------ */}
           <View>
             <DailyBadge
               tone="lavender"

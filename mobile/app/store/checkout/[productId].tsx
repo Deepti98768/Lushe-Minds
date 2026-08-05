@@ -6,7 +6,9 @@ import { Ionicons } from '@expo/vector-icons';
 
 import PastelButton from '@/components/PastelButton';
 import { api, StoreProduct } from '@/src/api';
+import { useAuth } from '@/src/auth';
 import { formatInrFromPaise } from '@/src/bookingUtils';
+import { openRazorpayCheckout, isRazorpayWebSupported } from '@/src/razorpay';
 import { tones, colors, spacing, font, radius, shadow } from '@/src/theme';
 
 function generateDevPaymentId(): string {
@@ -17,6 +19,7 @@ function generateDevPaymentId(): string {
 export default function CheckoutScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const { user: authUser } = useAuth();
   const { productId } = useLocalSearchParams<{ productId: string }>();
   const [product, setProduct] = useState<StoreProduct | null>(null);
   const [loadingProduct, setLoadingProduct] = useState(true);
@@ -42,18 +45,39 @@ export default function CheckoutScreen() {
     try {
       const created = await api.storeCreateOrder(productId);
       const rzp = created.razorpay;
-      const verified = await api.storeVerifyOrder(created.order.id, {
-        razorpay_order_id: rzp.order_id,
-        razorpay_payment_id: generateDevPaymentId(),
-        razorpay_signature: 'dev_success',
-      });
+      let paymentPayload: { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string };
+      if (rzp.is_dev_mode) {
+        paymentPayload = {
+          razorpay_order_id: rzp.order_id,
+          razorpay_payment_id: generateDevPaymentId(),
+          razorpay_signature: 'dev_success',
+        };
+      } else if (isRazorpayWebSupported()) {
+        paymentPayload = await openRazorpayCheckout({
+          keyId: rzp.key_id,
+          orderId: rzp.order_id,
+          amountPaise: rzp.amount_paise,
+          currency: rzp.currency,
+          name: 'LUSHE MINDS · LM Store',
+          description: product?.title,
+          prefill: {
+            name: [authUser?.first_name, authUser?.last_name].filter(Boolean).join(' '),
+            email: authUser?.email || undefined,
+            contact: authUser?.phone || undefined,
+          },
+          themeColor: '#F5DE84',
+        });
+      } else {
+        throw new Error('Real Razorpay checkout on native Expo Go is coming next. Please use the web preview to pay in test mode.');
+      }
+      const verified = await api.storeVerifyOrder(created.order.id, paymentPayload);
       router.replace(`/store/success/${verified.order.id}` as any);
     } catch (e: any) {
       setError(e?.message ?? 'Payment could not be completed.');
     } finally {
       setProcessing(false);
     }
-  }, [productId, router]);
+  }, [authUser, product, productId, router]);
 
   const discountPaise = product && product.price_paise > 0 ? undefined : 0; // placeholder — real values in order response
 
@@ -94,7 +118,7 @@ export default function CheckoutScreen() {
             </View>
 
             <View style={styles.devChip} testID="checkout-dev-chip">
-              <Text style={styles.devChipText}>🛠️  DEV MODE — no real payment will be charged</Text>
+              <Text style={styles.devChipText}>🔐  Razorpay Test Mode · use test card 4111 1111 1111 1111</Text>
             </View>
 
             {error ? (

@@ -90,6 +90,7 @@ export type Therapist = {
   specialities: string[];
   bio: string;
   emoji_avatar: string;
+  photo_url?: string | null;
   tone: string;
   order: number;
   is_active?: boolean;
@@ -276,6 +277,29 @@ export const api = {
   specialistUpdate: (id: string, payload: Partial<SpecialistInput>) =>
     patchJson<{ specialist: Therapist }>(`/specialists/${id}`, payload),
   specialistDelete: (id: string) => deleteJson<{ ok: boolean }>(`/specialists/${id}`),
+
+  // ---------- Legal pages ----------
+  legalGet: (key: string) => request<LegalDoc>(`/legal/${key}`),
+  legalPut: (key: string, body: { title: string; content: string }) =>
+    request<LegalDoc>(`/legal/${key}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    }),
+
+  // ---------- Availability (admin) ----------
+  availabilityConfig: (therapistId: string) =>
+    request<AvailabilityConfig>(`/therapists/${therapistId}/availability-config`),
+  availabilityPut: (therapistId: string, body: Partial<AvailabilityConfig>) =>
+    request<{ availability: AvailabilityConfig }>(`/therapists/${therapistId}/availability`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    }),
+  availableSlots: (therapistId: string, date: string, durationMin: number = 30) =>
+    request<AvailabilityResponse>(
+      `/therapists/${therapistId}/available-slots?date=${encodeURIComponent(date)}&duration_min=${durationMin}`,
+    ),
 
   // ---------- Chat ----------
   chatThread: (bookingId: string) =>
@@ -567,6 +591,7 @@ export type StoreProduct = {
   price_display: string;
   emoji?: string | null;
   thumbnail_image_url?: string | null;
+  image_urls?: string[] | null;
   digital_file_url: string;
   is_active: boolean;
   created_at_iso: string;
@@ -580,6 +605,7 @@ export type StoreProductInput = {
   price_paise: number;
   emoji?: string | null;
   thumbnail_image_url?: string | null;
+  image_urls?: string[] | null;
   digital_file_url: string;
   is_active?: boolean;
 };
@@ -619,5 +645,31 @@ export type SpecialistInput = {
   specialities?: string[];
   short_bio?: string;
   emoji?: string | null;
+  photo_url?: string | null;
   is_active?: boolean;
+};
+
+// ---------- Legal pages ----------
+export type LegalKey = 'privacy' | 'terms' | 'refund';
+export type LegalDoc = {
+  key: LegalKey | string;
+  title: string;
+  content: string;
+  updated_at: string;
+};
+
+// ---------- Availability admin ----------
+export type WeeklyRange = { start: string; end: string };
+export type WeeklySchedule = {
+  mon: WeeklyRange[]; tue: WeeklyRange[]; wed: WeeklyRange[];
+  thu: WeeklyRange[]; fri: WeeklyRange[]; sat: WeeklyRange[]; sun: WeeklyRange[];
+};
+export type AvailabilityConfig = {
+  therapist_id: string;
+  timezone: string;
+  weekly_schedule: WeeklySchedule;
+  slot_granularity_min: number;
+  buffer_between_sessions_min: number;
+  blackout_dates: string[];
+  is_active: boolean;
 };

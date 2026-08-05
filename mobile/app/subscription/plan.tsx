@@ -7,6 +7,7 @@ import { Ionicons } from '@expo/vector-icons';
 import PastelButton from '@/components/PastelButton';
 import { api, Subscription } from '@/src/api';
 import { useAuth } from '@/src/auth';
+import { openRazorpayCheckout, isRazorpayWebSupported } from '@/src/razorpay';
 import { tones, colors, spacing, font, radius, shadow } from '@/src/theme';
 
 const BENEFITS: { emoji: string; label: string }[] = [
@@ -18,7 +19,7 @@ const BENEFITS: { emoji: string; label: string }[] = [
 export default function SubscriptionPlanScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { signedIn, hydrated } = useAuth();
+  const { signedIn, hydrated, user: authUser } = useAuth();
   const [sub, setSub] = useState<Subscription | null>(null);
   const [loading, setLoading] = useState(true);
   const [processing, setProcessing] = useState(false);
@@ -55,12 +56,32 @@ export default function SubscriptionPlanScreen() {
     try {
       const order = await api.subscriptionCreateOrder();
       const rzp = order.razorpay;
-      // DEV mode: verify immediately (no real Razorpay checkout).
-      const r = await api.subscriptionVerify({
-        razorpay_order_id: rzp.order_id,
-        razorpay_payment_id: `pay_dev_${Date.now()}`,
-        razorpay_signature: 'dev_success',
-      });
+      let paymentPayload: { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string };
+      if (rzp.is_dev_mode) {
+        paymentPayload = {
+          razorpay_order_id: rzp.order_id,
+          razorpay_payment_id: `pay_dev_${Date.now()}`,
+          razorpay_signature: 'dev_success',
+        };
+      } else if (isRazorpayWebSupported()) {
+        paymentPayload = await openRazorpayCheckout({
+          keyId: rzp.key_id,
+          orderId: rzp.order_id,
+          amountPaise: rzp.amount_paise,
+          currency: rzp.currency,
+          name: 'LUSHE MINDS · LM PLUS',
+          description: 'LM PLUS monthly subscription',
+          prefill: {
+            name: [authUser?.first_name, authUser?.last_name].filter(Boolean).join(' '),
+            email: authUser?.email || undefined,
+            contact: authUser?.phone || undefined,
+          },
+          themeColor: '#B9A4CB',
+        });
+      } else {
+        throw new Error('Real Razorpay checkout on native Expo Go is coming next. Please use the web preview to pay in test mode.');
+      }
+      const r = await api.subscriptionVerify(paymentPayload);
       setSub(r.subscription);
       Alert.alert(
         'Welcome to LM PLUS ✨',
@@ -71,7 +92,7 @@ export default function SubscriptionPlanScreen() {
     } finally {
       setProcessing(false);
     }
-  }, [router, signedIn]);
+  }, [authUser, router, signedIn]);
 
   const isActive = !!sub?.is_active;
 

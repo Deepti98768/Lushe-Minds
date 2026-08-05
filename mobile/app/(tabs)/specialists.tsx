@@ -83,7 +83,7 @@ export default function SpecialistsScreen() {
               testID={`therapist-card-${item.id}`}
             >
               <View style={styles.row}>
-                <EmojiAvatar emoji={item.emoji_avatar} tone="blush" size={68} />
+                <EmojiAvatar emoji={item.emoji_avatar} tone="blush" size={68} photoUrl={item.photo_url} />
                 <View style={styles.flex}>
                   <Text style={styles.name}>{item.name}</Text>
                   <Text style={styles.title} numberOfLines={2}>

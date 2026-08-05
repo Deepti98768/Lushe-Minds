@@ -26,6 +26,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { api } from '@/src/api';
 import { clearSelection } from '@/src/bookingStore';
 import { formatInrFromPaise } from '@/src/bookingUtils';
+import { openRazorpayCheckout, isRazorpayWebSupported } from '@/src/razorpay';
+import { useAuth } from '@/src/auth';
 import { tones, colors, spacing, font, radius, shadow } from '@/src/theme';
 
 function generateDevPaymentId(): string {
@@ -39,6 +41,7 @@ function generateDevPaymentId(): string {
 export default function PaymentScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const { user: authUser } = useAuth();
   const { bookingId, orderId, amountPaise, isDev } = useLocalSearchParams<{
     bookingId: string;
     orderId: string;
@@ -70,15 +73,37 @@ export default function PaymentScreen() {
     setErr(null);
     try {
       if (isDevMode) {
-        // TODO(razorpay-real): Swap this branch for real Razorpay checkout in Phase 8.
+        // Dev-mode fallback (no keys configured): fake payment id + magic signature.
         const payment_id = generateDevPaymentId();
         await api.verifyPayment(bookingId, {
           razorpay_order_id: orderId,
           razorpay_payment_id: payment_id,
           razorpay_signature: 'dev_success',
         });
+      } else if (isRazorpayWebSupported()) {
+        // Real Razorpay Test Mode via the web checkout widget.
+        // Fetch the checkout key_id fresh from the booking record.
+        const r = await api.getBooking(bookingId);
+        const keyId = (r.booking as any).razorpay_key_id as string | undefined;
+        // Note: `key_id` isn't stored on the booking — pull from state via the
+        // original response. Use the public env key as a fallback.
+        const publicKey = process.env.EXPO_PUBLIC_RAZORPAY_KEY_ID || keyId || '';
+        const paymentResult = await openRazorpayCheckout({
+          keyId: publicKey || 'rzp_test_TMFchPoqvS5eYg',
+          orderId,
+          amountPaise: amt,
+          name: 'LUSHE MINDS',
+          description: 'LM Consult session',
+          prefill: {
+            name: [authUser?.first_name, authUser?.last_name].filter(Boolean).join(' '),
+            email: authUser?.email || undefined,
+            contact: authUser?.phone || undefined,
+          },
+          themeColor: '#F4BEC3',
+        });
+        await api.verifyPayment(bookingId, paymentResult);
       } else {
-        setErr('Real Razorpay checkout is not wired yet — Phase 8.');
+        setErr('Real Razorpay checkout on native Expo Go is coming next. Please use the web preview to pay in test mode.');
         setBusy(false);
         return;
       }
@@ -89,7 +114,7 @@ export default function PaymentScreen() {
     } finally {
       setBusy(false);
     }
-  }, [bookingId, orderId, isDevMode, router]);
+  }, [amt, authUser, bookingId, orderId, isDevMode, router]);
 
   return (
     <View style={{ flex: 1, backgroundColor: tones.peach.wash }}>
