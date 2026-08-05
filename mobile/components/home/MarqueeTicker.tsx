@@ -1,19 +1,13 @@
-import React, { useEffect, useMemo, useRef } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
 
 import { tones, colors, spacing, font, Tone } from '@/src/theme';
-
-const AFFIRMATIONS = [
-  'You are doing better than you think ✨',
-  'One breath at a time',
-  'Your feelings are valid',
-  'Small steps count',
-  'Rest is productive too',
-  'Nurture yourself gently 💫',
-];
+import { getTodaysQuote } from '@/constants/quotes';
 
 // Rotate the pastel accent per app-open so it always feels fresh.
 const TONE_POOL: Tone[] = ['blush', 'mint', 'lavender', 'sky', 'apricot', 'dustyLilac'];
+// Pixels per second for the crawl — slow, meditative pace.
+const PX_PER_SEC = 40;
 
 export default function MarqueeTicker() {
   const tone: Tone = useMemo(
@@ -22,32 +16,32 @@ export default function MarqueeTicker() {
   );
   const t = tones[tone];
 
-  // Build one long string separated by soft dots.
-  const line = AFFIRMATIONS.join('   ·   ') + '   ·   ';
-  // Duplicate so we can loop seamlessly.
-  const doubled = line + line;
+  // Today's quote — global (dayOfYear % 50). Repeat the quote enough times so
+  // the scrolling row is much wider than the screen and never runs out.
+  const quote = useMemo(() => getTodaysQuote(), []);
+  const line = useMemo(() => `${quote}   ·   `.repeat(6), [quote]);
 
   const anim = useRef(new Animated.Value(0)).current;
-  const textWidthRef = useRef(0);
+  const [halfWidth, setHalfWidth] = useState(0);
 
   useEffect(() => {
-    // start the loop once we know the width
-    const id = setInterval(() => {
-      if (textWidthRef.current > 0) {
-        clearInterval(id);
-        const distance = textWidthRef.current / 2; // one full copy
-        Animated.loop(
-          Animated.timing(anim, {
-            toValue: -distance,
-            duration: Math.max(12000, distance * 40),
-            easing: Easing.linear,
-            useNativeDriver: true,
-          }),
-        ).start();
-      }
-    }, 60);
-    return () => clearInterval(id);
-  }, [anim]);
+    if (halfWidth <= 0) return;
+    // Reset to 0 and animate to -halfWidth, then loop seamlessly. Because the
+    // two copies below are identical side-by-side, at -halfWidth we're at the
+    // exact same visual position as 0 — hence a perfectly continuous crawl.
+    anim.setValue(0);
+    const duration = Math.max(8000, (halfWidth / PX_PER_SEC) * 1000);
+    const loop = Animated.loop(
+      Animated.timing(anim, {
+        toValue: -halfWidth,
+        duration,
+        easing: Easing.linear,
+        useNativeDriver: true,
+      }),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [anim, halfWidth]);
 
   return (
     <View
@@ -59,17 +53,20 @@ export default function MarqueeTicker() {
     >
       <View style={styles.mask}>
         <Animated.View
-          style={{
-            flexDirection: 'row',
-            transform: [{ translateX: anim }],
-          }}
-          onLayout={(e) => {
-            textWidthRef.current = e.nativeEvent.layout.width;
-          }}
+          style={{ flexDirection: 'row', transform: [{ translateX: anim }] }}
         >
-          <Text style={[styles.text, { color: colors.ink }]} numberOfLines={1}>
-            {doubled}
-          </Text>
+          {/* Copy A — measure its width to know one "loop distance" */}
+          <View onLayout={(e) => setHalfWidth(e.nativeEvent.layout.width)}>
+            <Text style={[styles.text, { color: colors.ink }]} numberOfLines={1}>
+              {line}
+            </Text>
+          </View>
+          {/* Copy B — identical, sits immediately after A for seamless wrap */}
+          <View>
+            <Text style={[styles.text, { color: colors.ink }]} numberOfLines={1}>
+              {line}
+            </Text>
+          </View>
         </Animated.View>
       </View>
       {/* Fade edges — subtle */}
@@ -95,12 +92,6 @@ const styles = StyleSheet.create({
     lineHeight: 16,
     paddingHorizontal: spacing.md,
   },
-  edgeLeft: {
-    position: 'absolute',
-    left: 0, top: 0, bottom: 0, width: 16, opacity: 0.6,
-  },
-  edgeRight: {
-    position: 'absolute',
-    right: 0, top: 0, bottom: 0, width: 16, opacity: 0.6,
-  },
+  edgeLeft: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 16, opacity: 0.6 },
+  edgeRight: { position: 'absolute', right: 0, top: 0, bottom: 0, width: 16, opacity: 0.6 },
 });

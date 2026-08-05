@@ -398,6 +398,9 @@ export default function ProfileScreen() {
             </Pressable>
           ) : null}
 
+          {/* V1 launch: LM Consult + Availability admin hidden (Consult tab is off).
+              Un-comment when Consult is re-enabled in V2.
+
           {isOwnerAdmin ? (
             <Pressable
               testID="profile-consult-admin"
@@ -445,6 +448,7 @@ export default function ProfileScreen() {
               <Ionicons name="chevron-forward" size={18} color={colors.ink} />
             </Pressable>
           ) : null}
+          */}
 
           {isOwnerAdmin ? (
             <Pressable

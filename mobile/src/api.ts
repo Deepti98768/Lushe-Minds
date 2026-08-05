@@ -301,6 +301,43 @@ export const api = {
       `/therapists/${therapistId}/available-slots?date=${encodeURIComponent(date)}&duration_min=${durationMin}`,
     ),
 
+  // ---------- Forum ----------
+  forumList: (category?: string, sort: 'recent' | 'popular' = 'recent') => {
+    const params = new URLSearchParams({ sort });
+    if (category) params.set('category', category);
+    return request<{ posts: ForumPost[] }>(`/forum/posts?${params.toString()}`);
+  },
+  forumGet: (postId: string) =>
+    request<{ post: ForumPost; replies: ForumReply[] }>(`/forum/posts/${postId}`),
+  forumCreatePost: (body: {
+    title: string;
+    body: string;
+    category: string;
+    is_anonymous: boolean;
+    child_age?: number | null;
+    voice_url?: string | null;
+  }) =>
+    request<{ post: ForumPost }>(`/forum/posts`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    }),
+  forumCreateReply: (postId: string, body: {
+    body: string;
+    is_anonymous: boolean;
+    child_age?: number | null;
+    voice_url?: string | null;
+  }) =>
+    request<{ reply: ForumReply }>(`/forum/posts/${postId}/replies`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    }),
+  forumDeletePost: (postId: string) =>
+    deleteJson<{ ok: boolean }>(`/forum/posts/${postId}`),
+  forumDeleteReply: (replyId: string) =>
+    deleteJson<{ ok: boolean }>(`/forum/replies/${replyId}`),
+
   // ---------- Chat ----------
   chatThread: (bookingId: string) =>
     request<ChatThreadResponse>(`/chat/${bookingId}/thread`),
@@ -657,6 +694,48 @@ export type LegalDoc = {
   content: string;
   updated_at: string;
 };
+
+// ---------- Forum ----------
+export type ForumCategory =
+  | 'parenting' | 'self_care' | 'relationships' | 'kids_behavior' | 'general';
+
+export type ForumPost = {
+  id: string;
+  author_id: string;
+  author_display: string;
+  is_anonymous: boolean;
+  child_age?: number | null;
+  is_expert: boolean;
+  title: string;
+  body: string;
+  voice_url?: string | null;
+  category: ForumCategory | string;
+  created_at: string;
+  updated_at: string;
+  reply_count: number;
+  is_pinned: boolean;
+};
+
+export type ForumReply = {
+  id: string;
+  post_id: string;
+  author_id: string;
+  author_display: string;
+  is_anonymous: boolean;
+  child_age?: number | null;
+  is_expert: boolean;
+  body: string;
+  voice_url?: string | null;
+  created_at: string;
+};
+
+export const FORUM_CATEGORIES: { key: ForumCategory; label: string }[] = [
+  { key: 'parenting', label: 'Parenting' },
+  { key: 'self_care', label: 'Self-Care' },
+  { key: 'relationships', label: 'Relationships' },
+  { key: 'kids_behavior', label: 'Kids Behavior' },
+  { key: 'general', label: 'General' },
+];
 
 // ---------- Availability admin ----------
 export type WeeklyRange = { start: string; end: string };

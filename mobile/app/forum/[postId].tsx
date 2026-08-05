@@ -1,0 +1,338 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import {
+  ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView,
+  StyleSheet, Switch, Text, TextInput, View,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+
+import PastelButton from '@/components/PastelButton';
+import { api, ForumPost, ForumReply, FORUM_CATEGORIES } from '@/src/api';
+import { useAuth } from '@/src/auth';
+import { tones, colors, spacing, font, radius, shadow } from '@/src/theme';
+
+const OWNER_EMAIL = 'deepthi@lushemindsapp.com';
+
+function timeAgo(iso: string): string {
+  const t = new Date(iso).getTime();
+  const diff = (Date.now() - t) / 1000;
+  if (diff < 60) return 'just now';
+  if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
+  if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`;
+  const days = Math.floor(diff / 86400);
+  if (days < 30) return `${days}d ago`;
+  return new Date(iso).toLocaleDateString();
+}
+
+function categoryLabel(cat: string): string {
+  const m = FORUM_CATEGORIES.find((c) => c.key === cat);
+  return m ? m.label : 'General';
+}
+
+function ExpertBadge() {
+  return (
+    <View style={styles.expertChip} testID="expert-badge">
+      <Text style={styles.expertText}>✨ EXPERT</Text>
+    </View>
+  );
+}
+
+function AuthorLine({
+  display, isAnonymous, childAge, isExpert, createdAt,
+}: {
+  display: string; isAnonymous: boolean; childAge?: number | null; isExpert: boolean; createdAt: string;
+}) {
+  return (
+    <View style={styles.authorRow}>
+      <View style={styles.authorInner}>
+        <Text style={[styles.authorName, isExpert && { color: '#7C5A00' }]}>
+          {isAnonymous ? '🎭 ' : ''}{display}
+        </Text>
+        {isExpert ? <ExpertBadge /> : null}
+        {isAnonymous && childAge != null ? (
+          <View style={styles.ageChip}>
+            <Text style={styles.ageText}>child · {childAge}y</Text>
+          </View>
+        ) : null}
+      </View>
+      <Text style={styles.timeText}>{timeAgo(createdAt)}</Text>
+    </View>
+  );
+}
+
+export default function ForumPostDetailScreen() {
+  const insets = useSafeAreaInsets();
+  const router = useRouter();
+  const { user, signedIn, hydrated } = useAuth();
+  const { postId: rawId } = useLocalSearchParams<{ postId: string }>();
+  const postId = typeof rawId === 'string' ? rawId : '';
+
+  const [post, setPost] = useState<ForumPost | null>(null);
+  const [replies, setReplies] = useState<ForumReply[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [replyText, setReplyText] = useState('');
+  const [replyAnon, setReplyAnon] = useState(false);
+  const [replyChildAge, setReplyChildAge] = useState('');
+  const [posting, setPosting] = useState(false);
+
+  const load = useCallback(async () => {
+    if (!postId) return;
+    setLoading(true);
+    try {
+      const r = await api.forumGet(postId);
+      setPost(r.post);
+      setReplies(r.replies);
+      setError(null);
+    } catch (e: any) {
+      setError(e?.message ?? 'Could not load this post.');
+    } finally {
+      setLoading(false);
+    }
+  }, [postId]);
+
+  useEffect(() => { load(); }, [load]);
+
+  const onSubmitReply = useCallback(async () => {
+    if (!signedIn) {
+      Alert.alert('Sign in required', 'Please sign in to reply.', [
+        { text: 'Cancel' }, { text: 'Sign in', onPress: () => router.push('/auth/signin' as any) },
+      ]);
+      return;
+    }
+    if (!replyText.trim()) return;
+    setPosting(true);
+    try {
+      const age = replyChildAge ? parseInt(replyChildAge, 10) : null;
+      await api.forumCreateReply(postId, {
+        body: replyText.trim(),
+        is_anonymous: replyAnon,
+        child_age: age && !Number.isNaN(age) ? age : null,
+      });
+      setReplyText('');
+      setReplyAnon(false);
+      setReplyChildAge('');
+      await load();
+    } catch (e: any) {
+      Alert.alert('Reply failed', e?.message ?? 'Please try again.');
+    } finally {
+      setPosting(false);
+    }
+  }, [load, postId, replyAnon, replyChildAge, replyText, router, signedIn]);
+
+  const onDeletePost = useCallback(async () => {
+    if (!post) return;
+    Alert.alert('Delete post?', 'This cannot be undone.', [
+      { text: 'Cancel' },
+      { text: 'Delete', style: 'destructive', onPress: async () => {
+          try {
+            await api.forumDeletePost(post.id);
+            router.back();
+          } catch (e: any) {
+            Alert.alert('Delete failed', e?.message ?? 'Please try again.');
+          }
+        } },
+    ]);
+  }, [post, router]);
+
+  if (!hydrated) return null;
+  const isOwnerAdmin = (user?.email || '').toLowerCase() === OWNER_EMAIL;
+  const canDeletePost = post && (isOwnerAdmin || post.author_id === user?.id);
+
+  return (
+    <View style={[styles.container, { paddingTop: insets.top, backgroundColor: tones.sky.wash }]} testID="forum-post-detail">
+      <Stack.Screen options={{ title: 'Post' }} />
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
+        <ScrollView
+          contentContainerStyle={{ padding: spacing.lg, paddingBottom: 40 }}
+          keyboardShouldPersistTaps="handled"
+        >
+          <Pressable onPress={() => router.back()} style={styles.backBtn} hitSlop={8} testID="post-back">
+            <Ionicons name="chevron-back" size={20} color={colors.ink} />
+            <Text style={styles.backText}>Back to forum</Text>
+          </Pressable>
+
+          {loading || !post ? (
+            <ActivityIndicator color={colors.mist} style={{ marginTop: 40 }} />
+          ) : error ? (
+            <Text style={styles.err}>{error}</Text>
+          ) : (
+            <>
+              <View style={styles.postCard} testID="post-card">
+                <View style={styles.catBadge}>
+                  <Text style={styles.catBadgeText}>{categoryLabel(post.category)}</Text>
+                </View>
+                <Text style={styles.postTitle}>{post.title}</Text>
+                <AuthorLine
+                  display={post.author_display}
+                  isAnonymous={post.is_anonymous}
+                  childAge={post.child_age}
+                  isExpert={post.is_expert}
+                  createdAt={post.created_at}
+                />
+                <Text style={styles.postBody}>{post.body}</Text>
+                {canDeletePost ? (
+                  <Pressable testID="delete-post" onPress={onDeletePost} style={styles.deleteBtn}>
+                    <Ionicons name="trash-outline" size={13} color="#B04747" />
+                    <Text style={styles.deleteText}>Delete</Text>
+                  </Pressable>
+                ) : null}
+              </View>
+
+              <Text style={styles.repliesHeader}>
+                {replies.length} {replies.length === 1 ? 'REPLY' : 'REPLIES'}
+              </Text>
+
+              {replies.length === 0 ? (
+                <Text style={styles.emptyReplies}>Be the first to reply. 💗</Text>
+              ) : (
+                <View style={{ gap: spacing.sm }}>
+                  {replies.map((r) => (
+                    <View
+                      key={r.id}
+                      style={[
+                        styles.replyCard,
+                        r.is_expert && { borderColor: '#E6C879', backgroundColor: '#FFFBEC' },
+                      ]}
+                      testID={`reply-${r.id}`}
+                    >
+                      <AuthorLine
+                        display={r.author_display}
+                        isAnonymous={r.is_anonymous}
+                        childAge={r.child_age}
+                        isExpert={r.is_expert}
+                        createdAt={r.created_at}
+                      />
+                      <Text style={styles.replyBody}>{r.body}</Text>
+                    </View>
+                  ))}
+                </View>
+              )}
+
+              {/* Reply composer */}
+              <View style={styles.composer} testID="reply-composer">
+                <Text style={styles.composerH}>WRITE A REPLY</Text>
+                <TextInput
+                  testID="reply-input"
+                  value={replyText}
+                  onChangeText={setReplyText}
+                  placeholder="Share your thoughts, offer support…"
+                  placeholderTextColor={colors.mist}
+                  multiline
+                  style={styles.replyInput}
+                  textAlignVertical="top"
+                />
+                <View style={styles.replyOptionsRow}>
+                  <View style={styles.anonToggle}>
+                    <Text style={styles.anonLabel}>Post anonymously</Text>
+                    <Switch
+                      testID="reply-anon-toggle"
+                      value={replyAnon}
+                      onValueChange={setReplyAnon}
+                      trackColor={{ true: tones.sky.deep, false: '#D6D3E1' }}
+                    />
+                  </View>
+                  {replyAnon ? (
+                    <TextInput
+                      testID="reply-child-age"
+                      value={replyChildAge}
+                      onChangeText={setReplyChildAge}
+                      placeholder="child age"
+                      placeholderTextColor={colors.mist}
+                      keyboardType="number-pad"
+                      style={styles.smallInput}
+                    />
+                  ) : null}
+                </View>
+                <PastelButton
+                  tone="sky"
+                  label={posting ? 'Posting…' : 'Post reply'}
+                  onPress={onSubmitReply}
+                  disabled={posting || !replyText.trim()}
+                  testID="reply-submit"
+                  style={{ marginTop: spacing.sm }}
+                />
+              </View>
+            </>
+          )}
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1 },
+  backBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, marginBottom: spacing.sm },
+  backText: { fontFamily: font.semibold, fontSize: 13, color: colors.ink },
+  err: { marginTop: 20, fontFamily: font.semibold, fontSize: 13, color: '#B04747' },
+  postCard: {
+    backgroundColor: '#FFFFFF', borderRadius: radius.xl, borderWidth: 1,
+    borderColor: tones.sky.border, padding: spacing.lg, gap: 8, ...shadow.card,
+  },
+  catBadge: {
+    alignSelf: 'flex-start',
+    paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999,
+    borderWidth: 1, borderColor: tones.sky.deep, backgroundColor: tones.sky.base,
+  },
+  catBadgeText: { fontFamily: font.bold, fontSize: 10, color: colors.ink, letterSpacing: 0.5 },
+  postTitle: { fontFamily: font.extrabold, fontSize: 20, color: colors.ink, marginTop: 6 },
+  postBody: { fontFamily: font.regular, fontSize: 14, color: colors.ink, lineHeight: 21, marginTop: 8 },
+  authorRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 6 },
+  authorInner: { flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1, flexWrap: 'wrap' },
+  authorName: { fontFamily: font.bold, fontSize: 12, color: colors.ink },
+  timeText: { fontFamily: font.sansRegular, fontSize: 11, color: colors.mist, marginLeft: 8 },
+  expertChip: {
+    paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4,
+    backgroundColor: '#F7E4A6', borderWidth: 1, borderColor: '#E6C879',
+  },
+  expertText: { fontFamily: font.extrabold, fontSize: 9, color: '#6B4E00', letterSpacing: 0.6 },
+  ageChip: {
+    paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4,
+    backgroundColor: tones.sky.wash, borderWidth: 1, borderColor: tones.sky.border,
+  },
+  ageText: { fontFamily: font.sansBold, fontSize: 9, color: colors.ink },
+  repliesHeader: {
+    marginTop: spacing.lg, marginBottom: spacing.sm,
+    fontFamily: font.bold, fontSize: 11, letterSpacing: 1.2, color: colors.mist,
+  },
+  emptyReplies: { fontFamily: font.sansRegular, fontSize: 12, color: colors.mist, fontStyle: 'italic' },
+  replyCard: {
+    backgroundColor: '#FFFFFF', borderRadius: radius.lg, borderWidth: 1,
+    borderColor: tones.sky.border, padding: spacing.md, gap: 6, ...shadow.soft,
+  },
+  replyBody: { fontFamily: font.regular, fontSize: 13, color: colors.ink, lineHeight: 19, marginTop: 4 },
+  deleteBtn: {
+    flexDirection: 'row', alignItems: 'center', gap: 3, alignSelf: 'flex-end',
+    paddingHorizontal: 8, paddingVertical: 4, borderRadius: 999,
+    backgroundColor: '#FDECEC', borderWidth: 1, borderColor: '#F0BFBF',
+  },
+  deleteText: { fontFamily: font.bold, fontSize: 11, color: '#B04747' },
+  composer: {
+    marginTop: spacing.lg,
+    backgroundColor: '#FFFFFF', borderRadius: radius.xl, borderWidth: 1,
+    borderColor: tones.sky.border, padding: spacing.md, ...shadow.soft,
+  },
+  composerH: {
+    fontFamily: font.bold, fontSize: 11, letterSpacing: 1.2,
+    color: colors.mist, marginBottom: spacing.sm,
+  },
+  replyInput: {
+    minHeight: 80, borderRadius: radius.md, borderWidth: 1,
+    borderColor: tones.sky.border, backgroundColor: tones.cream.wash,
+    padding: spacing.sm, fontFamily: font.regular, fontSize: 13, color: colors.ink,
+  },
+  replyOptionsRow: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    marginTop: spacing.sm, gap: 10,
+  },
+  anonToggle: { flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 },
+  anonLabel: { fontFamily: font.semibold, fontSize: 12, color: colors.ink },
+  smallInput: {
+    minWidth: 80, borderRadius: radius.md, borderWidth: 1,
+    borderColor: tones.sky.border, backgroundColor: tones.cream.wash,
+    paddingHorizontal: 8, paddingVertical: 6, fontFamily: font.sans, fontSize: 12, color: colors.ink,
+    textAlign: 'center',
+  },
+});

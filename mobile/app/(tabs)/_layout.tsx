@@ -7,6 +7,9 @@ const TAB_EMOJI: Record<string, string> = {
   index: '🏡',
   selfcare: '🪷',
   'parents-corner': '🧸',
+  forum: '💬',
+  store: '🛍️',
+  // hidden — kept for route safety
   services: '🌿',
   specialists: '💗',
 };
@@ -15,14 +18,16 @@ const TAB_LABEL: Record<string, string> = {
   index: 'Home',
   selfcare: 'LM Self Care',
   'parents-corner': 'LM Parents',
-  services: 'LM Services',
-  specialists: 'LM Consult',
+  forum: 'LM Forum',
+  store: 'LM Store',
 };
 
 const TAB_TONE: Record<string, keyof typeof tones> = {
   index: 'peach',
   selfcare: 'dustyLilac',
   'parents-corner': 'peach',
+  forum: 'sky',
+  store: 'butter',
   services: 'mint',
   specialists: 'blush',
 };
@@ -70,10 +75,12 @@ export default function TabsLayout() {
         name="parents-corner"
         options={{ title: TAB_LABEL['parents-corner'], tabBarTestID: 'tab-parents-corner' }}
       />
-      <Tabs.Screen name="services" options={{ title: TAB_LABEL.services, tabBarTestID: 'tab-services' }} />
-      <Tabs.Screen name="specialists" options={{ title: TAB_LABEL.specialists, tabBarTestID: 'tab-specialists' }} />
-      {/* Hidden from bar — still routable */}
-      <Tabs.Screen name="store" options={{ href: null }} />
+      <Tabs.Screen name="forum" options={{ title: TAB_LABEL.forum, tabBarTestID: 'tab-forum' }} />
+      <Tabs.Screen name="store" options={{ title: TAB_LABEL.store, tabBarTestID: 'tab-store' }} />
+      {/* V1 launch: hidden from bar, routes still reachable programmatically.
+          Un-hide when Consult + Services are re-enabled in V2. */}
+      <Tabs.Screen name="services" options={{ href: null }} />
+      <Tabs.Screen name="specialists" options={{ href: null }} />
       <Tabs.Screen name="profile" options={{ href: null }} />
     </Tabs>
   );

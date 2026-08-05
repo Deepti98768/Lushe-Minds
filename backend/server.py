@@ -48,6 +48,7 @@ from store import (
 )
 from specialists import build_specialists_admin_router
 from legal import build_legal_router, seed_legal_pages
+from forum import build_forum_router, seed_forum_posts, ensure_forum_indexes
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
@@ -76,6 +77,7 @@ api_router.include_router(build_store_router(lambda: db))
 api_router.include_router(build_store_uploads_router())
 api_router.include_router(build_specialists_admin_router(lambda: db))
 api_router.include_router(build_legal_router(lambda: db))
+api_router.include_router(build_forum_router(lambda: db))
 
 
 # ---------- Pydantic response models ----------
@@ -651,6 +653,13 @@ async def on_startup():
             logger.info("Seeded legal pages: %s", ", ".join(created_legal))
     except Exception as e:
         logger.exception("Legal seed failed: %s", e)
+    try:
+        await ensure_forum_indexes(db)
+        created_forum = await seed_forum_posts(db)
+        if created_forum:
+            logger.info("Seeded forum posts: %s", ", ".join(created_forum))
+    except Exception as e:
+        logger.exception("Forum seed failed: %s", e)
 
 
 @app.on_event("shutdown")

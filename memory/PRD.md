@@ -1,6 +1,25 @@
 # LUSHE MINDS — Product Requirements Document
 
-## Current status (Aug 2026 — Phase 8 Razorpay Test Mode LIVE)
+## Current status (Aug 2026 — V1 launch prep · LM Forum + onboarding)
+
+**V1 SCOPE**: shipping without LM Consult and LM Services (hidden from bar but routes intact — flip back on in V2). LM Forum, LM Store, LM Self Care, LM Parents, plus Home are the 5 public tabs.
+
+**What's live end-to-end**:
+- Phase 0-6 as before (design system, seed data, mood, chat, calls, reviews, LM Store MVP, LM Plus subscription).
+- Phase 7 (previous batch) — Marquee ticker, legal pages backend + admin editor, therapist availability admin, specialist photo upload.
+- Phase 8 (previous batch) — Razorpay Test Mode LIVE (`rzp_test_TMFchPoqvS5eYg`).
+- **Phase 9 (this batch)**:
+  - 3-slide onboarding on first app open (fade / slide-up / scale animations, `Get Started` CTA); persists via AsyncStorage.
+  - Tab bar restructured to 5 tabs: Home · LM Self Care · LM Parents · LM Forum · LM Store. LM Consult + LM Services hidden (routes preserved).
+  - Marquee upgraded — continuous seamless scroll of one global daily quote from a 50-quote pool (dayOfYear % 50).
+  - **LM Forum** — posts + threaded replies, categories, anonymous mode with child_age tag, `✨ EXPERT` badge for Deepthi, 5 seeded posts + Deepthi's expert replies. Voice notes deferred (expo-av not installed).
+
+**Still in DEV MODE**:
+- Phone OTP (`000000`); Google Sign-In (`dev/google`); native-Expo-Go Razorpay checkout (web preview drives real widget).
+
+**Deferred**:
+- Voice notes on Forum (needs `expo-av` install — kept `voice_url` on the DB schema so it's a drop-in later).
+- Native-Expo-Go Razorpay WebView modal.
 
 **What's live end-to-end** (all working, cross-platform on native + preview web):
 - Phase 0 — Pastel color-therapy design system + Playfair Display serif typography (Nunito kept for small UI where serif is awkward).

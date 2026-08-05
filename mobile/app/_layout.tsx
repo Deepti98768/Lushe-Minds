@@ -1,6 +1,6 @@
-import { Stack } from "expo-router";
+import { Stack, useRouter, useSegments } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { LogBox, View, ActivityIndicator } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
@@ -20,6 +20,7 @@ import {
 import { useIconFonts } from "@/src/hooks/use-icon-fonts";
 import { tones } from "@/src/theme";
 import { AuthProvider } from "@/src/auth";
+import { hasSeenOnboarding } from "@/src/onboardingStore";
 
 LogBox.ignoreAllLogs(true);
 SplashScreen.preventAutoHideAsync();
@@ -54,8 +55,32 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <StatusBar style="dark" />
       <AuthProvider>
+        <OnboardingGate />
         <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: tones.cream.wash } }} />
       </AuthProvider>
     </SafeAreaProvider>
   );
+}
+
+/**
+ * First-open gate. If the user has never seen onboarding, push them to it.
+ * We check exactly ONCE per app launch — after that, navigation is free.
+ */
+function OnboardingGate() {
+  const router = useRouter();
+  const segments = useSegments();
+  const [checked, setChecked] = useState(false);
+  useEffect(() => {
+    if (checked) return;
+    (async () => {
+      const seen = await hasSeenOnboarding();
+      const currentPath = segments.join("/");
+      // If already on the onboarding screen (e.g. via deep-link) do nothing.
+      if (!seen && currentPath !== "onboarding") {
+        router.replace("/onboarding" as any);
+      }
+      setChecked(true);
+    })();
+  }, [checked, router, segments]);
+  return null;
 }
