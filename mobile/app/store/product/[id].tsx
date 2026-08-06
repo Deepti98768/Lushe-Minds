@@ -68,6 +68,7 @@ export default function ProductDetailScreen() {
   const { signedIn } = useAuth();
   const { id } = useLocalSearchParams<{ id: string }>();
   const [product, setProduct] = useState<StoreProduct | null>(null);
+  const [owned, setOwned] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -76,12 +77,21 @@ export default function ProductDetailScreen() {
     try {
       const r = await api.storeProduct(id);
       setProduct(r.product);
+      // Also probe whether the current user already owns this product so we
+      // can flip the CTA to "Play in App".
+      if (signedIn) {
+        try {
+          const my = await api.storeMyOrders();
+          const owned = (my.orders || []).some((o) => o.product_id === id && (o.status === 'confirmed' || o.status === 'fulfilled'));
+          setOwned(owned);
+        } catch { setOwned(false); }
+      }
     } catch (e: any) {
       setError(e?.message ?? 'Could not load product.');
     } finally {
       setLoading(false);
     }
-  }, [id]);
+  }, [id, signedIn]);
 
   useEffect(() => {
     load();
@@ -94,6 +104,11 @@ export default function ProductDetailScreen() {
     }
     router.push(`/store/checkout/${id}` as any);
   }, [id, router, signedIn]);
+
+  const onPlay = useCallback(() => {
+    if (!product) return;
+    router.push(`/store/play/${id}?title=${encodeURIComponent(product.title)}` as any);
+  }, [id, product, router]);
 
   return (
     <View style={[styles.container, { paddingTop: insets.top + spacing.md, backgroundColor: tones.butter.wash }]} testID="product-detail-screen">
@@ -116,14 +131,28 @@ export default function ProductDetailScreen() {
             <Text style={styles.price}>{product.price_display}</Text>
             <Text style={styles.desc}>{product.description}</Text>
 
-            <PastelButton
-              tone="butter"
-              label="Buy Now"
-              onPress={onBuy}
-              testID="product-buy-btn"
-              style={{ marginTop: spacing.lg }}
-            />
-            <Text style={styles.deliveryNote}>Digital delivery — you&rsquo;ll get an instant download link.</Text>
+            {owned ? (
+              <PastelButton
+                tone="dustyLilac"
+                label="▶️  Play in App"
+                onPress={onPlay}
+                testID="product-play-btn"
+                style={{ marginTop: spacing.lg }}
+              />
+            ) : (
+              <PastelButton
+                tone="butter"
+                label="Buy Now"
+                onPress={onBuy}
+                testID="product-buy-btn"
+                style={{ marginTop: spacing.lg }}
+              />
+            )}
+            <Text style={styles.deliveryNote}>
+              {owned
+                ? 'You own this. Tap Play in App to open your item instantly.'
+                : 'Digital delivery — play in-app the moment payment succeeds.'}
+            </Text>
           </>
         )}
       </ScrollView>

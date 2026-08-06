@@ -60,17 +60,17 @@ export default function OrderSuccessScreen() {
                   <Text style={styles.itemMeta}>{order.amount_display}</Text>
                 </View>
               </View>
-              {order.digital_delivery_url ? (
-                <PastelButton
-                  tone="sage"
-                  label="Download / Access your product"
-                  onPress={onOpenLink}
-                  testID="order-download-btn"
-                  style={{ marginTop: spacing.md }}
-                />
-              ) : (
-                <Text style={styles.pendingText}>Delivery link is being prepared. Please refresh.</Text>
-              )}
+              <PastelButton
+                tone="dustyLilac"
+                label="▶️  Play Now"
+                onPress={() =>
+                  router.push(
+                    `/store/play/${order.product_id}?title=${encodeURIComponent(order.product_title || 'Now Playing')}` as any,
+                  )
+                }
+                testID="order-play-now"
+                style={{ marginTop: spacing.md }}
+              />
             </View>
 
             <Pressable

@@ -33,6 +33,7 @@ class PostCreate(BaseModel):
     is_anonymous: bool = False
     child_age: Optional[int] = Field(default=None, ge=0, le=18)
     category: str = Field(default="general")
+    parent_name_override: Optional[str] = Field(default=None, max_length=80)
 
 
 class ReplyCreate(BaseModel):
@@ -91,7 +92,12 @@ def _display_name_for(user: dict) -> str:
     return "Parent"
 
 
-def _resolve_author(user: dict, is_anonymous: bool, child_age: Optional[int]) -> tuple[str, bool, Optional[int]]:
+def _resolve_author(
+    user: dict,
+    is_anonymous: bool,
+    child_age: Optional[int],
+    parent_name_override: Optional[str] = None,
+) -> tuple[str, bool, Optional[int]]:
     email = (user.get("email") or "").lower()
     is_expert = email == OWNER_EMAIL
     # Experts never render as "anonymous" — the whole point of the badge is
@@ -100,6 +106,9 @@ def _resolve_author(user: dict, is_anonymous: bool, child_age: Optional[int]) ->
         return _display_name_for(user), False, None
     if is_anonymous:
         return "Anonymous Parent", True, child_age
+    override = (parent_name_override or "").strip()
+    if override:
+        return override, False, child_age
     return _display_name_for(user), False, child_age
 
 
@@ -342,7 +351,7 @@ def build_forum_router(db_getter: Callable[[], Any]) -> APIRouter:
         db = _db()
         category = payload.category if payload.category in CATEGORIES else "general"
         author_display, is_anon, child_age = _resolve_author(
-            user, payload.is_anonymous, payload.child_age
+            user, payload.is_anonymous, payload.child_age, payload.parent_name_override
         )
         email = (user.get("email") or "").lower()
         is_expert_author = email == OWNER_EMAIL

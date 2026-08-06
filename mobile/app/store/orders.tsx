@@ -68,14 +68,18 @@ export default function MyOrdersScreen() {
                     <Text style={styles.itemMeta}>{o.amount_display} · {o.status}</Text>
                   </View>
                 </View>
-                {o.digital_delivery_url && o.status === 'confirmed' ? (
+                {(o.status === 'confirmed' || o.status === 'fulfilled') ? (
                   <Pressable
-                    testID={`my-order-open-${o.id}`}
-                    onPress={() => openLink(o.digital_delivery_url)}
+                    testID={`my-order-play-${o.id}`}
+                    onPress={() =>
+                      router.push(
+                        `/store/play/${o.product_id}?title=${encodeURIComponent(o.product_title || 'Now Playing')}` as any,
+                      )
+                    }
                     style={styles.linkBtn}
                   >
-                    <Ionicons name="download-outline" size={14} color={colors.ink} />
-                    <Text style={styles.linkText}>Access product</Text>
+                    <Ionicons name="play" size={14} color={colors.ink} />
+                    <Text style={styles.linkText}>Play / Open in App</Text>
                   </Pressable>
                 ) : null}
               </View>

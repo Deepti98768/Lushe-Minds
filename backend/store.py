@@ -7,20 +7,61 @@ onto the order; the mobile UI opens it via `Linking.openURL()`.
 """
 from __future__ import annotations
 
+import hashlib
+import hmac
 import logging
 import mimetypes
+import os
+import secrets
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Literal, Optional
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, RedirectResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from auth import require_user, optional_user
 import razorpay_client as rzp
 from subscription import is_lm_plus_active, store_discount_paise
+from admin_gate import require_owner_admin
+
+# Signing key for stream tokens — pinned to the app's SECRET_KEY when set,
+# else a random per-process fallback (loses persistence on restart, fine
+# for a 1-hour TTL).
+_STREAM_SIGN_KEY = (
+    os.environ.get("STREAM_SIGN_KEY")
+    or os.environ.get("SECRET_KEY")
+    or secrets.token_urlsafe(32)
+)
+
+
+def _sign_stream_token(product_id: str, user_id: str, exp: int) -> str:
+    payload = f"{product_id}:{user_id}:{exp}".encode()
+    return hmac.new(_STREAM_SIGN_KEY.encode(), payload, hashlib.sha256).hexdigest()
+
+
+def _constant_time_eq(a: str, b: str) -> bool:
+    return hmac.compare_digest(a.encode(), b.encode())
+
+
+def _guess_file_kind(url: str) -> str:
+    u = (url or "").lower().split("?")[0]
+    if any(u.endswith(x) for x in (".mp3", ".m4a", ".wav", ".ogg", ".aac")):
+        return "audio"
+    if any(u.endswith(x) for x in (".mp4", ".m4v", ".mov", ".webm")):
+        return "video"
+    if u.endswith(".pdf"):
+        return "pdf"
+    return "other"
+
+
+def _absolute_url(path: str) -> str:
+    base = os.environ.get("PUBLIC_API_BASE_URL") or ""
+    if base:
+        return base.rstrip("/") + path
+    return path
 
 logger = logging.getLogger(__name__)
 
@@ -280,6 +321,64 @@ def build_store_router(db_getter: Callable[[], Any]) -> APIRouter:
             async for p in db.store_products.find({"id": {"$in": prod_ids}}, {"_id": 0}):
                 products[p["id"]] = p
         return {"orders": [_enrich_order(o, products.get(o["product_id"])) for o in rows]}
+
+    # ----- Stream token (in-app playback) -----
+    @router.get("/products/{product_id}/stream-token")
+    async def stream_token(product_id: str, user: dict = Depends(require_user)):
+        """Return a short-lived signed URL only if the user has a confirmed
+        order for this product.
+
+        We embed the URL + expiry directly in the response; the actual
+        `/stream` endpoint below validates the signature.
+        """
+        db = _db()
+        product = await db.store_products.find_one({"id": product_id}, {"_id": 0})
+        if not product:
+            raise HTTPException(status_code=404, detail="Product not found")
+        order = await db.store_orders.find_one(
+            {
+                "user_id": user["id"],
+                "product_id": product_id,
+                "status": {"$in": ["confirmed", "fulfilled"]},
+            },
+            {"_id": 0, "id": 1},
+        )
+        # Owner (Deepthi) always has access — useful for previewing content she owns.
+        is_owner = (user.get("email") or "").lower() == "deepthi@lushemindsapp.com"
+        if not order and not is_owner:
+            raise HTTPException(status_code=403, detail="Purchase required to play this product")
+        ttl_seconds = 3600
+        expires_at = int(_now_utc().timestamp()) + ttl_seconds
+        signature = _sign_stream_token(product_id, user["id"], expires_at)
+        # The signed URL points back to our /stream endpoint which verifies +
+        # 302-redirects to the real file. The client can hand this straight to
+        # expo-audio / expo-video / an in-app browser.
+        base = _absolute_url(f"/api/store/products/{product_id}/stream")
+        signed_url = f"{base}?token={signature}&exp={expires_at}&uid={user['id']}"
+        return {
+            "url": signed_url,
+            "token": signature,
+            "expires_at": expires_at,
+            "file_kind": _guess_file_kind(product.get("digital_file_url") or ""),
+            "thumbnail_url": product.get("thumbnail_image_url"),
+        }
+
+    @router.get("/products/{product_id}/stream")
+    async def stream_redirect(product_id: str, token: str, exp: int, uid: str):
+        db = _db()
+        now = int(_now_utc().timestamp())
+        if exp < now:
+            raise HTTPException(status_code=403, detail="Stream token expired")
+        expected = _sign_stream_token(product_id, uid, exp)
+        if not _constant_time_eq(expected, token):
+            raise HTTPException(status_code=403, detail="Invalid stream token")
+        product = await db.store_products.find_one({"id": product_id}, {"_id": 0})
+        if not product:
+            raise HTTPException(status_code=404, detail="Product not found")
+        file_url = product.get("digital_file_url") or ""
+        if not file_url:
+            raise HTTPException(status_code=404, detail="No file attached")
+        return RedirectResponse(url=file_url, status_code=302)
 
     # ----- Admin endpoints -----
     @router.post("/admin/products")

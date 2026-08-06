@@ -7,7 +7,10 @@
 **What's live end-to-end**:
 - Phase 0-6 as before (design system, seed data, mood, chat, calls, reviews, LM Store MVP, LM Plus subscription).
 - Phase 7 (previous batch) — Marquee ticker, legal pages backend + admin editor, therapist availability admin, specialist photo upload.
-- **Phase 10 (this batch)** — V1 launch cleanup + LM Plus benefits refresh + Store Categories:
+- **Phase 11 (this batch)** — In-app playback + Forum redesign:
+  - **In-app playback**: `expo-audio` + `expo-video` installed. New `/api/store/products/{id}/stream-token` returns HMAC-signed 1-hour URL only for users with a `confirmed`/`fulfilled` order (Deepthi bypasses). New `/store/play/[productId].tsx` player auto-detects file kind by extension: audio (progress bar + play/pause + ±15s), video (native controls + fullscreen), PDF/other (in-app browser via `expo-web-browser`). Product detail flips CTA to "▶️ Play in App" when owned; My Orders lists show "Play / Open in App"; Success screen shows "▶️ Play Now".
+  - **Forum feed redesign**: LinkedIn-style sticky composer — collapsed pill ("🖊️ Ask your question here…") expands into full form (Title, Body, category chips, Parent name, Child age, Post anonymously toggle). `parent_name_override` supported on POST so a signed-in user can post under any handle for that one post. Feed cards show author + timestamp + badges (✨ EXPERT · LM+ · anonymous+child age) + colored category chip (Parenting = lavender, Self-Care = mint, Relationships = butter, Kids Behavior = sky, General = neutral) + reply count + "Reply" button. Category filter moved to top-right "Filter" pill (bottom-sheet).
+- **Phase 10** — V1 launch cleanup + LM Plus benefits refresh + Store Categories
   - Removed all "Talk to a specialist" / "Book LM CONSULT" CTAs from mood recs, milestones, stress-check, connection-card (backend untouched).
   - Removed Upcoming Appointments block from Home.
   - LM Plus benefits reworked: **Store discount 10% → 15%**. Old "20% off consults" + "Priority booking" replaced with: 🛍️ 15% off Store · 📚 Content Library · ⭐ LM+ forum badge · 🎁 48h early access.

@@ -319,6 +319,7 @@ export const api = {
     is_anonymous: boolean;
     child_age?: number | null;
     voice_url?: string | null;
+    parent_name_override?: string | null;
   }) =>
     request<{ post: ForumPost }>(`/forum/posts`, {
       method: 'POST',
@@ -370,6 +371,16 @@ export const api = {
     }),
   plusContentDelete: (id: string) =>
     deleteJson<{ ok: boolean }>(`/plus/content/${id}`),
+
+  // ---------- Store playback (signed stream) ----------
+  storeStreamToken: (productId: string) =>
+    request<{
+      url: string;
+      token: string;
+      expires_at: number;
+      file_kind: 'audio' | 'video' | 'pdf' | 'other';
+      thumbnail_url?: string | null;
+    }>(`/store/products/${productId}/stream-token`),
 
   // ---------- Chat ----------
   chatThread: (bookingId: string) =>
