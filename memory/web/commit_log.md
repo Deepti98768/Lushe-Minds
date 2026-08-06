@@ -23,3 +23,14 @@
   - Verified login flow: email signup + login + redirect works end-to-end
   - Verified Deepthi admin login shows admin rows in dropdown
 - **Files modified**: frontend/src/pages/HomePage.js, frontend/src/components/Layout.js, frontend/src/pages/LegalPage.js
+
+## Iteration 3 — Simplify Login + Confirm No "My Bookings"
+- **Commit**: dedb556
+- **Date**: 2026-08-06
+- **Changes**:
+  - Removed Phone and Google auth providers from AuthSignInPage — email+password only
+  - Added "Remember me" checkbox: checked → localStorage (persistent), unchecked → sessionStorage (session-only)
+  - Updated auth.js to support dual storage (readToken checks both, writeToken picks one, clearToken removes both)
+  - Signup always uses localStorage by default
+  - Confirmed dropdown already had no "My Bookings" (only "My Orders") — no Layout change needed
+- **Files modified**: frontend/src/pages/AuthSignInPage.js, frontend/src/lib/auth.js
