@@ -1,0 +1,14 @@
+## Iteration 1 — Complete LUSHE MINDS Web App (Initial Build)
+- **Commit**: 983340872f01aa21b88ce12c7fdf7be9e22a5071
+- **Date**: 2026-08-06
+- **Changes**:
+  - Created complete web frontend with 5 main tabs: Home, LM Self Care, LM Parents, LM Forum, LM Store
+  - Created all core infrastructure: theme.js, api.js, auth.js
+  - Created Layout component with top navigation bar
+  - Created 25+ page components with full API integration
+  - Created auth flow: welcome, signin (email/phone/google), profile
+  - Created subscription page, legal pages
+  - Installed framer-motion, lucide-react@0.460.0
+  - Added Google Fonts (Playfair Display, Nunito) and marquee animation
+- **Files modified**: All files under frontend/src/
+- **Mobile files referenced**: All files under mobile/app/, mobile/src/api.ts, mobile/src/auth.tsx, mobile/src/theme.ts
