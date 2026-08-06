@@ -15,6 +15,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field
 
 from auth import require_user
+from subscription import is_lm_plus_active
 
 logger = logging.getLogger(__name__)
 
@@ -271,6 +272,34 @@ def _strip_bson(doc: dict) -> dict:
     return doc
 
 
+async def _hydrate_lm_plus(db, docs: list[dict]) -> list[dict]:
+    """Attach `is_lm_plus` (bool) to each post/reply based on its author.
+
+    Deepthi (owner) already gets the `is_expert` badge, so we intentionally
+    return `is_lm_plus: False` for her — the UI shows only ONE badge and
+    EXPERT takes priority.
+    """
+    if not docs:
+        return docs
+    author_ids = {d.get("author_id") for d in docs if d.get("author_id")}
+    if not author_ids:
+        for d in docs:
+            d["is_lm_plus"] = False
+        return docs
+    status_map: dict[str, bool] = {}
+    for aid in author_ids:
+        try:
+            status_map[aid] = await is_lm_plus_active(db, aid)
+        except Exception:
+            status_map[aid] = False
+    for d in docs:
+        if d.get("is_expert"):
+            d["is_lm_plus"] = False
+        else:
+            d["is_lm_plus"] = status_map.get(d.get("author_id") or "", False)
+    return docs
+
+
 def build_forum_router(db_getter: Callable[[], Any]) -> APIRouter:
     router = APIRouter(prefix="/forum", tags=["forum"])
     _db = db_getter
@@ -290,6 +319,7 @@ def build_forum_router(db_getter: Callable[[], Any]) -> APIRouter:
         else:
             cursor = cursor.sort([("is_pinned", -1), ("created_at", -1)])
         posts = [p async for p in cursor]
+        await _hydrate_lm_plus(db, posts)
         return {"posts": posts}
 
     @router.get("/posts/{post_id}")
@@ -303,6 +333,8 @@ def build_forum_router(db_getter: Callable[[], Any]) -> APIRouter:
                 {"post_id": post_id}, {"_id": 0}
             ).sort("created_at", 1)
         ]
+        await _hydrate_lm_plus(db, [post])
+        await _hydrate_lm_plus(db, replies)
         return {"post": post, "replies": replies}
 
     @router.post("/posts")

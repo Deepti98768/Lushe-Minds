@@ -49,6 +49,12 @@ from store import (
 from specialists import build_specialists_admin_router
 from legal import build_legal_router, seed_legal_pages
 from forum import build_forum_router, seed_forum_posts, ensure_forum_indexes
+from store_categories import (
+    build_categories_router,
+    seed_store_categories,
+    ensure_category_indexes,
+)
+from plus_content import build_plus_router, seed_plus_content, ensure_plus_content_indexes
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
@@ -78,6 +84,8 @@ api_router.include_router(build_store_uploads_router())
 api_router.include_router(build_specialists_admin_router(lambda: db))
 api_router.include_router(build_legal_router(lambda: db))
 api_router.include_router(build_forum_router(lambda: db))
+api_router.include_router(build_categories_router(lambda: db))
+api_router.include_router(build_plus_router(lambda: db))
 
 
 # ---------- Pydantic response models ----------
@@ -660,6 +668,20 @@ async def on_startup():
             logger.info("Seeded forum posts: %s", ", ".join(created_forum))
     except Exception as e:
         logger.exception("Forum seed failed: %s", e)
+    try:
+        await ensure_category_indexes(db)
+        created_cats = await seed_store_categories(db)
+        if created_cats:
+            logger.info("Seeded store categories: %s", ", ".join(created_cats))
+    except Exception as e:
+        logger.exception("Store categories seed failed: %s", e)
+    try:
+        await ensure_plus_content_indexes(db)
+        created_plus = await seed_plus_content(db)
+        if created_plus:
+            logger.info("Seeded LM Plus content: %s", ", ".join(created_plus))
+    except Exception as e:
+        logger.exception("LM Plus content seed failed: %s", e)
 
 
 @app.on_event("shutdown")

@@ -60,7 +60,7 @@ const MILESTONES: Record<string, string[]> = {
 type Cta = { emoji: string; label: string; route: string };
 
 const CTA_POOL: Cta[] = [
-  { emoji: '👩\u200d⚕️', label: 'Book LM CONSULT', route: '/(tabs)/specialists' },
+  { emoji: '💬', label: 'Ask the LM Forum community', route: '/(tabs)/forum' },
   { emoji: '🧠', label: "Read today's parenting insight", route: '/(tabs)/?scrollTo=daily' },
   { emoji: '✨', label: 'Try a Connection Card tonight', route: '/parents/connection-card' },
   { emoji: '💬', label: 'Get script ideas for common battles', route: '/parents/scripts' },
@@ -206,14 +206,14 @@ export default function MilestonesScreen() {
 
         <View style={styles.noteCard}>
           <Text style={styles.noteText}>
-            Every child develops on their own timeline. If several items feel far off for your child, a specialist can
-            offer gentle reassurance or guidance.
+            Every child develops on their own timeline. If several items feel far off for your child, remember
+            you are not alone — share, ask, and connect with other parents in the LM Forum.
           </Text>
           <PastelButton
-            tone="blush"
-            label="Book LM CONSULT"
-            onPress={() => router.push('/(tabs)/specialists' as any)}
-            testID="milestones-cta-specialists"
+            tone="sky"
+            label="Ask the LM Forum"
+            onPress={() => router.push('/(tabs)/forum' as any)}
+            testID="milestones-cta-forum"
             style={{ marginTop: spacing.sm }}
           />
         </View>

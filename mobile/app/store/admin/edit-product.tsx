@@ -44,6 +44,9 @@ export default function EditProductScreen() {
   const [imageUrls, setImageUrls] = useState<string[]>([]);
   const [digitalUrl, setDigitalUrl] = useState('');
   const [isActive, setIsActive] = useState(true);
+  const [categoryId, setCategoryId] = useState<string | null>(null);
+  const [availableFrom, setAvailableFrom] = useState('');
+  const [categories, setCategories] = useState<{ id: string; name: string; icon_emoji?: string | null }[]>([]);
 
   const [loading, setLoading] = useState(!isNew);
   const [uploading, setUploading] = useState(false);
@@ -65,6 +68,8 @@ export default function EditProductScreen() {
         setImageUrls(p.image_urls || (p.thumbnail_image_url ? [p.thumbnail_image_url] : []));
         setDigitalUrl(p.digital_file_url);
         setIsActive(p.is_active);
+        setCategoryId(p.category_id || null);
+        setAvailableFrom(p.available_from_iso || '');
       } catch (e: any) {
         setError(e?.message ?? 'Could not load product.');
       } finally {
@@ -72,6 +77,18 @@ export default function EditProductScreen() {
       }
     })();
   }, [isNew, productId]);
+
+  useEffect(() => {
+    // Load categories once for the dropdown.
+    (async () => {
+      try {
+        const r = await api.storeCategoriesList();
+        setCategories(r.categories);
+      } catch {
+        /* no-op */
+      }
+    })();
+  }, []);
 
   const pickImage = useCallback(async () => {
     try {
@@ -133,6 +150,8 @@ export default function EditProductScreen() {
         image_urls: imageUrls,
         digital_file_url: digitalUrl.trim(),
         is_active: isActive,
+        category_id: categoryId,
+        available_from_iso: availableFrom.trim() || null,
       };
       if (isNew) {
         await api.storeAdminCreate(payload as any);
@@ -145,7 +164,7 @@ export default function EditProductScreen() {
     } finally {
       setSaving(false);
     }
-  }, [description, digitalUrl, emoji, imageUrls, isActive, isNew, priceInr, productId, router, thumbnail, title]);
+  }, [availableFrom, categoryId, description, digitalUrl, emoji, imageUrls, isActive, isNew, priceInr, productId, router, thumbnail, title]);
 
   if (!hydrated) return null;
   const isOwnerAdmin = (user?.email || '').toLowerCase() === 'deepthi@lushemindsapp.com';
@@ -217,6 +236,59 @@ export default function EditProductScreen() {
                 placeholderTextColor={colors.mist}
                 style={[styles.input, { maxWidth: 100 }]}
               />
+
+              <Text style={styles.label}>Category</Text>
+              <View style={styles.catRow} testID="edit-product-cat-row">
+                <Pressable
+                  testID="edit-cat-none"
+                  onPress={() => setCategoryId(null)}
+                  style={[
+                    styles.catChip,
+                    {
+                      backgroundColor: !categoryId ? tones.butter.deep : '#FFFFFF',
+                      borderColor: !categoryId ? tones.butter.deep : tones.butter.border,
+                    },
+                  ]}
+                >
+                  <Text style={[styles.catChipText, !categoryId && { fontFamily: font.extrabold }]}>Uncategorized</Text>
+                </Pressable>
+                {categories.map((c) => {
+                  const active = categoryId === c.id;
+                  return (
+                    <Pressable
+                      key={c.id}
+                      testID={`edit-cat-${c.id}`}
+                      onPress={() => setCategoryId(c.id)}
+                      style={[
+                        styles.catChip,
+                        {
+                          backgroundColor: active ? tones.butter.deep : '#FFFFFF',
+                          borderColor: active ? tones.butter.deep : tones.butter.border,
+                        },
+                      ]}
+                    >
+                      <Text style={[styles.catChipText, active && { fontFamily: font.extrabold }]}>
+                        {c.icon_emoji ? `${c.icon_emoji} ` : ''}{c.name}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+
+              <Text style={styles.label}>Early access (optional) — ISO date</Text>
+              <TextInput
+                testID="edit-available-from"
+                value={availableFrom}
+                onChangeText={setAvailableFrom}
+                placeholder="2026-09-01T00:00:00+00:00"
+                placeholderTextColor={colors.mist}
+                autoCapitalize="none"
+                autoCorrect={false}
+                style={styles.input}
+              />
+              <Text style={styles.hint}>
+                If set to a future ISO date, only LM Plus members see the product until this date.
+              </Text>
 
               <Text style={styles.label}>Gallery images (up to 5) — first is the thumbnail</Text>
               <View style={styles.galleryWrap}>
@@ -393,4 +465,8 @@ const styles = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center',
   },
   galleryAddText: { fontFamily: font.bold, fontSize: 10, color: colors.ink, marginTop: 2 },
+  catRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 4 },
+  catChip: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, borderWidth: 1 },
+  catChipText: { fontFamily: font.bold, fontSize: 12, color: colors.ink },
+  hint: { marginTop: 4, fontFamily: font.sansRegular, fontSize: 11, color: colors.mist, fontStyle: 'italic' },
 });

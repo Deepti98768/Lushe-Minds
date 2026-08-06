@@ -184,11 +184,11 @@ function HomeEnvironmentCheck() {
           <Text style={heStyles.adviceText}>{ENV_ADVICE[pick]}</Text>
           {pick === 'overwhelmed' ? (
             <Pressable
-              testID="env-cta-specialists"
-              onPress={() => router.push('/(tabs)/specialists' as any)}
+              testID="env-cta-forum"
+              onPress={() => router.push('/(tabs)/forum' as any)}
               style={heStyles.ctaBtn}
             >
-              <Text style={heStyles.ctaText}>Book LM CONSULT</Text>
+              <Text style={heStyles.ctaText}>Ask the LM Forum</Text>
               <Ionicons name="arrow-forward" size={14} color={colors.ink} />
             </Pressable>
           ) : null}
@@ -197,7 +197,7 @@ function HomeEnvironmentCheck() {
 
       <Text style={heStyles.note}>
         Signs of child stress to watch: sleep changes, appetite shifts, clinginess, sudden regression, or new fears.
-        These are cues, not verdicts. When in doubt, ask a specialist.
+        These are cues, not verdicts. When in doubt, share with the community.
       </Text>
     </View>
   );

@@ -11,9 +11,10 @@ import { openRazorpayCheckout, isRazorpayWebSupported } from '@/src/razorpay';
 import { tones, colors, spacing, font, radius, shadow } from '@/src/theme';
 
 const BENEFITS: { emoji: string; label: string }[] = [
-  { emoji: '🎫', label: '20% off all LM CONSULT sessions' },
-  { emoji: '🛒', label: '10% off all LM Store purchases' },
-  { emoji: '🌷', label: 'Priority booking window on new slots' },
+  { emoji: '🛍️', label: '15% off all LM Store purchases' },
+  { emoji: '📚', label: 'Exclusive content library (meditations, worksheets, guides)' },
+  { emoji: '⭐', label: 'LM Plus badge on your forum posts & replies' },
+  { emoji: '🎁', label: 'Early access to new store products (48-hour window)' },
 ];
 
 export default function SubscriptionPlanScreen() {
@@ -141,6 +142,14 @@ export default function SubscriptionPlanScreen() {
               testID="sub-extend-btn"
               style={{ marginTop: spacing.md }}
             />
+            <PastelButton
+              tone="dustyLilac"
+              variant="secondary"
+              label="📚 Open Content Library"
+              onPress={() => router.push('/plus/content-library' as any)}
+              testID="sub-open-library"
+              style={{ marginTop: spacing.sm }}
+            />
           </View>
         ) : (
           <View
@@ -168,7 +177,7 @@ export default function SubscriptionPlanScreen() {
               testID="sub-subscribe-btn"
               style={{ marginTop: spacing.md }}
             />
-            <Text style={styles.devHint}>Payment runs in DEV mode — no real charge.</Text>
+            <Text style={styles.devHint}>Razorpay Test Mode · test card 4111 1111 1111 1111.</Text>
           </View>
         )}
 

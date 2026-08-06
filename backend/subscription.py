@@ -29,7 +29,7 @@ LM_PLUS_PERIOD_DAYS = 30
 LM_PLUS_PLAN_ID = "lm_plus_monthly"
 
 CONSULT_DISCOUNT_PCT = 20
-STORE_DISCOUNT_PCT = 10
+STORE_DISCOUNT_PCT = 15
 
 
 def _now_utc() -> datetime:

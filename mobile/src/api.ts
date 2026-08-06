@@ -250,8 +250,11 @@ export const api = {
     postJson<{ subscription: Subscription }>(`/subscription/verify-payment`, body),
 
   // ---------- Store ----------
-  storeProducts: (activeOnly = true) =>
-    request<{ products: StoreProduct[] }>(`/store/products?active_only=${activeOnly ? 'true' : 'false'}`),
+  storeProducts: (activeOnly = true, categoryId?: string) => {
+    const params = new URLSearchParams({ active_only: activeOnly ? 'true' : 'false' });
+    if (categoryId) params.set('category_id', categoryId);
+    return request<{ products: StoreProduct[] }>(`/store/products?${params.toString()}`);
+  },
   storeProduct: (id: string) => request<{ product: StoreProduct }>(`/store/products/${id}`),
   storeCreateOrder: (productId: string) =>
     postJson<{ order: StoreOrder; razorpay: RazorpayCheckout }>(`/store/orders`, { product_id: productId }),
@@ -337,6 +340,36 @@ export const api = {
     deleteJson<{ ok: boolean }>(`/forum/posts/${postId}`),
   forumDeleteReply: (replyId: string) =>
     deleteJson<{ ok: boolean }>(`/forum/replies/${replyId}`),
+
+  // ---------- Store categories ----------
+  storeCategoriesList: (includeInactive = false) =>
+    request<{ categories: StoreCategory[] }>(
+      `/store/categories?include_inactive=${includeInactive ? 'true' : 'false'}`,
+    ),
+  storeCategoryCreate: (body: Partial<StoreCategory>) =>
+    postJson<{ category: StoreCategory }>(`/store/categories`, body),
+  storeCategoryUpdate: (id: string, body: Partial<StoreCategory>) =>
+    request<{ category: StoreCategory }>(`/store/categories/${id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    }),
+  storeCategoryDelete: (id: string) =>
+    deleteJson<{ ok: boolean; soft_deleted?: boolean }>(`/store/categories/${id}`),
+
+  // ---------- LM Plus content library ----------
+  plusContentList: () =>
+    request<{ items: PlusContentItem[] }>(`/plus/content`),
+  plusContentCreate: (body: Partial<PlusContentItem>) =>
+    postJson<{ item: PlusContentItem }>(`/plus/content`, body),
+  plusContentUpdate: (id: string, body: Partial<PlusContentItem>) =>
+    request<{ item: PlusContentItem }>(`/plus/content/${id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    }),
+  plusContentDelete: (id: string) =>
+    deleteJson<{ ok: boolean }>(`/plus/content/${id}`),
 
   // ---------- Chat ----------
   chatThread: (bookingId: string) =>
@@ -634,6 +667,9 @@ export type StoreProduct = {
   created_at_iso: string;
   updated_at_iso?: string;
   created_by_user_id?: string;
+  category_id?: string | null;
+  available_from_iso?: string | null;
+  is_lm_plus_early_access?: boolean;
 };
 
 export type StoreProductInput = {
@@ -645,6 +681,31 @@ export type StoreProductInput = {
   image_urls?: string[] | null;
   digital_file_url: string;
   is_active?: boolean;
+  category_id?: string | null;
+  available_from_iso?: string | null;
+};
+
+// ---------- Store categories ----------
+export type StoreCategory = {
+  id: string;
+  name: string;
+  slug: string;
+  icon_emoji?: string | null;
+  sort_order: number;
+  is_active: boolean;
+};
+
+// ---------- LM Plus content ----------
+export type PlusContentType = 'meditation' | 'worksheet' | 'guide' | 'video';
+export type PlusContentItem = {
+  id: string;
+  title: string;
+  description: string;
+  type: PlusContentType | string;
+  url: string;
+  thumbnail_url?: string | null;
+  is_featured: boolean;
+  created_at: string;
 };
 
 export type StoreOrderStatus = 'pending_payment' | 'confirmed' | 'refunded';
@@ -706,6 +767,7 @@ export type ForumPost = {
   is_anonymous: boolean;
   child_age?: number | null;
   is_expert: boolean;
+  is_lm_plus?: boolean;
   title: string;
   body: string;
   voice_url?: string | null;
@@ -724,6 +786,7 @@ export type ForumReply = {
   is_anonymous: boolean;
   child_age?: number | null;
   is_expert: boolean;
+  is_lm_plus?: boolean;
   body: string;
   voice_url?: string | null;
   created_at: string;

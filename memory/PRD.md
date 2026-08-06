@@ -1,12 +1,21 @@
 # LUSHE MINDS — Product Requirements Document
 
-## Current status (Aug 2026 — V1 launch prep · LM Forum + onboarding)
+## Current status (Aug 2026 — V1 launch prep · LM Forum + Store Categories + Content Library)
 
 **V1 SCOPE**: shipping without LM Consult and LM Services (hidden from bar but routes intact — flip back on in V2). LM Forum, LM Store, LM Self Care, LM Parents, plus Home are the 5 public tabs.
 
 **What's live end-to-end**:
 - Phase 0-6 as before (design system, seed data, mood, chat, calls, reviews, LM Store MVP, LM Plus subscription).
 - Phase 7 (previous batch) — Marquee ticker, legal pages backend + admin editor, therapist availability admin, specialist photo upload.
+- **Phase 10 (this batch)** — V1 launch cleanup + LM Plus benefits refresh + Store Categories:
+  - Removed all "Talk to a specialist" / "Book LM CONSULT" CTAs from mood recs, milestones, stress-check, connection-card (backend untouched).
+  - Removed Upcoming Appointments block from Home.
+  - LM Plus benefits reworked: **Store discount 10% → 15%**. Old "20% off consults" + "Priority booking" replaced with: 🛍️ 15% off Store · 📚 Content Library · ⭐ LM+ forum badge · 🎁 48h early access.
+  - **Content Library** — `/api/plus/content` (GET LM Plus-only, POST/PATCH/DELETE Deepthi-only), 3 seeded items, gated `/plus/content-library.tsx` + `/plus/admin/manage-content.tsx` admin.
+  - **LM+ badge on forum** — `is_lm_plus` auto-hydrated on posts/replies (Deepthi's ✨ EXPERT wins over LM+).
+  - **Early access** — Products get `available_from_iso`; non-LM-Plus users don't see future-dated items; LM Plus/Deepthi see them with a "LM Plus early access" chip.
+  - Home LM Store card recolored **butter → sky blue** with navy text.
+  - **Store Categories** — `/api/store/categories` CRUD (Deepthi-only writes) + 4 seeded (Ebooks 📖 · Guided Meditations 🎧 · Printables & Worksheets 📄 · Video Courses 🎥). Products get `category_id`; GET filters. Client Store has category chips; admin has `manage-categories.tsx` + `edit-category.tsx`; edit-product has a Category picker.
 - Phase 8 (previous batch) — Razorpay Test Mode LIVE (`rzp_test_TMFchPoqvS5eYg`).
 - **Phase 9 (this batch)**:
   - 3-slide onboarding on first app open (fade / slide-up / scale animations, `Get Started` CTA); persists via AsyncStorage.

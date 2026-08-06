@@ -38,10 +38,18 @@ function ExpertBadge() {
   );
 }
 
+function LmPlusBadge() {
+  return (
+    <View style={styles.plusChip} testID="lm-plus-badge">
+      <Text style={styles.plusText}>LM+</Text>
+    </View>
+  );
+}
+
 function AuthorLine({
-  display, isAnonymous, childAge, isExpert, createdAt,
+  display, isAnonymous, childAge, isExpert, isLmPlus, createdAt,
 }: {
-  display: string; isAnonymous: boolean; childAge?: number | null; isExpert: boolean; createdAt: string;
+  display: string; isAnonymous: boolean; childAge?: number | null; isExpert: boolean; isLmPlus?: boolean; createdAt: string;
 }) {
   return (
     <View style={styles.authorRow}>
@@ -49,7 +57,7 @@ function AuthorLine({
         <Text style={[styles.authorName, isExpert && { color: '#7C5A00' }]}>
           {isAnonymous ? '🎭 ' : ''}{display}
         </Text>
-        {isExpert ? <ExpertBadge /> : null}
+        {isExpert ? <ExpertBadge /> : (isLmPlus ? <LmPlusBadge /> : null)}
         {isAnonymous && childAge != null ? (
           <View style={styles.ageChip}>
             <Text style={styles.ageText}>child · {childAge}y</Text>
@@ -169,6 +177,7 @@ export default function ForumPostDetailScreen() {
                   isAnonymous={post.is_anonymous}
                   childAge={post.child_age}
                   isExpert={post.is_expert}
+                  isLmPlus={post.is_lm_plus}
                   createdAt={post.created_at}
                 />
                 <Text style={styles.postBody}>{post.body}</Text>
@@ -202,6 +211,7 @@ export default function ForumPostDetailScreen() {
                         isAnonymous={r.is_anonymous}
                         childAge={r.child_age}
                         isExpert={r.is_expert}
+                        isLmPlus={r.is_lm_plus}
                         createdAt={r.created_at}
                       />
                       <Text style={styles.replyBody}>{r.body}</Text>
@@ -288,6 +298,11 @@ const styles = StyleSheet.create({
     backgroundColor: '#F7E4A6', borderWidth: 1, borderColor: '#E6C879',
   },
   expertText: { fontFamily: font.extrabold, fontSize: 9, color: '#6B4E00', letterSpacing: 0.6 },
+  plusChip: {
+    paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4,
+    backgroundColor: tones.dustyLilac.base, borderWidth: 1, borderColor: tones.dustyLilac.deep,
+  },
+  plusText: { fontFamily: font.extrabold, fontSize: 9, color: '#4B3D6B', letterSpacing: 0.8 },
   ageChip: {
     paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4,
     backgroundColor: tones.sky.wash, borderWidth: 1, borderColor: tones.sky.border,

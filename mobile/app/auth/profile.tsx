@@ -369,7 +369,7 @@ export default function ProfileScreen() {
             </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.linkRowTitle}>LM PLUS Subscription</Text>
-              <Text style={styles.linkRowSub}>₹399/mo · 20% off consults · 10% off store</Text>
+              <Text style={styles.linkRowSub}>₹399/mo · 15% off store · Exclusive content library</Text>
             </View>
             <Ionicons name="chevron-forward" size={18} color={colors.ink} />
           </Pressable>
@@ -393,6 +393,54 @@ export default function ProfileScreen() {
               <View style={{ flex: 1 }}>
                 <Text style={styles.linkRowTitle}>Store Admin</Text>
                 <Text style={styles.linkRowSub}>Manage LM Store products &amp; orders</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={colors.ink} />
+            </Pressable>
+          ) : null}
+
+          {isOwnerAdmin ? (
+            <Pressable
+              testID="profile-category-admin"
+              onPress={() => router.push('/store/admin/manage-categories' as any)}
+              style={({ pressed }) => [
+                styles.linkRow,
+                {
+                  backgroundColor: tones.butter.base,
+                  borderColor: tones.butter.deep,
+                  transform: [{ scale: pressed ? 0.99 : 1 }],
+                },
+              ]}
+            >
+              <View style={[styles.linkRowIcon, { backgroundColor: tones.butter.wash, borderColor: tones.butter.deep }]}>
+                <Text style={{ fontSize: 18 }}>🏷️</Text>
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.linkRowTitle}>Category Admin</Text>
+                <Text style={styles.linkRowSub}>Organize Store into shoppable groups</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={colors.ink} />
+            </Pressable>
+          ) : null}
+
+          {isOwnerAdmin ? (
+            <Pressable
+              testID="profile-content-admin"
+              onPress={() => router.push('/plus/admin/manage-content' as any)}
+              style={({ pressed }) => [
+                styles.linkRow,
+                {
+                  backgroundColor: tones.dustyLilac.base,
+                  borderColor: tones.dustyLilac.deep,
+                  transform: [{ scale: pressed ? 0.99 : 1 }],
+                },
+              ]}
+            >
+              <View style={[styles.linkRowIcon, { backgroundColor: tones.dustyLilac.wash, borderColor: tones.dustyLilac.deep }]}>
+                <Text style={{ fontSize: 18 }}>📚</Text>
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.linkRowTitle}>Content Library Admin</Text>
+                <Text style={styles.linkRowSub}>Manage LM Plus meditations, worksheets, guides</Text>
               </View>
               <Ionicons name="chevron-forward" size={18} color={colors.ink} />
             </Pressable>

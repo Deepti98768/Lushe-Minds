@@ -73,62 +73,31 @@ const MOOD_RECOMMENDATIONS: Record<MoodKey, Recommendation[]> = {
     { key: 'gratitude', emoji: '💛', label: 'Practice gratitude', route: JOURNAL_ROUTE },
     { key: 'mindfulness', emoji: '🌿', label: 'Mindfulness in 5 minutes', route: BREATHING(5) },
     { key: 'kindness', emoji: '❤️', label: 'Share kindness with someone', route: KINDNESS_ROUTE },
-    {
-      key: 'specialist',
-      emoji: '👩‍⚕️',
-      label: 'Connect with a specialist to build lifelong emotional resilience.',
-      route: SPECIALISTS_ROUTE,
-    },
   ],
   calm: [
     { key: 'selfcare', emoji: '🌿', label: 'Self-care break', route: BREATHING(3) },
     { key: 'journal', emoji: '📝', label: 'Reflect in your journal', route: JOURNAL_ROUTE },
     { key: 'learn', emoji: '📚', label: 'Learn something new', route: LEARNING_ROUTE },
-    {
-      key: 'specialist',
-      emoji: '👩‍⚕️',
-      label: 'Discover practical strategies from our specialists.',
-      route: SPECIALISTS_ROUTE,
-    },
   ],
   okay: [
     { key: 'breathing', emoji: '🌬️', label: '3-minute breathing', route: BREATHING(3) },
     { key: 'journal-prompt', emoji: '📝', label: 'Journal prompt', route: JOURNAL_ROUTE },
     { key: 'tip', emoji: '💡', label: 'Daily wellness tip', action: 'scrollToDaily' },
-    {
-      key: 'specialist',
-      emoji: '👩‍⚕️',
-      label: 'A conversation with a specialist can help you move from okay to thriving.',
-      route: SPECIALISTS_ROUTE,
-    },
   ],
   overwhelmed: [
     { key: 'relax', emoji: '🧘', label: '5-minute guided relaxation', route: BREATHING(5) },
     { key: 'grounding', emoji: '🌿', label: 'Grounding exercise', route: GROUNDING_ROUTE },
     { key: 'tip', emoji: '📖', label: "Read today's wellness tip", action: 'scrollToDaily' },
-    {
-      key: 'specialist',
-      emoji: '👩‍⚕️',
-      label: 'Talk to a specialist for practical guidance and emotional support.',
-      route: SPECIALISTS_ROUTE,
-    },
   ],
   anxious: [
     { key: 'breathing', emoji: '🌬️', label: '3-minute breathing', route: BREATHING(3) },
     { key: 'journal', emoji: '📝', label: 'Journal', route: JOURNAL_ROUTE },
     { key: 'grounding', emoji: '🌿', label: 'Grounding exercise', route: GROUNDING_ROUTE },
-    { key: 'specialist', emoji: '👩‍⚕️', label: 'Book LM CONSULT', route: SPECIALISTS_ROUTE },
   ],
   sad: [
     { key: 'mindfulness', emoji: '🌿', label: 'Mindfulness practice', route: BREATHING(3) },
     { key: 'affirmation', emoji: '❤️', label: 'Positive affirmation', route: AFFIRMATION_ROUTE },
     { key: 'read-affirmation', emoji: '📖', label: "Read today's affirmation", route: AFFIRMATION_ROUTE },
-    {
-      key: 'specialist',
-      emoji: '👩‍⚕️',
-      label: "Reach out to one of our specialists if you'd like someone to walk alongside you.",
-      route: SPECIALISTS_ROUTE,
-    },
   ],
 };
 
@@ -682,8 +651,7 @@ function ClientHome() {
             />
           </View>
 
-          {/* ------------------ 8. Upcoming session (signed-in clients) ------------------ */}
-          <UpcomingBookingCard pulseNonce={pulseNonce} />
+          {/* ------------------ Upcoming Appointments block removed for V1 — LM Consult hidden. ------------------ */}
 
           {/* ------------------ 9. Remaining daily wellness cards ------------------ */}
           <View>

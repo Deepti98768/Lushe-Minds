@@ -18,7 +18,7 @@ from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-from auth import require_user
+from auth import require_user, optional_user
 import razorpay_client as rzp
 from subscription import is_lm_plus_active, store_discount_paise
 
@@ -51,6 +51,8 @@ class ProductIn(BaseModel):
     emoji: Optional[str] = Field(default=None, max_length=10)
     digital_file_url: str = Field(min_length=1)
     is_active: bool = True
+    category_id: Optional[str] = None
+    available_from_iso: Optional[str] = None
 
 
 class ProductPatch(BaseModel):
@@ -63,6 +65,8 @@ class ProductPatch(BaseModel):
     emoji: Optional[str] = Field(default=None, max_length=10)
     digital_file_url: Optional[str] = None
     is_active: Optional[bool] = None
+    category_id: Optional[str] = None
+    available_from_iso: Optional[str] = None
 
 
 class OrderCreateIn(BaseModel):
@@ -91,7 +95,14 @@ def _rupee(paise: int) -> str:
 
 
 def _enrich_product(p: dict) -> dict:
-    return {**p, "price_display": _rupee(int(p.get("price_paise", 0)))}
+    now = _iso(_now_utc())
+    af = p.get("available_from_iso")
+    is_early = bool(af and af > now)
+    return {
+        **p,
+        "price_display": _rupee(int(p.get("price_paise", 0))),
+        "is_lm_plus_early_access": is_early,
+    }
 
 
 def _enrich_order(o: dict, product: Optional[dict] = None) -> dict:
@@ -116,9 +127,36 @@ def build_store_router(db_getter: Callable[[], Any]) -> APIRouter:
 
     # ----- Public product endpoints -----
     @router.get("/products")
-    async def list_products(active_only: bool = Query(True)):
+    async def list_products(
+        active_only: bool = Query(True),
+        category_id: Optional[str] = Query(default=None),
+        user: Optional[dict] = Depends(optional_user),
+    ):
         q: dict[str, Any] = {"is_active": True} if active_only else {}
+        if category_id:
+            q["category_id"] = category_id
         rows = await _db().store_products.find(q, {"_id": 0}).sort("created_at_iso", -1).to_list(200)
+
+        # LM Plus early-access filter: hide products whose `available_from_iso`
+        # is still in the future — unless the requester is an active LM Plus
+        # subscriber (or Deepthi).
+        now_iso = _iso(_now_utc())
+        is_owner = bool(user and (user.get("email") or "").lower() == "deepthi@lushemindsapp.com")
+        lm_plus = False
+        if user and not is_owner:
+            try:
+                lm_plus = await is_lm_plus_active(_db(), user.get("id") or "")
+            except Exception:
+                lm_plus = False
+        privileged = is_owner or lm_plus
+
+        def _visible(row: dict) -> bool:
+            af = row.get("available_from_iso")
+            if not af:
+                return True
+            return privileged or af <= now_iso
+
+        rows = [r for r in rows if _visible(r)]
         return {"products": [_enrich_product(r) for r in rows]}
 
     @router.get("/products/{product_id}")

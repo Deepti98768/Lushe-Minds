@@ -113,7 +113,7 @@ export default function CheckoutScreen() {
                 <Text style={styles.summaryTotal}>{product.price_display}</Text>
               </View>
               <Text style={styles.lmPlusNote}>
-                LM PLUS members save 10% ✨ Discount applied at payment if active.
+                LM PLUS members save 15% ✨ Discount applied at payment if active.
               </Text>
             </View>
 

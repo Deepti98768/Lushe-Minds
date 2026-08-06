@@ -155,10 +155,10 @@ export default function StressCheckScreen() {
               testID="stress-cta-selfcare"
             />
             <PastelButton
-              tone="blush"
-              label="Book LM CONSULT"
-              onPress={() => router.push('/(tabs)/specialists' as any)}
-              testID="stress-cta-specialists"
+              tone="sky"
+              label="Ask the LM Forum"
+              onPress={() => router.push('/(tabs)/forum' as any)}
+              testID="stress-cta-forum"
             />
             <PastelButton
               tone="peach"
