@@ -2,6 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import { api, setAuthTokenProvider } from './api';
 
 const TOKEN_KEY = 'lm_jwt';
+const STORAGE_PREF_KEY = 'lm_remember';
 const DEVICE_ID_KEY = 'lm_device_id';
 
 function getDeviceId() {
@@ -11,6 +12,28 @@ function getDeviceId() {
     localStorage.setItem(DEVICE_ID_KEY, id);
   }
   return id;
+}
+
+function readToken() {
+  return localStorage.getItem(TOKEN_KEY) || sessionStorage.getItem(TOKEN_KEY);
+}
+
+function writeToken(token, remember) {
+  if (remember) {
+    localStorage.setItem(TOKEN_KEY, token);
+    localStorage.setItem(STORAGE_PREF_KEY, '1');
+    sessionStorage.removeItem(TOKEN_KEY);
+  } else {
+    sessionStorage.setItem(TOKEN_KEY, token);
+    localStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem(STORAGE_PREF_KEY);
+  }
+}
+
+function clearToken() {
+  localStorage.removeItem(TOKEN_KEY);
+  localStorage.removeItem(STORAGE_PREF_KEY);
+  sessionStorage.removeItem(TOKEN_KEY);
 }
 
 const AuthContext = createContext(null);
@@ -29,7 +52,7 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     (async () => {
       try {
-        const t = localStorage.getItem(TOKEN_KEY);
+        const t = readToken();
         if (t) {
           tokenRef.current = t;
           setToken(t);
@@ -39,7 +62,7 @@ export function AuthProvider({ children }) {
           } catch {
             tokenRef.current = null;
             setToken(null);
-            localStorage.removeItem(TOKEN_KEY);
+            clearToken();
           }
         }
       } finally {
@@ -48,11 +71,11 @@ export function AuthProvider({ children }) {
     })();
   }, []);
 
-  const signInWithResponse = useCallback(async (res) => {
+  const signInWithResponse = useCallback(async (res, remember = true) => {
     tokenRef.current = res.token;
     setToken(res.token);
     setUser(res.user);
-    localStorage.setItem(TOKEN_KEY, res.token);
+    writeToken(res.token, remember);
     try {
       const did = getDeviceId();
       await api.linkDevice({ device_id: did });
@@ -64,7 +87,7 @@ export function AuthProvider({ children }) {
     tokenRef.current = null;
     setToken(null);
     setUser(null);
-    localStorage.removeItem(TOKEN_KEY);
+    clearToken();
   }, []);
 
   const refresh = useCallback(async () => {
