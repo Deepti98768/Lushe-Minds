@@ -12,3 +12,14 @@
   - Added Google Fonts (Playfair Display, Nunito) and marquee animation
 - **Files modified**: All files under frontend/src/
 - **Mobile files referenced**: All files under mobile/app/, mobile/src/api.ts, mobile/src/auth.tsx, mobile/src/theme.ts
+
+## Iteration 2 — Critical Fixes (Home incomplete, Login broken, Dropdown missing, Legal pages)
+- **Commit**: 3cce3429c8d3e5200b82763698812363712940f1
+- **Date**: 2026-08-06
+- **Changes**:
+  - REWRITTEN HomePage.js with all 8 required sections: marquee ticker (50-quote pool), mood tracker, weekly mood chart (7-bar), LM Store horizontal product carousel, Emotional Card of Day (30-day pool), Today's Parenting Insight (30-day pool), motivation+affirmation daily cards, self-care micro-tools grid
+  - REWRITTEN Layout.js: avatar dropdown menu with Profile, My Orders, LM Plus, Privacy/Terms/Refund links; ADMIN section (Store/Category/Content/Legal) for therapist users like Deepthi; footer with legal links on every page
+  - REWRITTEN LegalPage.js: properly renders plain-text content from GET /api/legal/{key} with formatted sections; accessible without login
+  - Verified login flow: email signup + login + redirect works end-to-end
+  - Verified Deepthi admin login shows admin rows in dropdown
+- **Files modified**: frontend/src/pages/HomePage.js, frontend/src/components/Layout.js, frontend/src/pages/LegalPage.js
