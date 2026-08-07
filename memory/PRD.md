@@ -1,3 +1,35 @@
+# PHASE 11 — Google Sign-In LIVE (Feb 2026)
+
+**Emergent-managed Google OAuth** replaces the previous DEV mock. Status: **LIVE (no longer mocked)**.
+
+## Backend
+- New endpoint `POST /api/auth/google/session {session_id, device_id?}`:
+  1. Verifies `session_id` server-side by calling `https://demobackend.emergentagent.com/auth/v1/env/oauth/session-data` with `X-Session-ID` header (`httpx`).
+  2. Extracts `email`, `id` (google_sub), and `name` from the Emergent response.
+  3. Upserts user in `users` collection — prefer `google_sub` → then existing email (retro-links `google_sub` to the account and marks `auth_provider: "google"`). New users created with `role: "client"` + `auth_provider: "google"`, splitting `name` into first/last (best-effort).
+  4. Returns our normal Bearer JWT + `_public_user()` + `is_new_user` — same shape as email/password login.
+- Old `POST /api/auth/dev/google` endpoint kept for backward compat but marked `deprecated=True` on the router; every call logs `[DEPRECATED]` at WARNING level. Continues to short-circuit with 404 when `GOOGLE_CLIENT_ID` is set.
+- Legacy `POST /api/auth/google` (id_token flow) kept as-is for compatibility.
+
+## Mobile
+- **Sign-in screen** (`/app/mobile/app/auth/signin.tsx`) restores "Continue with Google" as a soft pastel white pill with a "G" logo circle. Shown on both sign-in AND sign-up modes.
+- Flow: `Linking.createURL('auth')` → `WebBrowser.openAuthSessionAsync(https://auth.emergentagent.com/?redirect=...)` → parse `session_id` from `result.url` (hash or query; cold-start fallback via `Linking.getInitialURL()`) → `POST /api/auth/google/session` → `signInWithResponse(res, {remember})` → route to `/auth/interest-picker` for new users or `/(tabs)` for returning users.
+- Web-preview path also handled (`window.location.href = authUrl`) per the playbook.
+- No new native packages required — `expo-web-browser` and `expo-linking` were already installed.
+- Comment in code carries the required reminder: **"DO NOT HARDCODE THE URL, OR ADD ANY FALLBACKS OR REDIRECT URLS, THIS BREAKS THE AUTH"**.
+
+## Verification (this batch)
+- `POST /api/auth/google/session` with a bogus `session_id` → 401 "Invalid or expired Google session" (Emergent OAuth reached).
+- `POST /api/auth/dev/google` still returns a valid JWT but now emits `[DEPRECATED] /auth/dev/google was called…` at WARNING.
+- Sign-in screen screenshot captured showing: WELCOME header, Sign in / Sign up toggle, Email + Password, Forgot password?, Remember me on this device, Sign in button, OR divider, "G Continue with Google" pastel pill, Continue as guest.
+
+## Not touched
+- Chat/call/booking core, existing email + Forgot Password flows.
+- Phone/OTP UI still hidden (gated on MSG91 DLT).
+
+---
+
+
 # V1: MOBILE-ONLY — Web app dropped (Feb 2026)
 
 **Decision:** The `/app/frontend/` React web app has been permanently removed. LUSHE MINDS ships as an Expo mobile app only for V1 (and going forward). No web mirror will be built.

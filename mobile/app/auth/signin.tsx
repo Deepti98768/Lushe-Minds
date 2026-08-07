@@ -14,6 +14,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
+import * as WebBrowser from 'expo-web-browser';
+import * as Linking from 'expo-linking';
 
 import { tones, colors, spacing, font, radius, shadow } from '@/src/theme';
 import { api } from '@/src/api';
@@ -38,6 +40,7 @@ export default function SignInScreen() {
 
   const [mode, setMode] = useState<Mode>('signin');
   const [busy, setBusy] = useState(false);
+  const [googleBusy, setGoogleBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [remember, setRemember] = useState(true);
   const [showPw, setShowPw] = useState(false);
@@ -84,6 +87,57 @@ export default function SignInScreen() {
       setBusy(false);
     }
   }, [email, password, firstName, mode, remember, pwOk, router, signInWithResponse, getDeviceId]);
+
+  // ---------- Continue with Google (Emergent-managed OAuth) ----------
+  // REMINDER: DO NOT HARDCODE THE URL, OR ADD ANY FALLBACKS OR REDIRECT URLS, THIS BREAKS THE AUTH.
+  const signInWithGoogle = useCallback(async () => {
+    setError(null);
+    setGoogleBusy(true);
+    try {
+      // Platform-specific redirect URL (per Emergent Auth playbook).
+      const redirectUrl =
+        Platform.OS === 'web'
+          ? // eslint-disable-next-line no-undef
+            (typeof window !== 'undefined' ? window.location.origin + '/' : '')
+          : Linking.createURL('auth');
+      const authUrl = `https://auth.emergentagent.com/?redirect=${encodeURIComponent(redirectUrl)}`;
+
+      let sessionId: string | null = null;
+      if (Platform.OS === 'web') {
+        // eslint-disable-next-line no-undef
+        if (typeof window !== 'undefined') window.location.href = authUrl;
+        return;
+      }
+
+      const result = await WebBrowser.openAuthSessionAsync(authUrl, redirectUrl);
+      if (result.type !== 'success' || !result.url) {
+        setGoogleBusy(false);
+        return; // user cancelled or dismissed
+      }
+      // Extract session_id from either the hash fragment or query string.
+      const raw = result.url;
+      const hashMatch = raw.match(/[#&?]session_id=([^&#]+)/);
+      if (hashMatch && hashMatch[1]) sessionId = decodeURIComponent(hashMatch[1]);
+      if (!sessionId) {
+        // Cold-start fallback per playbook.
+        const initial = await Linking.getInitialURL();
+        const m = initial?.match(/[#&?]session_id=([^&#]+)/);
+        if (m && m[1]) sessionId = decodeURIComponent(m[1]);
+      }
+      if (!sessionId) throw new Error('Could not read Google session. Please try again.');
+
+      const did = await getDeviceId();
+      const res = await api.googleSessionExchange(sessionId, did);
+      await signInWithResponse(res, { remember });
+      router.replace(res.is_new_user ? '/auth/interest-picker' : ('/(tabs)' as any));
+    } catch (e: any) {
+      const msg = String(e?.message ?? '');
+      const detail = msg.split(': ').slice(1).join(': ').trim();
+      setError(detail || msg || 'Google sign-in failed. Please try again.');
+    } finally {
+      setGoogleBusy(false);
+    }
+  }, [getDeviceId, remember, router, signInWithResponse]);
 
   return (
     <LinearGradient
@@ -217,6 +271,34 @@ export default function SignInScreen() {
             {error ? <Text style={styles.errorText} testID="signin-error">{error}</Text> : null}
           </View>
 
+          {/* --- OR divider + Continue with Google --- */}
+          <View style={styles.orRow}>
+            <View style={styles.orLine} />
+            <Text style={styles.orText}>or</Text>
+            <View style={styles.orLine} />
+          </View>
+
+          <Pressable
+            testID="signin-google"
+            onPress={signInWithGoogle}
+            disabled={googleBusy}
+            style={({ pressed }) => [
+              styles.googleBtn,
+              { opacity: googleBusy ? 0.6 : pressed ? 0.92 : 1 },
+            ]}
+          >
+            {googleBusy ? (
+              <ActivityIndicator color={colors.ink} />
+            ) : (
+              <>
+                <View style={styles.googleLogo}>
+                  <Text style={styles.googleG}>G</Text>
+                </View>
+                <Text style={styles.googleText}>Continue with Google</Text>
+              </>
+            )}
+          </Pressable>
+
           <Pressable
             testID="signin-guest"
             onPress={() => router.replace('/(tabs)')}
@@ -329,6 +411,26 @@ const styles = StyleSheet.create({
   },
   primaryText: { fontFamily: font.bold, fontSize: 15, color: colors.ink },
   errorText: { fontFamily: font.semibold, fontSize: 13, color: '#B04747', textAlign: 'center' },
+  orRow: {
+    flexDirection: 'row', alignItems: 'center', gap: 10,
+    marginTop: spacing.lg, marginBottom: spacing.md,
+  },
+  orLine: { flex: 1, height: 1, backgroundColor: tones.blush.border },
+  orText: { fontFamily: font.bold, fontSize: 11, color: colors.mist, letterSpacing: 1.4, textTransform: 'uppercase' },
+  googleBtn: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
+    gap: 10, paddingVertical: 14,
+    backgroundColor: '#FFFFFF',
+    borderRadius: radius.pill, borderWidth: 1, borderColor: tones.dustyLilac.deep,
+    ...shadow.soft,
+  },
+  googleLogo: {
+    width: 22, height: 22, borderRadius: 11,
+    backgroundColor: tones.cream.wash, borderWidth: 1, borderColor: tones.dustyLilac.deep,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  googleG: { fontFamily: font.extrabold, fontSize: 13, color: '#4285F4' },
+  googleText: { fontFamily: font.bold, fontSize: 14, color: colors.ink },
   ghostLink: { alignSelf: 'center', marginTop: spacing.lg, padding: spacing.sm },
   ghostLinkText: { fontFamily: font.semibold, fontSize: 13, color: colors.mist, textDecorationLine: 'underline' },
 });

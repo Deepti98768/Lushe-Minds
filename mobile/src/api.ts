@@ -322,6 +322,13 @@ export const api = {
   forumTrending: (limit = 3) =>
     request<{ posts: TrendingForumPost[] }>(`/forum/trending?limit=${limit}`),
 
+  // ---------- Google Sign-In (Emergent-managed OAuth) ----------
+  googleSessionExchange: (session_id: string, device_id?: string) =>
+    postJson<AuthResponse & { is_new_user?: boolean }>(`/auth/google/session`, {
+      session_id,
+      ...(device_id ? { device_id } : {}),
+    }),
+
   // ---------- Specialists admin (Owner only) ----------
   specialistsAdminList: () => request<{ specialists: Therapist[] }>(`/specialists/admin/list`),
   specialistCreate: (payload: SpecialistInput) =>

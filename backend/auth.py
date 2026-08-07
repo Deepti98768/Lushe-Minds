@@ -211,6 +211,15 @@ class DevGoogleIn(BaseModel):
     device_id: Optional[str] = None
 
 
+class GoogleSessionIn(BaseModel):
+    """Emergent-managed Google OAuth session exchange payload."""
+
+    model_config = ConfigDict(extra="ignore")
+    session_id: str = Field(..., min_length=8, max_length=512)
+    device_id: Optional[str] = None
+    interest_area: Optional[InterestArea] = None
+
+
 class ProfilePatchIn(BaseModel):
     model_config = ConfigDict(extra="ignore")
     first_name: Optional[str] = Field(default=None, min_length=1, max_length=80)
@@ -420,7 +429,82 @@ def build_auth_router(db_getter) -> APIRouter:
             await _link_device_to_user(db, user["id"], payload.device_id)
         return {"token": create_jwt(user["id"]), "user": _public_user(user), "is_new_user": is_new_user}
 
-    # ----- Google -----
+    # ----- Google (Emergent-managed OAuth) -----
+    @router.post("/google/session")
+    async def google_session_exchange(payload: GoogleSessionIn):
+        """Exchange an Emergent-managed OAuth `session_id` for an app JWT.
+
+        Called by the mobile client after `WebBrowser.openAuthSessionAsync`
+        returns a `session_id`. We verify it server-side with Emergent, then
+        upsert the user (by email) and mint our normal Bearer JWT.
+        """
+        import httpx  # local import — dev-only path shouldn't slow cold start
+
+        try:
+            async with httpx.AsyncClient(timeout=10.0) as client:
+                r = await client.get(
+                    "https://demobackend.emergentagent.com/auth/v1/env/oauth/session-data",
+                    headers={"X-Session-ID": payload.session_id},
+                )
+        except httpx.HTTPError as e:
+            raise HTTPException(status_code=502, detail=f"Emergent OAuth unreachable: {e}") from e
+        if r.status_code != 200:
+            raise HTTPException(status_code=401, detail="Invalid or expired Google session")
+
+        try:
+            data = r.json()
+        except ValueError as e:
+            raise HTTPException(status_code=502, detail="Invalid OAuth response") from e
+
+        email = (data.get("email") or "").strip().lower()
+        google_sub = str(data.get("id") or "").strip()
+        full_name = (data.get("name") or "").strip()
+        if not email or not google_sub:
+            raise HTTPException(status_code=400, detail="Google session missing email/id")
+
+        # Split name into first/last (best-effort — Emergent gives one `name`).
+        parts = full_name.split(None, 1) if full_name else ["", ""]
+        first_name = (parts[0] or email.split("@")[0]).strip() or "Friend"
+        last_name = (parts[1] if len(parts) > 1 else "").strip() or None
+
+        db = _db()
+        # Prefer google_sub → then existing email.
+        user = await db.users.find_one({"google_sub": google_sub}, {"_id": 0})
+        if not user:
+            user = await db.users.find_one({"email": email}, {"_id": 0})
+            if user and not user.get("google_sub"):
+                await db.users.update_one(
+                    {"id": user["id"]},
+                    {"$set": {"google_sub": google_sub, "auth_provider": "google"}},
+                )
+                user["google_sub"] = google_sub
+
+        is_new_user = False
+        if not user:
+            user = await _create_user(
+                db,
+                email=email,
+                google_sub=google_sub,
+                first_name=first_name,
+                last_name=last_name,
+                role="client",
+                interest_area=payload.interest_area,
+                device_id=payload.device_id,
+            )
+            await db.users.update_one({"id": user["id"]}, {"$set": {"auth_provider": "google"}})
+            is_new_user = True
+        else:
+            await _touch_login(db, user["id"], payload.device_id)
+        if payload.device_id and not is_new_user:
+            await _link_device_to_user(db, user["id"], payload.device_id)
+
+        return {
+            "token": create_jwt(user["id"]),
+            "user": _public_user(user),
+            "is_new_user": is_new_user,
+        }
+
+    # ----- Google (legacy id_token flow — kept for backward compat) -----
     @router.post("/google")
     async def google_signin(payload: GoogleIn):
         db = _db()
@@ -479,9 +563,17 @@ def build_auth_router(db_getter) -> APIRouter:
             await _link_device_to_user(db, user["id"], payload.device_id)
         return {"token": create_jwt(user["id"]), "user": _public_user(user), "is_new_user": is_new_user}
 
-    @router.post("/dev/google")
+    @router.post("/dev/google", deprecated=True)
     async def dev_google_signin(payload: DevGoogleIn):
-        """DEV-only sign-in that creates or logs in a fake Google user by email."""
+        """DEV-only sign-in — DEPRECATED. Use POST /auth/google/session (Emergent-managed OAuth) instead.
+
+        Only works while GOOGLE_CLIENT_ID is unset. Logs a deprecation warning
+        on every call so we notice if it's still being invoked.
+        """
+        logger.warning(
+            "[DEPRECATED] /auth/dev/google was called for email=%s — please migrate to /auth/google/session (Emergent OAuth).",
+            payload.email,
+        )
         if _google_client_id():
             raise HTTPException(status_code=404, detail="DEV Google is disabled when GOOGLE_CLIENT_ID is set")
         db = _db()
