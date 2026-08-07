@@ -1,0 +1,44 @@
+{
+  "summary": "Deployment-stub verification (backend only, mobile skipped). All 4 requested checks PASSED via pytest against the public preview URL. Backend preview is healthy, legal endpoint serves content, Deepthi (owner admin) email login returns a valid JWT with role='therapist', and /app/frontend/ stub files exist and are non-empty.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_deployment_stub_verify.py",
+    "/app/test_reports/pytest/deployment_stub_verify.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "/app/frontend/.env is 143 bytes and contains a comment header — satisfies the Emergent deployer's requirement of a non-empty file.",
+    "/app/frontend/package.json has no-op start/build scripts and is marked private — safe stub.",
+    "README.md clearly documents this is a stub and not to re-enable [program:frontend] in supervisord.conf.",
+    "Note (observation only, not blocking): the repo already ships /app/frontend/node_modules and a yarn.lock alongside the stub. If the deploy pipeline is sensitive to those, the stub is still minimal enough (no dependencies declared in package.json) that they should be harmless — flagging so main agent is aware."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "100%", "frontend": "not_tested (mobile skipped per request)"},
+  "test_results": {
+    "total": 6,
+    "passed": 6,
+    "failed": 0,
+    "checks": [
+      "GET /api/health -> 200 {ok: true} PASS",
+      "GET /api/legal/privacy -> 200, non-empty body PASS",
+      "POST /api/auth/email/login (deepthi) -> 200, JWT present, role=therapist PASS",
+      "/app/frontend/.env exists, non-zero (143B), contains comment line PASS",
+      "/app/frontend/package.json exists, non-empty PASS",
+      "/app/frontend/README.md exists, non-empty PASS"
+    ]
+  },
+  "seed_data_creation": "None. Read-only verification.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Regression file at /app/backend/tests/test_deployment_stub_verify.py can be re-run any time to re-confirm deployment stub + preview health. Uses EXPO_PUBLIC_BACKEND_URL env var (falls back to the preview URL). Mobile UI intentionally not tested — this iteration is deployment-fix verification only.",
+  "rca_of_issue": "N/A — verification-only iteration. Deploy pipeline previously failed because /app/frontend/ was removed. Fix (stub .env + package.json + README) is in place and preview backend continues to serve health, legal, and auth flows correctly."
+}

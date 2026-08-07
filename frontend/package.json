@@ -1,0 +1,10 @@
+{
+  "name": "lusheminds-web-stub",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Placeholder — this project is mobile-only. Web frontend intentionally not built.",
+  "scripts": {
+    "start": "echo 'No web frontend — this project is mobile-only. See /app/mobile.'",
+    "build": "echo 'No build needed — no web frontend.'"
+  }
+}
