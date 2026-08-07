@@ -105,6 +105,7 @@ const styles = StyleSheet.create({
   card: {
     marginHorizontal: spacing.lg,
     marginTop: spacing.md,
+    marginBottom: spacing.md,
     borderRadius: radius.xl,
     borderWidth: 1,
     borderColor: tones.sky.deep,

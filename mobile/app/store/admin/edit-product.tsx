@@ -116,41 +116,54 @@ export default function EditProductScreen() {
     try {
       const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!perm.granted) {
-        Alert.alert('Permission needed', 'Please allow photo access to upload a thumbnail.');
+        Alert.alert(
+          'Permission needed',
+          perm.canAskAgain
+            ? 'Please allow photo access to upload gallery images.'
+            : 'Photo access is blocked. Enable it in Settings → Apps → Expo Go → Permissions.',
+        );
         return;
       }
+      const remaining = Math.max(1, 5 - imageUrls.length);
+      // expo-image-picker v17: `allowsEditing` is INCOMPATIBLE with `allowsMultipleSelection`.
+      // Setting both makes the picker refuse to open silently. Multi-select wins for gallery uploads.
       const picked = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        mediaTypes: (['images'] as unknown as ImagePicker.MediaTypeOptions),
         quality: 0.85,
-        allowsEditing: true,
-        aspect: [1, 1],
         allowsMultipleSelection: true,
-        selectionLimit: 5 - imageUrls.length,
+        selectionLimit: remaining,
       });
       if (picked.canceled || !picked.assets?.length) return;
       setUploading(true);
       let added = 0;
       for (const asset of picked.assets) {
         if (imageUrls.length + added >= 5) break;
+        const guessedName = asset.fileName
+          ?? (asset.uri ? asset.uri.split('/').pop() : null)
+          ?? `thumb-${Date.now()}-${added}.jpg`;
+        const guessedType =
+          asset.mimeType
+          || (guessedName.toLowerCase().endsWith('.png') ? 'image/png'
+            : guessedName.toLowerCase().endsWith('.webp') ? 'image/webp'
+            : 'image/jpeg');
         const formData = new FormData();
-        // @ts-ignore - React Native FormData shape
-        formData.append('file', {
-          uri: asset.uri,
-          name: asset.fileName ?? `thumb-${Date.now()}-${added}.jpg`,
-          type: asset.mimeType || 'image/jpeg',
-        });
+        // @ts-ignore - React Native FormData shape ({ uri, name, type })
+        formData.append('file', { uri: asset.uri, name: guessedName, type: guessedType });
         try {
           const res = await api.storeAdminUploadFile(formData);
           setImageUrls((prev) => (prev.length >= 5 ? prev : [...prev, res.url]));
           setThumbnail((cur) => cur || res.url);
           added += 1;
         } catch (e: any) {
-          Alert.alert('Upload failed', e?.message ?? 'Try again');
+          Alert.alert('Upload failed', String(e?.message ?? 'Try again'));
           break;
         }
       }
+      if (added === 0 && !picked.canceled) {
+        Alert.alert('No images uploaded', 'Please try again or pick a smaller image.');
+      }
     } catch (e: any) {
-      Alert.alert('Upload failed', e?.message ?? 'Try again');
+      Alert.alert('Image picker failed', String(e?.message ?? 'Try again'));
     } finally {
       setUploading(false);
     }

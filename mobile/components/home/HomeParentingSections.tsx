@@ -29,7 +29,7 @@ export function MeltdownSosBanner() {
         <Text style={styles.sosEmoji}>🚨</Text>
       </View>
       <View style={{ flex: 1 }}>
-        <Text style={styles.sosTitle}>Child having a meltdown?</Text>
+        <Text style={styles.sosTitle}>YOUR CHILD IS HAVING A MELTDOWN?</Text>
         <Text style={styles.sosSub}>
           Take a deep breath. You&apos;ve got this. Try any of these gentle, psychology-backed scripts to calm the storm — for your child and for you.
         </Text>

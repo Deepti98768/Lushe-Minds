@@ -39,23 +39,22 @@ export default function SosScriptsScreen() {
         contentContainerStyle={{ padding: spacing.lg, paddingTop: insets.top + spacing.md, paddingBottom: 60 }}
         showsVerticalScrollIndicator={false}
       >
-        <View style={styles.headerRow}>
-          <Pressable
-            testID="sos-back"
-            onPress={() => router.back()}
-            style={[styles.backBtn, { backgroundColor: tones.blush.base, borderColor: tones.blush.deep }]}
-          >
-            <Ionicons name="arrow-back" size={20} color={colors.ink} />
-          </Pressable>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.eyebrow}>🚨 IN-THE-MOMENT SCRIPTS</Text>
-            <Text style={styles.title}>Meltdown SOS</Text>
+          <View style={styles.headerRow}>
+            <Pressable
+              testID="sos-back"
+              onPress={() => router.back()}
+              style={[styles.backBtn, { backgroundColor: tones.blush.base, borderColor: tones.blush.deep }]}
+            >
+              <Ionicons name="arrow-back" size={20} color={colors.ink} />
+            </Pressable>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.title}>Meltdown SOS</Text>
+            </View>
           </View>
-        </View>
 
         <Text style={styles.intro}>
-          Deep breath. You&apos;ve got this. Try any of these gentle, psychology-backed
-          scripts to calm the storm — for your child, and for you.
+          Take a deep breath. You&apos;ve got this. Try any of these gentle, psychology-backed
+          scripts to calm the storm — for your child and for you.
         </Text>
 
         {error ? (
