@@ -305,28 +305,7 @@ export default function ProfileScreen() {
             </Pressable>
           </View>
 
-          {/* My Bookings quick link */}
-          <Pressable
-            testID="profile-my-bookings"
-            onPress={() => router.push('/profile/bookings' as any)}
-            style={({ pressed }) => [
-              styles.linkRow,
-              {
-                backgroundColor: tones.peach.base,
-                borderColor: tones.peach.deep,
-                transform: [{ scale: pressed ? 0.99 : 1 }],
-              },
-            ]}
-          >
-            <View style={[styles.linkRowIcon, { backgroundColor: tones.peach.wash, borderColor: tones.peach.deep }]}>
-              <Ionicons name="calendar-outline" size={18} color={colors.ink} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.linkRowTitle}>My Bookings</Text>
-              <Text style={styles.linkRowSub}>View sessions · cancel · reschedule</Text>
-            </View>
-            <Ionicons name="chevron-forward" size={18} color={colors.ink} />
-          </Pressable>
+          {/* My Bookings removed for V1 — Consult flow is disabled. */}
 
           {/* My Store Orders */}
           <Pressable

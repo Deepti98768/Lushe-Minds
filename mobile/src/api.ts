@@ -271,7 +271,29 @@ export const api = {
     deleteJson<{ ok: boolean }>(`/store/admin/products/${id}`),
   storeAdminUploadImage: (formData: FormData) =>
     postFormData<{ image_url: string }>(`/store/admin/upload`, formData),
+  storeAdminUploadFile: (formData: FormData) =>
+    postFormData<{ url: string; file_type: 'audio' | 'video' | 'pdf' | 'image'; size: number; filename: string }>(
+      `/store/admin/upload-file`,
+      formData,
+    ),
   storeAdminOrders: () => request<{ orders: StoreOrder[] }>(`/store/admin/orders`),
+
+  // ---------- Forgot Password ----------
+  forgotPasswordRequest: (email: string) =>
+    postJson<{ ok: boolean; message: string; dev_otp?: string; dev_message?: string }>(
+      `/auth/forgot-password/request`,
+      { email },
+    ),
+  forgotPasswordVerify: (email: string, otp: string) =>
+    postJson<{ ok: boolean; reset_token: string; expires_in_min: number }>(
+      `/auth/forgot-password/verify`,
+      { email, otp },
+    ),
+  forgotPasswordReset: (reset_token: string, new_password: string) =>
+    postJson<{ ok: boolean; message: string }>(`/auth/forgot-password/reset`, {
+      reset_token,
+      new_password,
+    }),
 
   // ---------- Specialists admin (Owner only) ----------
   specialistsAdminList: () => request<{ specialists: Therapist[] }>(`/specialists/admin/list`),
@@ -664,6 +686,7 @@ export type GratitudeEntry = {
 
 
 // ---------- Store ----------
+export type StoreContentType = 'audio' | 'video' | 'pdf' | 'image';
 export type StoreProduct = {
   id: string;
   title: string;
@@ -674,6 +697,8 @@ export type StoreProduct = {
   thumbnail_image_url?: string | null;
   image_urls?: string[] | null;
   digital_file_url: string;
+  content_url?: string | null;
+  content_type?: StoreContentType | null;
   is_active: boolean;
   created_at_iso: string;
   updated_at_iso?: string;
@@ -690,13 +715,16 @@ export type StoreProductInput = {
   emoji?: string | null;
   thumbnail_image_url?: string | null;
   image_urls?: string[] | null;
-  digital_file_url: string;
+  digital_file_url?: string;
+  content_url?: string | null;
+  content_type?: StoreContentType | null;
   is_active?: boolean;
   category_id?: string | null;
   available_from_iso?: string | null;
 };
 
 // ---------- Store categories ----------
+export type StoreCategoryContentType = 'audio' | 'video' | 'pdf' | 'image' | 'mixed';
 export type StoreCategory = {
   id: string;
   name: string;
@@ -704,6 +732,7 @@ export type StoreCategory = {
   icon_emoji?: string | null;
   sort_order: number;
   is_active: boolean;
+  content_type?: StoreCategoryContentType | null;
 };
 
 // ---------- LM Plus content ----------

@@ -45,6 +45,7 @@ from store import (
     build_store_uploads_router,
     ensure_store_indexes,
     seed_store_products,
+    migrate_content_fields,
 )
 from specialists import build_specialists_admin_router
 from legal import build_legal_router, seed_legal_pages
@@ -55,6 +56,10 @@ from store_categories import (
     ensure_category_indexes,
 )
 from plus_content import build_plus_router, seed_plus_content, ensure_plus_content_indexes
+from forgot_password import (
+    build_router as build_forgot_password_router,
+    ensure_indexes as ensure_forgot_pw_indexes,
+)
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
@@ -86,6 +91,7 @@ api_router.include_router(build_legal_router(lambda: db))
 api_router.include_router(build_forum_router(lambda: db))
 api_router.include_router(build_categories_router(lambda: db))
 api_router.include_router(build_plus_router(lambda: db))
+api_router.include_router(build_forgot_password_router(lambda: db))
 
 
 # ---------- Pydantic response models ----------
@@ -653,6 +659,9 @@ async def on_startup():
         created_products = await seed_store_products(db)
         if created_products:
             logger.info("Seeded store products: %s", ", ".join(created_products))
+        migrated = await migrate_content_fields(db)
+        if migrated:
+            logger.info("Store: migrated content_url/content_type on %d products", migrated)
     except Exception as e:
         logger.exception("Store setup failed: %s", e)
     try:
@@ -682,6 +691,10 @@ async def on_startup():
             logger.info("Seeded LM Plus content: %s", ", ".join(created_plus))
     except Exception as e:
         logger.exception("LM Plus content seed failed: %s", e)
+    try:
+        await ensure_forgot_pw_indexes(db)
+    except Exception as e:
+        logger.exception("Forgot-password indexes failed: %s", e)
 
 
 @app.on_event("shutdown")

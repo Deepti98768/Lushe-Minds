@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -22,6 +22,24 @@ import PastelButton from '@/components/PastelButton';
 import { api, API_BASE, StoreProduct } from '@/src/api';
 import { useAuth } from '@/src/auth';
 import { tones, colors, spacing, font, radius, shadow } from '@/src/theme';
+import * as DocumentPicker from 'expo-document-picker';
+
+type ContentType = 'audio' | 'video' | 'pdf' | 'image';
+type CategoryContentType = ContentType | 'mixed';
+
+const EXT_BY_TYPE: Record<CategoryContentType, string[]> = {
+  audio: ['mp3', 'm4a', 'aac', 'wav'],
+  video: ['mp4', 'mov', 'm4v'],
+  pdf: ['pdf', 'epub'],
+  image: ['jpg', 'jpeg', 'png', 'webp'],
+  mixed: ['mp3', 'm4a', 'aac', 'wav', 'mp4', 'mov', 'm4v', 'pdf', 'epub', 'jpg', 'jpeg', 'png', 'webp'],
+};
+
+function bytesFmt(n?: number | null): string {
+  if (!n || n < 1024) return `${n ?? 0} B`;
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+  return `${(n / (1024 * 1024)).toFixed(1)} MB`;
+}
 
 function fullImageUrl(u?: string | null) {
   if (!u) return undefined;
@@ -43,13 +61,16 @@ export default function EditProductScreen() {
   const [thumbnail, setThumbnail] = useState<string | null>(null);
   const [imageUrls, setImageUrls] = useState<string[]>([]);
   const [digitalUrl, setDigitalUrl] = useState('');
+  const [contentType, setContentType] = useState<ContentType | null>(null);
+  const [contentMeta, setContentMeta] = useState<{ filename?: string; size?: number } | null>(null);
   const [isActive, setIsActive] = useState(true);
   const [categoryId, setCategoryId] = useState<string | null>(null);
   const [availableFrom, setAvailableFrom] = useState('');
-  const [categories, setCategories] = useState<{ id: string; name: string; icon_emoji?: string | null }[]>([]);
+  const [categories, setCategories] = useState<{ id: string; name: string; icon_emoji?: string | null; content_type?: string | null }[]>([]);
 
   const [loading, setLoading] = useState(!isNew);
   const [uploading, setUploading] = useState(false);
+  const [uploadingContent, setUploadingContent] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -66,7 +87,8 @@ export default function EditProductScreen() {
         setEmoji(p.emoji || '');
         setThumbnail(p.thumbnail_image_url || null);
         setImageUrls(p.image_urls || (p.thumbnail_image_url ? [p.thumbnail_image_url] : []));
-        setDigitalUrl(p.digital_file_url);
+        setDigitalUrl((p as any).content_url || p.digital_file_url || '');
+        setContentType(((p as any).content_type as any) || null);
         setIsActive(p.is_active);
         setCategoryId(p.category_id || null);
         setAvailableFrom(p.available_from_iso || '');
@@ -102,30 +124,84 @@ export default function EditProductScreen() {
         quality: 0.85,
         allowsEditing: true,
         aspect: [1, 1],
+        allowsMultipleSelection: true,
+        selectionLimit: 5 - imageUrls.length,
       });
       if (picked.canceled || !picked.assets?.length) return;
-      const asset = picked.assets[0];
       setUploading(true);
-      const formData = new FormData();
-      // @ts-ignore - React Native FormData shape
-      formData.append('file', {
-        uri: asset.uri,
-        name: asset.fileName ?? `thumb-${Date.now()}.jpg`,
-        type: asset.mimeType || 'image/jpeg',
-      });
-      const res = await api.storeAdminUploadImage(formData);
-      // Add to the gallery; if this is the first upload, also set as thumbnail.
-      setImageUrls((prev) => {
-        const next = prev.length >= 5 ? prev : [...prev, res.image_url];
-        return next;
-      });
-      setThumbnail((cur) => cur || res.image_url);
+      let added = 0;
+      for (const asset of picked.assets) {
+        if (imageUrls.length + added >= 5) break;
+        const formData = new FormData();
+        // @ts-ignore - React Native FormData shape
+        formData.append('file', {
+          uri: asset.uri,
+          name: asset.fileName ?? `thumb-${Date.now()}-${added}.jpg`,
+          type: asset.mimeType || 'image/jpeg',
+        });
+        try {
+          const res = await api.storeAdminUploadFile(formData);
+          setImageUrls((prev) => (prev.length >= 5 ? prev : [...prev, res.url]));
+          setThumbnail((cur) => cur || res.url);
+          added += 1;
+        } catch (e: any) {
+          Alert.alert('Upload failed', e?.message ?? 'Try again');
+          break;
+        }
+      }
     } catch (e: any) {
       Alert.alert('Upload failed', e?.message ?? 'Try again');
     } finally {
       setUploading(false);
     }
-  }, []);
+  }, [imageUrls.length]);
+
+  // Category's declared content_type — informs the file picker filter.
+  const categoryContentType: CategoryContentType = useMemo(() => {
+    const cat = categories.find((c) => c.id === categoryId);
+    const t = (cat?.content_type as CategoryContentType | undefined) || 'mixed';
+    return (['audio', 'video', 'pdf', 'image', 'mixed'] as const).includes(t as any) ? t : 'mixed';
+  }, [categories, categoryId]);
+
+  const pickContent = useCallback(async () => {
+    setError(null);
+    try {
+      const res = await DocumentPicker.getDocumentAsync({
+        multiple: false,
+        copyToCacheDirectory: true,
+        type: '*/*',
+      });
+      if (res.canceled || !res.assets?.length) return;
+      const asset = res.assets[0];
+      const nameLower = (asset.name || '').toLowerCase();
+      const dot = nameLower.lastIndexOf('.');
+      const ext = dot >= 0 ? nameLower.slice(dot + 1) : '';
+      const allowed = EXT_BY_TYPE[categoryContentType];
+      if (!allowed.includes(ext)) {
+        Alert.alert(
+          'Wrong file type',
+          `This category expects ${categoryContentType.toUpperCase()} files. Allowed: ${allowed.join(', ')}`,
+        );
+        return;
+      }
+      setUploadingContent(true);
+      const formData = new FormData();
+      // @ts-ignore - React Native FormData shape
+      formData.append('file', {
+        uri: asset.uri,
+        name: asset.name,
+        type: asset.mimeType || 'application/octet-stream',
+      });
+      const uploaded = await api.storeAdminUploadFile(formData);
+      setDigitalUrl(uploaded.url);
+      setContentType(uploaded.file_type);
+      setContentMeta({ filename: uploaded.filename, size: uploaded.size });
+    } catch (e: any) {
+      Alert.alert('Upload failed', e?.message ?? 'Try again');
+    } finally {
+      setUploadingContent(false);
+    }
+  }, [categoryContentType]);
 
   const removeImage = useCallback((url: string) => {
     setImageUrls((prev) => prev.filter((u) => u !== url));
@@ -136,7 +212,7 @@ export default function EditProductScreen() {
     const priceNumber = parseInt(priceInr, 10);
     if (!title.trim()) return Alert.alert('Title required');
     if (!Number.isFinite(priceNumber) || priceNumber < 1) return Alert.alert('Enter a valid ₹ price');
-    if (!digitalUrl.trim()) return Alert.alert('Digital delivery URL required');
+    if (!digitalUrl.trim()) return Alert.alert('Upload the product content file first.');
 
     setSaving(true);
     setError(null);
@@ -149,6 +225,8 @@ export default function EditProductScreen() {
         thumbnail_image_url: thumbnail || (imageUrls[0] ?? null),
         image_urls: imageUrls,
         digital_file_url: digitalUrl.trim(),
+        content_url: digitalUrl.trim(),
+        content_type: contentType,
         is_active: isActive,
         category_id: categoryId,
         available_from_iso: availableFrom.trim() || null,
@@ -164,7 +242,7 @@ export default function EditProductScreen() {
     } finally {
       setSaving(false);
     }
-  }, [availableFrom, categoryId, description, digitalUrl, emoji, imageUrls, isActive, isNew, priceInr, productId, router, thumbnail, title]);
+  }, [availableFrom, categoryId, contentType, description, digitalUrl, emoji, imageUrls, isActive, isNew, priceInr, productId, router, thumbnail, title]);
 
   if (!hydrated) return null;
   const isOwnerAdmin = (user?.email || '').toLowerCase() === 'deepthi@lushemindsapp.com';
@@ -327,17 +405,50 @@ export default function EditProductScreen() {
                 ) : null}
               </View>
 
-              <Text style={styles.label}>Digital delivery URL</Text>
-              <TextInput
-                testID="edit-digital-url"
-                value={digitalUrl}
-                onChangeText={setDigitalUrl}
-                placeholder="https://drive.google.com/…"
-                placeholderTextColor={colors.mist}
-                autoCapitalize="none"
-                autoCorrect={false}
-                style={styles.input}
-              />
+              <Text style={styles.label}>Product content file</Text>
+              <Text style={styles.hint}>
+                {categoryContentType === 'mixed'
+                  ? 'This category accepts any content — audio, video, PDF, or images.'
+                  : `This category accepts ${categoryContentType.toUpperCase()} files only (${EXT_BY_TYPE[categoryContentType].join(', ')}).`}
+              </Text>
+              {digitalUrl ? (
+                <View style={styles.uploadPreview} testID="content-preview">
+                  <View style={styles.uploadIcon}>
+                    <Text style={{ fontSize: 24 }}>
+                      {contentType === 'audio' ? '🎧'
+                        : contentType === 'video' ? '🎥'
+                        : contentType === 'pdf' ? '📄'
+                        : contentType === 'image' ? '🖼️'
+                        : '📎'}
+                    </Text>
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.uploadName} numberOfLines={1}>
+                      {contentMeta?.filename || digitalUrl.split('/').pop() || 'Uploaded file'}
+                    </Text>
+                    <Text style={styles.uploadMeta}>
+                      {(contentType || 'file').toUpperCase()}{contentMeta?.size ? ` · ${bytesFmt(contentMeta.size)}` : ''}
+                    </Text>
+                  </View>
+                </View>
+              ) : null}
+              <Pressable
+                testID="edit-upload-content"
+                onPress={pickContent}
+                disabled={uploadingContent}
+                style={[styles.uploadBtnBig, uploadingContent && { opacity: 0.6 }]}
+              >
+                {uploadingContent ? (
+                  <ActivityIndicator color={colors.ink} />
+                ) : (
+                  <>
+                    <Ionicons name="cloud-upload-outline" size={18} color={colors.ink} />
+                    <Text style={styles.uploadBtnBigText}>
+                      {digitalUrl ? 'Replace product content' : 'Upload Product Content'}
+                    </Text>
+                  </>
+                )}
+              </Pressable>
 
               <View style={styles.switchRow}>
                 <View style={{ flex: 1 }}>
@@ -469,4 +580,23 @@ const styles = StyleSheet.create({
   catChip: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, borderWidth: 1 },
   catChipText: { fontFamily: font.bold, fontSize: 12, color: colors.ink },
   hint: { marginTop: 4, fontFamily: font.sansRegular, fontSize: 11, color: colors.mist, fontStyle: 'italic' },
+  uploadPreview: {
+    marginTop: 6, flexDirection: 'row', alignItems: 'center', gap: 10,
+    backgroundColor: '#FFFFFF', borderRadius: radius.lg, borderWidth: 1,
+    borderColor: tones.butter.border, padding: spacing.sm, ...shadow.soft,
+  },
+  uploadIcon: {
+    width: 46, height: 46, borderRadius: 12,
+    backgroundColor: tones.butter.wash, borderWidth: 1, borderColor: tones.butter.deep,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  uploadName: { fontFamily: font.bold, fontSize: 13, color: colors.ink },
+  uploadMeta: { fontFamily: font.sansRegular, fontSize: 11, color: colors.mist, marginTop: 2 },
+  uploadBtnBig: {
+    marginTop: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
+    gap: 8, paddingVertical: 14, borderRadius: radius.pill,
+    borderWidth: 1, borderStyle: 'dashed', borderColor: tones.butter.deep,
+    backgroundColor: '#FFFFFF',
+  },
+  uploadBtnBigText: { fontFamily: font.bold, fontSize: 14, color: colors.ink },
 });

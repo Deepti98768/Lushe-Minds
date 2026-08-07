@@ -29,6 +29,7 @@ export default function EditCategoryScreen() {
   const [emoji, setEmoji] = useState('');
   const [sortOrder, setSortOrder] = useState('100');
   const [isActive, setIsActive] = useState(true);
+  const [contentType, setContentType] = useState<'audio' | 'video' | 'pdf' | 'image' | 'mixed'>('mixed');
   const [loading, setLoading] = useState(!isNew);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -44,6 +45,7 @@ export default function EditCategoryScreen() {
       setEmoji(cat.icon_emoji || '');
       setSortOrder(String(cat.sort_order));
       setIsActive(cat.is_active);
+      setContentType(((cat as any).content_type as any) || 'mixed');
       setError(null);
     } catch (e: any) {
       setError(e?.message ?? 'Could not load category.');
@@ -67,6 +69,7 @@ export default function EditCategoryScreen() {
         icon_emoji: emoji.trim() || null,
         sort_order: so,
         is_active: isActive,
+        content_type: contentType,
       };
       if (isNew) await api.storeCategoryCreate(payload);
       else await api.storeCategoryUpdate(categoryId, payload);
@@ -76,7 +79,7 @@ export default function EditCategoryScreen() {
     } finally {
       setSaving(false);
     }
-  }, [categoryId, emoji, isActive, isNew, name, router, slug, sortOrder]);
+  }, [categoryId, contentType, emoji, isActive, isNew, name, router, slug, sortOrder]);
 
   if (!hydrated) return null;
   const isOwnerAdmin = (user?.email || '').toLowerCase() === 'deepthi@lushemindsapp.com';
@@ -144,6 +147,37 @@ export default function EditCategoryScreen() {
                 keyboardType="number-pad"
                 style={[styles.input, { maxWidth: 100 }]}
               />
+              <Text style={styles.label}>Content type</Text>
+              <View style={styles.ctypeRow} testID="cat-content-type-row">
+                {(['audio', 'video', 'pdf', 'image', 'mixed'] as const).map((k) => {
+                  const active = contentType === k;
+                  return (
+                    <Pressable
+                      key={k}
+                      testID={`cat-content-type-${k}`}
+                      onPress={() => setContentType(k)}
+                      style={[
+                        styles.ctypeChip,
+                        {
+                          backgroundColor: active ? tones.butter.deep : '#FFFFFF',
+                          borderColor: active ? tones.butter.deep : tones.butter.border,
+                        },
+                      ]}
+                    >
+                      <Text style={[styles.ctypeChipText, active && { fontFamily: font.extrabold }]}>
+                        {k === 'audio' ? '🎧 Audio'
+                          : k === 'video' ? '🎥 Video'
+                          : k === 'pdf' ? '📄 PDF / Ebook'
+                          : k === 'image' ? '🖼️ Image'
+                          : '🎁 Mixed'}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+              <Text style={styles.hint}>
+                Determines which file types Deepthi can upload for products in this category.
+              </Text>
               <View style={styles.activeRow}>
                 <Text style={styles.activeLabel}>Active (visible to shoppers)</Text>
                 <Switch
@@ -191,4 +225,8 @@ const styles = StyleSheet.create({
     borderWidth: 1, borderColor: tones.butter.border, padding: spacing.md, ...shadow.soft,
   },
   activeLabel: { fontFamily: font.bold, fontSize: 13, color: colors.ink, flex: 1 },
+  ctypeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 4 },
+  ctypeChip: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, borderWidth: 1 },
+  ctypeChipText: { fontFamily: font.bold, fontSize: 12, color: colors.ink },
+  hint: { marginTop: 4, fontFamily: font.regular, fontSize: 11, color: colors.mist, fontStyle: 'italic' },
 });

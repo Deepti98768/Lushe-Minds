@@ -43,7 +43,7 @@ type AuthCtx = {
   token: string | null;
   hydrated: boolean;
   signedIn: boolean;
-  signInWithResponse: (res: AuthResponse) => Promise<void>;
+  signInWithResponse: (res: AuthResponse, opts?: { remember?: boolean }) => Promise<void>;
   signOut: () => Promise<void>;
   refresh: () => Promise<void>;
   getDeviceId: () => Promise<string>;
@@ -87,11 +87,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     })();
   }, []);
 
-  const signInWithResponse = useCallback(async (res: AuthResponse) => {
+  const signInWithResponse = useCallback(async (res: AuthResponse, opts?: { remember?: boolean }) => {
     tokenRef.current = res.token;
     setToken(res.token);
     setUser(res.user);
-    await tokenSet(res.token);
+    // Remember me: persist token to SecureStore. Otherwise keep it in-memory
+    // only (token disappears on cold-start / app quit).
+    if (opts?.remember !== false) {
+      await tokenSet(res.token);
+    } else {
+      await tokenClear();
+    }
     // Retro-link this device's guest history to the user
     try {
       const did = await getDeviceId();

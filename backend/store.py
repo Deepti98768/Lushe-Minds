@@ -70,6 +70,36 @@ STORE_UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
 ALLOWED_IMG_MIME = {"image/jpeg", "image/png", "image/webp"}
 MAX_IMG_BYTES = 5 * 1024 * 1024
 
+# Multi-kind upload matrix — used by /admin/upload-file (Deepthi-only).
+# Extension → (kind, max_bytes)
+_ALLOWED_UPLOADS: dict[str, tuple[str, int]] = {
+    # Images
+    ".jpg":  ("image",  10 * 1024 * 1024),
+    ".jpeg": ("image",  10 * 1024 * 1024),
+    ".png":  ("image",  10 * 1024 * 1024),
+    ".webp": ("image",  10 * 1024 * 1024),
+    # Audio
+    ".mp3":  ("audio", 100 * 1024 * 1024),
+    ".m4a":  ("audio", 100 * 1024 * 1024),
+    ".aac":  ("audio", 100 * 1024 * 1024),
+    ".wav":  ("audio", 100 * 1024 * 1024),
+    # Video
+    ".mp4":  ("video", 500 * 1024 * 1024),
+    ".mov":  ("video", 500 * 1024 * 1024),
+    ".m4v":  ("video", 500 * 1024 * 1024),
+    # Docs
+    ".pdf":  ("pdf",   50 * 1024 * 1024),
+    ".epub": ("pdf",   50 * 1024 * 1024),
+}
+
+
+def _kind_from_ext(fname: str) -> Optional[str]:
+    fname_lower = (fname or "").lower()
+    for ext, (kind, _) in _ALLOWED_UPLOADS.items():
+        if fname_lower.endswith(ext):
+            return kind
+    return None
+
 
 def _now_utc() -> datetime:
     return datetime.now(timezone.utc)
@@ -90,7 +120,9 @@ class ProductIn(BaseModel):
     thumbnail_image_url: Optional[str] = None
     image_urls: Optional[list[str]] = None
     emoji: Optional[str] = Field(default=None, max_length=10)
-    digital_file_url: str = Field(min_length=1)
+    digital_file_url: str = Field(default="", min_length=0)
+    content_url: Optional[str] = None
+    content_type: Optional[Literal["audio", "video", "pdf", "image"]] = None
     is_active: bool = True
     category_id: Optional[str] = None
     available_from_iso: Optional[str] = None
@@ -105,6 +137,8 @@ class ProductPatch(BaseModel):
     image_urls: Optional[list[str]] = None
     emoji: Optional[str] = Field(default=None, max_length=10)
     digital_file_url: Optional[str] = None
+    content_url: Optional[str] = None
+    content_type: Optional[Literal["audio", "video", "pdf", "image"]] = None
     is_active: Optional[bool] = None
     category_id: Optional[str] = None
     available_from_iso: Optional[str] = None
@@ -139,8 +173,13 @@ def _enrich_product(p: dict) -> dict:
     now = _iso(_now_utc())
     af = p.get("available_from_iso")
     is_early = bool(af and af > now)
+    # Alias: `content_url` mirrors `digital_file_url` for the new upload flow.
+    file_url = p.get("digital_file_url") or p.get("content_url") or ""
+    content_type = p.get("content_type") or _guess_file_kind(file_url)
     return {
         **p,
+        "content_url": file_url,
+        "content_type": content_type,
         "price_display": _rupee(int(p.get("price_paise", 0))),
         "is_lm_plus_early_access": is_early,
     }
@@ -375,9 +414,13 @@ def build_store_router(db_getter: Callable[[], Any]) -> APIRouter:
         product = await db.store_products.find_one({"id": product_id}, {"_id": 0})
         if not product:
             raise HTTPException(status_code=404, detail="Product not found")
-        file_url = product.get("digital_file_url") or ""
+        file_url = product.get("content_url") or product.get("digital_file_url") or ""
         if not file_url:
             raise HTTPException(status_code=404, detail="No file attached")
+        # Local uploads (/api/uploads/...) → serve via absolute URL so
+        # native players can hit the packager preview host.
+        if file_url.startswith("/"):
+            file_url = _absolute_url(file_url)
         return RedirectResponse(url=file_url, status_code=302)
 
     # ----- Admin endpoints -----
@@ -387,12 +430,25 @@ def build_store_router(db_getter: Callable[[], Any]) -> APIRouter:
         db = _db()
         pid = str(uuid.uuid4())
         now_iso = _iso(_now_utc())
+        data = payload.model_dump()
+        # Mirror content_url <-> digital_file_url so old callers keep working.
+        if data.get("content_url") and not data.get("digital_file_url"):
+            data["digital_file_url"] = data["content_url"]
+        if data.get("digital_file_url") and not data.get("content_url"):
+            data["content_url"] = data["digital_file_url"]
+        if not data.get("digital_file_url"):
+            raise HTTPException(status_code=400, detail="Product content file is required.")
+        # Auto-detect content_type when not supplied.
+        if not data.get("content_type"):
+            kind = _kind_from_ext(data["digital_file_url"]) or _guess_file_kind(data["digital_file_url"])
+            if kind in ("audio", "video", "pdf", "image"):
+                data["content_type"] = kind
         doc = {
             "id": pid,
             "created_by_user_id": user["id"],
             "created_at_iso": now_iso,
             "updated_at_iso": now_iso,
-            **payload.model_dump(),
+            **data,
         }
         await db.store_products.insert_one(dict(doc))
         return {"product": _enrich_product({k: v for k, v in doc.items() if k != "_id"})}
@@ -404,6 +460,11 @@ def build_store_router(db_getter: Callable[[], Any]) -> APIRouter:
         _require_admin(user)
         db = _db()
         updates = {k: v for k, v in payload.model_dump(exclude_unset=True).items() if v is not None}
+        # Mirror content_url <-> digital_file_url.
+        if "content_url" in updates and "digital_file_url" not in updates:
+            updates["digital_file_url"] = updates["content_url"]
+        if "digital_file_url" in updates and "content_url" not in updates:
+            updates["content_url"] = updates["digital_file_url"]
         if not updates:
             raise HTTPException(status_code=400, detail="No changes provided")
         updates["updated_at_iso"] = _iso(_now_utc())
@@ -475,6 +536,50 @@ def build_store_router(db_getter: Callable[[], Any]) -> APIRouter:
         fpath.write_bytes(data)
         return {"image_url": f"/api/uploads/store/{fname}"}
 
+    @router.post("/admin/upload-file")
+    async def admin_upload_file(
+        file: UploadFile = File(...), user: dict = Depends(require_user)
+    ):
+        """Multi-kind upload — Deepthi-only. Accepts images, audio, video, PDFs.
+
+        Returns `{url, file_type, size, filename}`. `file_type` is one of
+        `audio | video | pdf | image`.
+        """
+        _require_admin(user)
+        orig_name = (file.filename or "upload").lower()
+        # Pick allowed extension.
+        ext = None
+        for candidate, _spec in _ALLOWED_UPLOADS.items():
+            if orig_name.endswith(candidate):
+                ext = candidate
+                break
+        if not ext:
+            raise HTTPException(
+                status_code=400,
+                detail=(
+                    "Unsupported file type. Allowed: images (jpg/png/webp), "
+                    "audio (mp3/m4a/aac/wav), video (mp4/mov/m4v), pdf/epub."
+                ),
+            )
+        kind, max_bytes = _ALLOWED_UPLOADS[ext]
+        data = await file.read()
+        if len(data) > max_bytes:
+            raise HTTPException(
+                status_code=400,
+                detail=f"File too large — {kind} max is {max_bytes // (1024 * 1024)} MB.",
+            )
+        # Normalize .epub → pdf kind for the client player fallback.
+        stored_ext = ext.lstrip(".")
+        fname = f"{uuid.uuid4().hex}.{stored_ext}"
+        fpath = STORE_UPLOADS_DIR / fname
+        fpath.write_bytes(data)
+        return {
+            "url": f"/api/uploads/store/{fname}",
+            "file_type": kind,
+            "size": len(data),
+            "filename": file.filename or fname,
+        }
+
     return router
 
 
@@ -542,3 +647,27 @@ async def ensure_store_indexes(db) -> None:
     await db.store_orders.create_index("user_id")
     await db.store_orders.create_index("product_id")
     await db.store_orders.create_index("status")
+
+
+async def migrate_content_fields(db) -> int:
+    """Idempotent: backfill `content_url` + `content_type` on existing products.
+
+    Runs on startup — safe to run multiple times.
+    """
+    updated = 0
+    async for p in db.store_products.find(
+        {"$or": [{"content_url": {"$exists": False}}, {"content_type": {"$exists": False}}]},
+        {"_id": 0, "id": 1, "digital_file_url": 1, "content_url": 1, "content_type": 1},
+    ):
+        set_fields: dict = {}
+        file_url = p.get("content_url") or p.get("digital_file_url") or ""
+        if file_url and not p.get("content_url"):
+            set_fields["content_url"] = file_url
+        if file_url and not p.get("content_type"):
+            kind = _kind_from_ext(file_url) or _guess_file_kind(file_url)
+            if kind in ("audio", "video", "pdf", "image"):
+                set_fields["content_type"] = kind
+        if set_fields:
+            await db.store_products.update_one({"id": p["id"]}, {"$set": set_fields})
+            updated += 1
+    return updated

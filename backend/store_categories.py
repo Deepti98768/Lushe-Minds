@@ -27,6 +27,7 @@ class CategoryIn(BaseModel):
     icon_emoji: Optional[str] = Field(default=None, max_length=10)
     sort_order: int = 0
     is_active: bool = True
+    content_type: Optional[str] = Field(default=None, max_length=20)  # audio|video|pdf|image|mixed
 
 
 class CategoryPatch(BaseModel):
@@ -36,6 +37,7 @@ class CategoryPatch(BaseModel):
     icon_emoji: Optional[str] = Field(default=None, max_length=10)
     sort_order: Optional[int] = None
     is_active: Optional[bool] = None
+    content_type: Optional[str] = Field(default=None, max_length=20)
 
 
 def _slugify(s: str) -> str:
@@ -50,20 +52,26 @@ def _now_iso() -> str:
 
 
 DEFAULT_CATEGORIES = [
-    {"name": "Ebooks", "icon_emoji": "📖", "sort_order": 10},
-    {"name": "Guided Meditations", "icon_emoji": "🎧", "sort_order": 20},
-    {"name": "Printables & Worksheets", "icon_emoji": "📄", "sort_order": 30},
-    {"name": "Video Courses", "icon_emoji": "🎥", "sort_order": 40},
+    {"name": "Ebooks", "icon_emoji": "📖", "sort_order": 10, "content_type": "pdf"},
+    {"name": "Guided Meditations", "icon_emoji": "🎧", "sort_order": 20, "content_type": "audio"},
+    {"name": "Printables & Worksheets", "icon_emoji": "📄", "sort_order": 30, "content_type": "pdf"},
+    {"name": "Video Courses", "icon_emoji": "🎥", "sort_order": 40, "content_type": "video"},
 ]
 
 
 async def seed_store_categories(db) -> list[str]:
     created: list[str] = []
-    count = await db.store_categories.count_documents({})
-    if count > 0:
-        return created
     now = _now_iso()
     for spec in DEFAULT_CATEGORIES:
+        existing = await db.store_categories.find_one({"name": spec["name"]}, {"_id": 0, "id": 1, "content_type": 1})
+        if existing:
+            # Backfill content_type on already-seeded categories.
+            if not existing.get("content_type"):
+                await db.store_categories.update_one(
+                    {"id": existing["id"]},
+                    {"$set": {"content_type": spec["content_type"], "updated_at": now}},
+                )
+            continue
         cid = f"cat_{uuid.uuid4().hex[:10]}"
         doc = {
             "id": cid,
@@ -72,6 +80,7 @@ async def seed_store_categories(db) -> list[str]:
             "icon_emoji": spec.get("icon_emoji"),
             "sort_order": spec["sort_order"],
             "is_active": True,
+            "content_type": spec["content_type"],
             "created_at": now,
             "updated_at": now,
         }
@@ -109,6 +118,7 @@ def build_categories_router(db_getter: Callable[[], Any]) -> APIRouter:
             "icon_emoji": payload.icon_emoji,
             "sort_order": int(payload.sort_order),
             "is_active": bool(payload.is_active),
+            "content_type": payload.content_type or "mixed",
             "created_at": now,
             "updated_at": now,
         }
@@ -140,6 +150,8 @@ def build_categories_router(db_getter: Callable[[], Any]) -> APIRouter:
             updates["sort_order"] = int(d["sort_order"])
         if "is_active" in d:
             updates["is_active"] = bool(d["is_active"])
+        if "content_type" in d:
+            updates["content_type"] = d["content_type"]
         updates["updated_at"] = _now_iso()
         await db.store_categories.update_one({"id": category_id}, {"$set": updates})
         cat = await db.store_categories.find_one({"id": category_id}, {"_id": 0})

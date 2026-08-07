@@ -313,6 +313,11 @@ def build_auth_router(db_getter) -> APIRouter:
     @router.post("/email/signup")
     async def email_signup(payload: EmailSignupIn):
         db = _db()
+        # Enforce strong password rules (also enforced on password reset).
+        from forgot_password import validate_password_rules
+        err = validate_password_rules(payload.password)
+        if err:
+            raise HTTPException(status_code=400, detail=err)
         email = payload.email.lower()
         if await db.users.find_one({"email": email}):
             raise HTTPException(status_code=409, detail="Email already registered")

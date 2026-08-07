@@ -1,3 +1,36 @@
+# PHASE 9 — Forgot Password + Deepthi File Uploads (Feb 2026)
+
+## New backend surfaces
+- `POST /api/auth/forgot-password/request` — accepts `{email}`. Generates a 6-digit OTP, hashes it into `password_reset_tokens` (TTL 15 min via Mongo index). Logs plaintext OTP prominently. In dev mode also returns `dev_otp` in response.
+- `POST /api/auth/forgot-password/verify` — `{email, otp}` → short-lived JWT (`reset_token`, 10-min TTL, purpose=`password_reset`).
+- `POST /api/auth/forgot-password/reset` — `{reset_token, new_password}`. Enforces password rules (min 8, ≥1 digit, ≥1 special from `!@#$%^&*()_+-=`). Same rules also enforced on `/auth/email/signup`.
+- `POST /api/store/admin/upload-file` — Deepthi-only multi-kind upload. Images (≤10MB), audio (≤100MB), video (≤500MB), PDF/epub (≤50MB). Returns `{url, file_type, size, filename}`.
+
+## Data model deltas
+- `store_products`: added `content_url` (alias for `digital_file_url`) and `content_type` (`audio|video|pdf|image`). Idempotent startup migration backfills existing rows.
+- `store_categories`: added `content_type` (`audio|video|pdf|image|mixed`). Default categories updated: Ebooks→pdf, Guided Meditations→audio, Printables & Worksheets→pdf, Video Courses→video.
+- New collection `password_reset_tokens` with TTL index on `expires_at`.
+
+## Mobile UX changes
+- `/auth/signin` — collapsed to email-only (Phone + Google tabs removed for V1). Adds "Remember me on this device" checkbox (unchecked = in-memory session only, not persisted to SecureStore) and "Forgot password?" link. Live password-strength indicators on Sign-up mode.
+- New screens: `/auth/forgot-password` (email input) and `/auth/reset-password` (OTP + new-password with strength rules).
+- `/store/admin/edit-product`: "Delivery URL" text field replaced with pastel "Upload Product Content" button using `expo-document-picker`. Filters allowed extensions based on selected category's `content_type`. Shows filename + size + type preview. Image gallery multi-picker fixed (uses new `/upload-file` endpoint).
+- `/store/admin/edit-category`: content-type picker (Audio · Video · PDF/Ebook · Image · Mixed) with tooltip.
+- `/(tabs)/profile` (aka `/auth/profile`): "My Bookings" row removed for V1.
+
+## Verification
+- Curl proofs pass for: OTP request → verify → strong-reset (200), weak-reset (400 with password rule detail), Deepthi upload (200), Anuradha upload (403).
+- All new/edited files pass ESLint + Pyright.
+- Screenshots captured for signin, forgot-password, reset-password (with strength UI), edit-category (content-type picker), and edit-product (upload button).
+
+## Notes
+- `expo-document-picker@14.0.8` installed (only new npm package).
+- The V2 booking system files (`/app/mobile/app/profile/bookings.tsx`, `/app/backend/bookings.py`) are still on disk but unreachable from the profile UI.
+- Alice's dev password verified as `Passw0rd!` post-reset.
+
+---
+
+
 # LUSHE MINDS — Product Requirements Document
 
 ## Current status (Aug 2026 — V1 launch prep · LM Forum + Store Categories + Content Library)
