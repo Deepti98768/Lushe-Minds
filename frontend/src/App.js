@@ -22,9 +22,16 @@ import MilestonesPage from '@/pages/parents/MilestonesPage';
 import ConnectionCardPage from '@/pages/parents/ConnectionCardPage';
 import AuthWelcomePage from '@/pages/AuthWelcomePage';
 import AuthSignInPage from '@/pages/AuthSignInPage';
+import ForgotPasswordPage from '@/pages/ForgotPasswordPage';
+import ResetPasswordPage from '@/pages/ResetPasswordPage';
 import ProfilePage from '@/pages/ProfilePage';
 import SubscriptionPage from '@/pages/SubscriptionPage';
 import LegalPage from '@/pages/LegalPage';
+import AdminProductsPage from '@/pages/admin/AdminProductsPage';
+import AdminProductFormPage from '@/pages/admin/AdminProductFormPage';
+import AdminCategoriesPage from '@/pages/admin/AdminCategoriesPage';
+import AdminPlusContentPage from '@/pages/admin/AdminPlusContentPage';
+import AdminLegalPage from '@/pages/admin/AdminLegalPage';
 import '@/App.css';
 
 function App() {
@@ -55,9 +62,17 @@ function App() {
             <Route path="subscription" element={<SubscriptionPage />} />
             <Route path="legal/:key" element={<LegalPage />} />
             <Route path="profile" element={<ProfilePage />} />
+            <Route path="admin/store/products" element={<AdminProductsPage />} />
+            <Route path="admin/store/products/new" element={<AdminProductFormPage />} />
+            <Route path="admin/store/products/:id/edit" element={<AdminProductFormPage />} />
+            <Route path="admin/store/categories" element={<AdminCategoriesPage />} />
+            <Route path="admin/plus/content" element={<AdminPlusContentPage />} />
+            <Route path="admin/legal" element={<AdminLegalPage />} />
           </Route>
           <Route path="auth/welcome" element={<AuthWelcomePage />} />
           <Route path="auth/signin" element={<AuthSignInPage />} />
+          <Route path="auth/forgot-password" element={<ForgotPasswordPage />} />
+          <Route path="auth/reset-password" element={<ResetPasswordPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </BrowserRouter>

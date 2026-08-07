@@ -45,8 +45,25 @@ async function patchJson(path, body) {
   });
 }
 
+async function putJson(path, body) {
+  return request(path, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+}
+
 async function deleteJson(path) {
   return request(path, { method: 'DELETE' });
+}
+
+async function uploadFile(path, file) {
+  const url = `${API_BASE}/api${path}`;
+  const fd = new FormData();
+  fd.append('file', file);
+  const res = await fetch(url, { method: 'POST', headers: authHeaders(), body: fd });
+  if (!res.ok) { const t = await res.text().catch(() => ''); throw new Error(`Upload ${res.status}: ${t}`); }
+  return res.json();
 }
 
 export function fullImageUrl(u) {
@@ -176,6 +193,30 @@ export const api = {
 
   // Plus content
   plusContentList: () => request('/plus/content'),
+
+  // Forgot password
+  forgotRequest: (body) => postJson('/auth/forgot-password/request', body),
+  forgotVerify: (body) => postJson('/auth/forgot-password/verify', body),
+  forgotReset: (body) => postJson('/auth/forgot-password/reset', body),
+
+  // Admin: Products
+  adminCreateProduct: (body) => postJson('/store/admin/products', body),
+  adminPatchProduct: (id, body) => patchJson(`/store/admin/products/${id}`, body),
+  adminDeleteProduct: (id) => deleteJson(`/store/admin/products/${id}`),
+  adminUploadFile: (file) => uploadFile('/store/admin/upload-file', file),
+
+  // Admin: Categories
+  adminCreateCategory: (body) => postJson('/store/categories', body),
+  adminPatchCategory: (id, body) => patchJson(`/store/categories/${id}`, body),
+  adminDeleteCategory: (id) => deleteJson(`/store/categories/${id}`),
+
+  // Admin: Plus Content
+  plusContentCreate: (body) => postJson('/plus/content', body),
+  plusContentPatch: (id, body) => patchJson(`/plus/content/${id}`, body),
+  plusContentDelete: (id) => deleteJson(`/plus/content/${id}`),
+
+  // Admin: Legal
+  legalUpdate: (key, body) => putJson(`/legal/${key}`, body),
 
   // Reviews
   therapistReviews: (id, params) => {

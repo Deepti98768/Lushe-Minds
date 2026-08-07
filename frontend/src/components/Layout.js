@@ -101,10 +101,10 @@ export default function Layout() {
                       <>
                         <div className="h-px my-1" style={{ backgroundColor: tones.cream.border }} />
                         <p className="px-3 py-1 text-[9px] font-sans font-bold tracking-widest" style={{ color: colors.mist }}>ADMIN</p>
-                        <MenuItem icon={Settings} label="Store Admin" onClick={() => goTo('/store')} testId="menu-admin-store" />
-                        <MenuItem icon={Database} label="Category Admin" onClick={() => goTo('/store')} testId="menu-admin-categories" />
-                        <MenuItem icon={BookOpen} label="Content Library Admin" onClick={() => goTo('/subscription')} testId="menu-admin-content" />
-                        <MenuItem icon={FileText} label="Edit Legal Docs" onClick={() => goTo('/legal/privacy')} testId="menu-admin-legal" />
+                        <MenuItem icon={Settings} label="Store Admin" onClick={() => goTo('/admin/store/products')} testId="menu-admin-store" />
+                        <MenuItem icon={Database} label="Category Admin" onClick={() => goTo('/admin/store/categories')} testId="menu-admin-categories" />
+                        <MenuItem icon={BookOpen} label="Content Library Admin" onClick={() => goTo('/admin/plus/content')} testId="menu-admin-content" />
+                        <MenuItem icon={FileText} label="Edit Legal Docs" onClick={() => goTo('/admin/legal')} testId="menu-admin-legal" />
                       </>
                     )}
 

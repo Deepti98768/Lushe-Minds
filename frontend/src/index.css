@@ -4,11 +4,13 @@
 
 @keyframes marquee {
   0% { transform: translateX(0); }
-  100% { transform: translateX(-33.33%); }
+  100% { transform: translateX(-50%); }
 }
 .animate-marquee {
-  display: inline-block;
-  animation: marquee 20s linear infinite;
+  display: inline-flex;
+  white-space: nowrap;
+  animation: marquee 25s linear infinite;
+  will-change: transform;
 }
 
 body {

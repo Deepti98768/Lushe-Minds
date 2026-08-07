@@ -246,10 +246,13 @@ export default function HomePage() {
         </p>
 
         {/* ───── SECTION 1: Marquee Ticker ───── */}
-        <div className="overflow-hidden rounded-full border mb-5 py-2 px-4" style={{ backgroundColor: tones.cream.base, borderColor: tones.cream.border }} data-testid="marquee-ticker">
-          <div className="animate-marquee whitespace-nowrap">
-            <span className="text-xs font-serif italic mx-8" style={{ color: colors.mist }}>
-              ✨ {marqueeQuote} ✨ {marqueeQuote} ✨ {marqueeQuote}
+        <div className="overflow-hidden rounded-full border mb-5 py-2" style={{ backgroundColor: tones.cream.base, borderColor: tones.cream.border }} data-testid="marquee-ticker">
+          <div className="animate-marquee">
+            <span className="text-xs font-serif italic px-8" style={{ color: colors.mist }}>
+              ✨ {marqueeQuote} ✨
+            </span>
+            <span className="text-xs font-serif italic px-8" style={{ color: colors.mist }}>
+              ✨ {marqueeQuote} ✨
             </span>
           </div>
         </div>
