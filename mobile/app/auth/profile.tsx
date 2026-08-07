@@ -479,6 +479,30 @@ export default function ProfileScreen() {
 
           {isOwnerAdmin ? (
             <Pressable
+              testID="profile-sos-admin"
+              onPress={() => router.push('/parents/admin/manage-sos' as any)}
+              style={({ pressed }) => [
+                styles.linkRow,
+                {
+                  backgroundColor: tones.peach.base,
+                  borderColor: tones.peach.deep,
+                  transform: [{ scale: pressed ? 0.99 : 1 }],
+                },
+              ]}
+            >
+              <View style={[styles.linkRowIcon, { backgroundColor: tones.peach.wash, borderColor: tones.peach.deep }]}>
+                <Text style={{ fontSize: 18 }}>🚨</Text>
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.linkRowTitle}>SOS Scripts Admin</Text>
+                <Text style={styles.linkRowSub}>Manage 10-second calm scripts for parents</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={colors.ink} />
+            </Pressable>
+          ) : null}
+
+          {isOwnerAdmin ? (
+            <Pressable
               testID="profile-legal-admin"
               onPress={() => router.push('/legal/admin/edit-legal' as any)}
               style={({ pressed }) => [

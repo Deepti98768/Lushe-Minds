@@ -295,6 +295,33 @@ export const api = {
       new_password,
     }),
 
+  // ---------- SOS scripts ----------
+  sosScripts: () => request<{ scripts: SosScript[] }>(`/sos-scripts`),
+  sosScriptsAdminList: () => request<{ scripts: SosScript[] }>(`/sos-scripts/admin`),
+  sosScriptCreate: (body: { title: string; script_text: string; order?: number }) =>
+    postJson<{ script: SosScript }>(`/sos-scripts`, body),
+  sosScriptUpdate: (id: string, body: Partial<SosScript>) =>
+    request<{ script: SosScript }>(`/sos-scripts/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
+  sosScriptDelete: (id: string) =>
+    request<{ ok: boolean }>(`/sos-scripts/${id}`, { method: 'DELETE' }),
+
+  // ---------- Reflections ----------
+  reflectionsToday: () =>
+    request<{ reflection: { id: string; prompt: string }; date: string }>(`/reflections/today`),
+  reflectionsLog: (prompt_id: string, text: string) =>
+    postJson<{ ok: boolean; date: string }>(`/reflections/log`, { prompt_id, text }),
+  reflectionsLogToday: () =>
+    request<{ log: { prompt_id: string; text: string; date: string } | null }>(`/reflections/log/today`),
+
+  // ---------- Polls ----------
+  pollsToday: () => request<PollsTodayResponse>(`/polls/today`),
+  pollsVote: (poll_id: string, option_key: string) =>
+    postJson<PollsTodayResponse>(`/polls/${poll_id}/vote`, { option_key }),
+
+  // ---------- Forum trending ----------
+  forumTrending: (limit = 3) =>
+    request<{ posts: TrendingForumPost[] }>(`/forum/trending?limit=${limit}`),
+
   // ---------- Specialists admin (Owner only) ----------
   specialistsAdminList: () => request<{ specialists: Therapist[] }>(`/specialists/admin/list`),
   specialistCreate: (payload: SpecialistInput) =>
@@ -733,6 +760,47 @@ export type StoreCategory = {
   sort_order: number;
   is_active: boolean;
   content_type?: StoreCategoryContentType | null;
+};
+
+// ---------- Parenting (SOS / Reflections / Polls / Trending) ----------
+export type SosScript = {
+  id: string;
+  title: string;
+  script_text: string;
+  order: number;
+  is_active: boolean;
+  updated_at?: string;
+};
+
+export type PollOption = { key: string; label: string };
+export type Poll = {
+  id: string;
+  question: string;
+  options: PollOption[];
+  is_manual_override?: boolean;
+  active_date?: string | null;
+  sort_order?: number;
+  is_active?: boolean;
+};
+export type PollResults = Record<string, { count: number; percentage: number }>;
+export type PollsTodayResponse = {
+  poll: Poll | null;
+  user_vote?: string | null;
+  results?: PollResults;
+  total_votes?: number;
+};
+
+export type TrendingForumPost = {
+  id: string;
+  title: string;
+  body_preview: string;
+  category: string;
+  is_anonymous: boolean;
+  child_age?: number | null;
+  author_display: string;
+  reply_count: number;
+  created_at: string;
+  expert_reply: { author_display: string; body_preview: string };
 };
 
 // ---------- LM Plus content ----------

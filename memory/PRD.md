@@ -1,3 +1,60 @@
+# V1: MOBILE-ONLY — Web app dropped (Feb 2026)
+
+**Decision:** The `/app/frontend/` React web app has been permanently removed. LUSHE MINDS ships as an Expo mobile app only for V1 (and going forward). No web mirror will be built.
+
+- Deleted directory: `/app/frontend/` (via `rm -rf /app/frontend`).
+- Supervisor `[program:frontend]` block removed from `/etc/supervisor/conf.d/supervisord.conf`; only `backend` (FastAPI :8001) + `mobile` (Expo :3001) + `mongodb` + support services remain.
+- All backend routes remain reachable at `/api/*` on the same preview host. CORS entries (if any) were left intact — no harm.
+- Historical references to web mirror below this note are archival only.
+
+---
+
+
+# PHASE 10 — Home v2 + Parenting Widgets (Feb 2026)
+
+## New backend surfaces
+- **SOS Scripts** — public `GET /api/sos-scripts` (active only, sorted by order). Deepthi admin: `POST /api/sos-scripts`, `PATCH /api/sos-scripts/{id}`, `DELETE /api/sos-scripts/{id}` (soft), `GET /api/sos-scripts/admin`. Seeded with the 6 canonical calm scripts on startup.
+- **Parenting Reflections** — public `GET /api/reflections/today` (dayOfYear % pool). Auth-required: `POST /api/reflections/log` (upsert one per user per day), `GET /api/reflections/log/today`. Deepthi CRUD mirrors SOS pattern. Seeded with 30 prompts.
+- **Daily Parent Poll** — public `GET /api/polls/today` (returns poll + user_vote + results when signed-in voter). Auth-required `POST /api/polls/{id}/vote` (idempotent — first vote per user sticks). Deepthi admin: `GET /api/polls/admin/list`, `POST /api/polls` (can set `active_date` + `is_manual_override`), `PATCH`, `DELETE`. Selection: manual-override for today wins, else `dayOfYear % pool` on the 15 seeded polls.
+- **Forum Trending** — public `GET /api/forum/trending?limit=3` returns recent posts that have ≥1 expert reply, each with body_preview (120c), expert_reply preview (140c), anon flag + child_age, category.
+
+## Mobile Home reorder (`/(tabs)/index.tsx`)
+Vertical order (client home only):
+1. Brand row (LM Plus pill + Sign-in / avatar)
+2. MarqueeTicker
+3. Mood tracker + recommendations
+4. WeeklyMoodChart
+5. **NEW: Meltdown SOS banner** (coral/peach, taps to `/parents/sos-scripts`)
+6. Daily Inspiration: Emotional Card of Day + Today's Motivation + Today's Affirmation
+7. **NEW: Trending Forum card** (sky) — up to 3 expert-answered questions
+8. LM Store carousel
+9. **NEW: Daily Parent Poll** (dusty-lilac) — 2×2 chip grid → animated % bars after vote
+10. **NEW: 1-Minute Parenting Reflection** (blush) — expandable private log
+11. **NEW: LM Parents Corner pills** (mint) — Stress Check · Age Guides · Scripts · Milestones · Connection Cards
+12. Today's Parenting Insight (mint)
+
+## New mobile screens
+- `/parents/sos-scripts` — client-facing 6-card list with numbered pastel chips (coral header).
+- `/parents/admin/manage-sos` — Deepthi-only create/edit/soft-delete flow (single-page form + list).
+- Profile: added "SOS Scripts Admin" row (Deepthi only).
+
+## Verification (all pass)
+- `GET /api/sos-scripts` → 6 seeded scripts.
+- `POST /api/sos-scripts` as Anuradha → 403 "Owner admin only".
+- `GET /api/forum/trending?limit=3` → 3 posts with `expert_reply.body_preview`.
+- `GET /api/polls/today` → poll from preset pool; adds `user_vote` + `results` when signed-in voter attached.
+- Vote flow: `POST /api/polls/{id}/vote` returns `results` with percentages; second vote is idempotent (original sticks).
+- `GET /api/reflections/today` → today's prompt.
+- Home renders all 5 new sections in requested order; screenshots captured for top+SOS+inspiration+trending, poll before/after vote, reflection card, parents pills, and SOS scripts screen.
+
+## Notes
+- No new npm packages installed.
+- Poll options auto-normalise labels → `snake_case` keys server-side.
+- Data models: `sos_scripts`, `parenting_reflections`, `reflection_logs`, `daily_polls`, `poll_votes` (unique index on (poll_id, user_id)).
+
+---
+
+
 # PHASE 9 — Forgot Password + Deepthi File Uploads (Feb 2026)
 
 ## New backend surfaces

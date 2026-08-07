@@ -60,6 +60,18 @@ from forgot_password import (
     build_router as build_forgot_password_router,
     ensure_indexes as ensure_forgot_pw_indexes,
 )
+from simple_lists import (
+    build_sos_router,
+    build_reflections_router,
+    seed_sos_scripts,
+    seed_reflections,
+    ensure_reflection_indexes,
+)
+from polls import (
+    build_polls_router,
+    seed_polls,
+    ensure_poll_indexes,
+)
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
@@ -92,6 +104,9 @@ api_router.include_router(build_forum_router(lambda: db))
 api_router.include_router(build_categories_router(lambda: db))
 api_router.include_router(build_plus_router(lambda: db))
 api_router.include_router(build_forgot_password_router(lambda: db))
+api_router.include_router(build_sos_router(lambda: db))
+api_router.include_router(build_reflections_router(lambda: db))
+api_router.include_router(build_polls_router(lambda: db))
 
 
 # ---------- Pydantic response models ----------
@@ -695,6 +710,23 @@ async def on_startup():
         await ensure_forgot_pw_indexes(db)
     except Exception as e:
         logger.exception("Forgot-password indexes failed: %s", e)
+    try:
+        await ensure_reflection_indexes(db)
+        created_sos = await seed_sos_scripts(db)
+        created_refl = await seed_reflections(db)
+        if created_sos:
+            logger.info("Seeded %d SOS scripts", len(created_sos))
+        if created_refl:
+            logger.info("Seeded %d reflections", len(created_refl))
+    except Exception as e:
+        logger.exception("SOS/Reflections seed failed: %s", e)
+    try:
+        await ensure_poll_indexes(db)
+        created_polls = await seed_polls(db)
+        if created_polls:
+            logger.info("Seeded %d polls", len(created_polls))
+    except Exception as e:
+        logger.exception("Polls seed failed: %s", e)
 
 
 @app.on_event("shutdown")

@@ -313,6 +313,56 @@ def build_forum_router(db_getter: Callable[[], Any]) -> APIRouter:
     router = APIRouter(prefix="/forum", tags=["forum"])
     _db = db_getter
 
+    @router.get("/trending")
+    async def trending(limit: int = Query(default=3, ge=1, le=10)):
+        """Recent posts that have at least one expert reply, each with a preview."""
+        db = _db()
+        # Collect distinct post_ids that have an expert reply.
+        expert_post_ids: list[str] = await db.forum_replies.distinct(
+            "post_id", {"is_expert": True}
+        )
+        if not expert_post_ids:
+            return {"posts": []}
+        posts = [
+            p async for p in db.forum_posts.find(
+                {"id": {"$in": expert_post_ids}}, {"_id": 0, "seed_key": 0}
+            ).sort("created_at", -1).limit(int(limit))
+        ]
+        await _hydrate_lm_plus(db, posts)
+        # Attach the first expert reply preview per post.
+        results: list[dict] = []
+        for p in posts:
+            reply = await db.forum_replies.find_one(
+                {"post_id": p["id"], "is_expert": True},
+                {"_id": 0, "author_display": 1, "body": 1, "created_at": 1},
+                sort=[("created_at", 1)],
+            )
+            body_preview = (p.get("body") or "")[:120]
+            if len(p.get("body") or "") > 120:
+                body_preview += "…"
+            expert_reply_preview = ""
+            expert_reply_author = "Dr. Deepthi Santosh"
+            if reply:
+                rb = reply.get("body") or ""
+                expert_reply_preview = rb[:140] + ("…" if len(rb) > 140 else "")
+                expert_reply_author = reply.get("author_display") or expert_reply_author
+            results.append({
+                "id": p["id"],
+                "title": p["title"],
+                "body_preview": body_preview,
+                "category": p.get("category"),
+                "is_anonymous": bool(p.get("is_anonymous")),
+                "child_age": p.get("child_age"),
+                "author_display": p.get("author_display"),
+                "reply_count": p.get("reply_count", 0),
+                "created_at": p.get("created_at"),
+                "expert_reply": {
+                    "author_display": expert_reply_author,
+                    "body_preview": expert_reply_preview,
+                },
+            })
+        return {"posts": results}
+
     @router.get("/posts")
     async def list_posts(
         category: Optional[str] = Query(default=None),

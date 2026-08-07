@@ -28,6 +28,13 @@ import WeeklyMoodChart from '@/components/WeeklyMoodChart';
 import StoreCarouselBanner from '@/components/StoreCarouselBanner';
 import LmPlusHomePill from '@/components/LmPlusHomePill';
 import MarqueeTicker from '@/components/home/MarqueeTicker';
+import {
+  MeltdownSosBanner,
+  TrendingForumCard,
+  DailyPollCard,
+  ParentingReflectionCard,
+  ParentsCornerPills,
+} from '@/components/home/HomeParentingSections';
 import { tones, Tone, colors, spacing, font, radius, shadow } from '@/src/theme';
 import { api, DailyContent, DailyItemType, MoodKey, ReactionKind } from '@/src/api';
 import { useAuth } from '@/src/auth';
@@ -631,13 +638,46 @@ function ClientHome() {
           {/* ------------------ 4. Weekly Mood Chart ------------------ */}
           <WeeklyMoodChart deviceId={deviceId} refreshNonce={pulseNonce} />
 
-          {/* ------------------ 5. LM Store carousel banner ------------------ */}
+          {/* ------------------ 5. Meltdown SOS banner ------------------ */}
+          <MeltdownSosBanner />
+
+          {/* ------------------ 6. Daily Inspiration group ------------------ */}
+          <EmotionalCardOfDay />
+          <DailyBadge
+            tone="lavender"
+            eyebrow="TODAY'S MOTIVATION"
+            body={daily?.motivation}
+            itemType="motivation"
+            dateKey={dateKey}
+            deviceId={deviceId}
+            testID="daily-motivation"
+          />
+          <DailyBadge
+            tone="blush"
+            eyebrow="TODAY'S AFFIRMATION"
+            body={daily?.affirmation ? `🤍  ${daily.affirmation}` : undefined}
+            itemType="affirmation"
+            dateKey={dateKey}
+            deviceId={deviceId}
+            testID="daily-affirmation"
+          />
+
+          {/* ------------------ 7. Trending Forum Questions ------------------ */}
+          <TrendingForumCard />
+
+          {/* ------------------ 8. LM Store carousel banner ------------------ */}
           <StoreCarouselBanner />
 
-          {/* ------------------ 6. Emotional card of the day ------------------ */}
-          <EmotionalCardOfDay />
+          {/* ------------------ 9. Daily Parent Poll ------------------ */}
+          <DailyPollCard />
 
-          {/* ------------------ 7. Today's parenting insight ------------------ */}
+          {/* ------------------ 10. 1-Minute Parenting Reflection ------------------ */}
+          <ParentingReflectionCard />
+
+          {/* ------------------ 11. LM Parents Corner shortcut pills ------------------ */}
+          <ParentsCornerPills />
+
+          {/* ------------------ 12. Today's parenting insight ------------------ */}
           <View style={{ marginTop: spacing.md }} onLayout={(e) => setDailyCardY(e.nativeEvent.layout.y)}>
             <DailyBadge
               tone="mint"
@@ -652,28 +692,6 @@ function ClientHome() {
           </View>
 
           {/* ------------------ Upcoming Appointments block removed for V1 — LM Consult hidden. ------------------ */}
-
-          {/* ------------------ 9. Remaining daily wellness cards ------------------ */}
-          <View>
-            <DailyBadge
-              tone="lavender"
-              eyebrow="TODAY'S MOTIVATION"
-              body={daily?.motivation}
-              itemType="motivation"
-              dateKey={dateKey}
-              deviceId={deviceId}
-              testID="daily-motivation"
-            />
-            <DailyBadge
-              tone="blush"
-              eyebrow="TODAY'S AFFIRMATION"
-              body={daily?.affirmation ? `🤍  ${daily.affirmation}` : undefined}
-              itemType="affirmation"
-              dateKey={dateKey}
-              deviceId={deviceId}
-              testID="daily-affirmation"
-            />
-          </View>
 
           <View style={{ height: spacing.xxl }} />
         </ScrollView>
