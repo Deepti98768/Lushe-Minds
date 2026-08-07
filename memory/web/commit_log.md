@@ -34,3 +34,28 @@
   - Signup always uses localStorage by default
   - Confirmed dropdown already had no "My Bookings" (only "My Orders") — no Layout change needed
 - **Files modified**: frontend/src/pages/AuthSignInPage.js, frontend/src/lib/auth.js
+
+## Iteration 4 — Admin CRUD, Forgot Password, Marquee Fix, Media Players (coded by prior agent)
+- **Commit**: 9c06e78
+- **Date**: 2026-08-07
+- **Changes**:
+  - Added Admin CRUD pages: AdminProductsPage, AdminProductFormPage, AdminCategoriesPage, AdminPlusContentPage, AdminLegalPage
+  - Added useAdminGuard hook for therapist-role protection
+  - Added ForgotPasswordPage and ResetPasswordPage with full 3-step flow
+  - Added password strength indicators on signup
+  - Fixed marquee seamless CSS animation
+  - Added in-app pastel media players (audio, video, PDF) in ProductDetailPage
+  - Updated api.js with admin, forgot-password, and plus content endpoints
+  - Updated App.js routes for all new pages
+- **Files modified**: frontend/src/pages/admin/*.js, frontend/src/pages/ForgotPasswordPage.js, frontend/src/pages/ResetPasswordPage.js, frontend/src/pages/AuthSignInPage.js, frontend/src/pages/HomePage.js, frontend/src/index.css, frontend/src/lib/api.js, frontend/src/App.js
+
+## Iteration 5 — Comprehensive Test Coverage + Verification
+- **Commit**: 5451791
+- **Date**: 2026-08-07
+- **Changes**:
+  - Updated /app/tests/test_web_fixes.py with 87 tests covering all features
+  - Test sections: SPA shell, Home APIs, Auth flow, Deepthi admin login, Forgot Password full flow, Admin Products CRUD, Admin Categories CRUD, Admin Plus Content CRUD, Admin Legal update, all 19 frontend routes, Legal APIs, General APIs, No "My Bookings" verification
+  - All 87/87 tests pass
+  - Verified correct backend API schemas: products require price_paise + digital_file_url, responses nested as {product:...}, {category:...}, {item:...}
+- **Files modified**: tests/test_web_fixes.py
+- **Mobile files referenced**: None (test-only iteration)
