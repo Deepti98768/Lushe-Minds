@@ -29,10 +29,14 @@ export function MeltdownSosBanner() {
         <Text style={styles.sosEmoji}>🚨</Text>
       </View>
       <View style={{ flex: 1 }}>
-        <Text style={styles.sosTitle}>Child having a meltdown right now?</Text>
-        <Text style={styles.sosSub}>Tap for instant 10-second calm scripts.</Text>
+        <Text style={styles.sosTitle}>Child having a meltdown?</Text>
+        <Text style={styles.sosSub}>
+          Take a deep breath. You&apos;ve got this. Try any of these gentle, psychology-backed scripts to calm the storm — for your child and for you.
+        </Text>
+        <View style={styles.sosCtaRow}>
+          <Text style={styles.sosCtaText}>Open Scripts →</Text>
+        </View>
       </View>
-      <Ionicons name="chevron-forward" size={20} color={colors.ink} />
     </Pressable>
   );
 }
@@ -353,7 +357,7 @@ export function ParentsCornerPills() {
   const router = useRouter();
   return (
     <View testID="home-parents-pills" style={{ marginBottom: spacing.md }}>
-      <Text style={styles.pillsCaption}>Tools for your parenting toolkit →</Text>
+      <Text style={styles.pillsCaption}>Tools for your parenting journey →</Text>
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
@@ -395,8 +399,10 @@ const styles = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center',
   },
   sosEmoji: { fontSize: 22 },
-  sosTitle: { fontFamily: font.extrabold, fontSize: 15, color: colors.ink, lineHeight: 20 },
-  sosSub: { fontFamily: font.semibold, fontSize: 12, color: colors.ink, opacity: 0.75, marginTop: 2 },
+  sosTitle: { fontFamily: font.extrabold, fontSize: 16, color: colors.ink, lineHeight: 22 },
+  sosSub: { fontFamily: font.semibold, fontSize: 12, color: colors.ink, opacity: 0.85, marginTop: 4, lineHeight: 17 },
+  sosCtaRow: { marginTop: 8, alignSelf: 'flex-start' },
+  sosCtaText: { fontFamily: font.bold, fontSize: 12.5, color: colors.ink, textDecorationLine: 'underline' },
 
   // Trending forum card
   trendingCard: {

@@ -503,6 +503,54 @@ export default function ProfileScreen() {
 
           {isOwnerAdmin ? (
             <Pressable
+              testID="profile-poll-admin"
+              onPress={() => router.push('/parents/admin/manage-polls' as any)}
+              style={({ pressed }) => [
+                styles.linkRow,
+                {
+                  backgroundColor: tones.dustyLilac.base,
+                  borderColor: tones.dustyLilac.deep,
+                  transform: [{ scale: pressed ? 0.99 : 1 }],
+                },
+              ]}
+            >
+              <View style={[styles.linkRowIcon, { backgroundColor: tones.dustyLilac.wash, borderColor: tones.dustyLilac.deep }]}>
+                <Text style={{ fontSize: 18 }}>📊</Text>
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.linkRowTitle}>Daily Poll Admin</Text>
+                <Text style={styles.linkRowSub}>Manage the daily parent poll pool</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={colors.ink} />
+            </Pressable>
+          ) : null}
+
+          {isOwnerAdmin ? (
+            <Pressable
+              testID="profile-reflection-admin"
+              onPress={() => router.push('/parents/admin/manage-reflections' as any)}
+              style={({ pressed }) => [
+                styles.linkRow,
+                {
+                  backgroundColor: tones.blush.base,
+                  borderColor: tones.blush.deep,
+                  transform: [{ scale: pressed ? 0.99 : 1 }],
+                },
+              ]}
+            >
+              <View style={[styles.linkRowIcon, { backgroundColor: tones.blush.wash, borderColor: tones.blush.deep }]}>
+                <Text style={{ fontSize: 18 }}>🌸</Text>
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.linkRowTitle}>Reflection Admin</Text>
+                <Text style={styles.linkRowSub}>Manage the 1-minute reflection prompts</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={colors.ink} />
+            </Pressable>
+          ) : null}
+
+          {isOwnerAdmin ? (
+            <Pressable
               testID="profile-legal-admin"
               onPress={() => router.push('/legal/admin/edit-legal' as any)}
               style={({ pressed }) => [
