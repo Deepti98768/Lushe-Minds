@@ -147,8 +147,15 @@ export default function EditProductScreen() {
             : guessedName.toLowerCase().endsWith('.webp') ? 'image/webp'
             : 'image/jpeg');
         const formData = new FormData();
-        // @ts-ignore - React Native FormData shape ({ uri, name, type })
-        formData.append('file', { uri: asset.uri, name: guessedName, type: guessedType });
+        if (Platform.OS === 'web') {
+          // Browsers cannot serialise `{uri, name, type}` — fetch the blob first.
+          const resp = await fetch(asset.uri);
+          const blob = await resp.blob();
+          formData.append('file', blob, guessedName);
+        } else {
+          // @ts-ignore - React Native FormData shape ({ uri, name, type })
+          formData.append('file', { uri: asset.uri, name: guessedName, type: guessedType });
+        }
         try {
           const res = await api.storeAdminUploadFile(formData);
           setImageUrls((prev) => (prev.length >= 5 ? prev : [...prev, res.url]));
@@ -199,12 +206,18 @@ export default function EditProductScreen() {
       }
       setUploadingContent(true);
       const formData = new FormData();
-      // @ts-ignore - React Native FormData shape
-      formData.append('file', {
-        uri: asset.uri,
-        name: asset.name,
-        type: asset.mimeType || 'application/octet-stream',
-      });
+      if (Platform.OS === 'web') {
+        const resp = await fetch(asset.uri);
+        const blob = await resp.blob();
+        formData.append('file', blob, asset.name);
+      } else {
+        // @ts-ignore - React Native FormData shape
+        formData.append('file', {
+          uri: asset.uri,
+          name: asset.name,
+          type: asset.mimeType || 'application/octet-stream',
+        });
+      }
       const uploaded = await api.storeAdminUploadFile(formData);
       setDigitalUrl(uploaded.url);
       setContentType(uploaded.file_type);
