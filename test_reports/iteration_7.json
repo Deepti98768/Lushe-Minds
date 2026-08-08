@@ -1,0 +1,36 @@
+{
+  "summary": "Verified Vite dev-server host allowlist fix. Primary preview URL now returns HTTP 200 with the Lushe Minds marketing HTML (title 'Lushe Minds — Mindful Parenting & Emotional Wellness') instead of the Vite 'Blocked request' error page. The 'Blocked request' and 'not allowed' error markers are absent from the response. Secondary cluster-11 URL returns 403 at the ingress edge (generic 403 Forbidden, NOT a Vite host-block page) — infrastructure-level, outside the scope of the vite.config.js fix.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [],
+  "critical_code_review_comments": [],
+  "updated_files": [],
+  "success_rate": {"backend": "100%", "frontend": "N/A (skipped per request)"},
+  "seed_data_creation": "None",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Primary preview URL https://mindful-india-5.preview.emergentagent.com/ serves Vite dev output correctly. The alternate hostname mindful-india-5.cluster-11.preview.emergentcf.cloud returns a generic 403 at edge — not related to Vite allowedHosts (host is now in allowlist). If user needs that alternate hostname to work, it is an ingress/edge routing issue, not a Vite config issue.",
+  "rca_of_issue": "Root cause of original bug: Vite v5+ enforces server.allowedHosts and blocks requests whose Host header is not in the allowlist. Fix (already applied by main agent) added '.emergentcf.cloud', '.emergentagent.com', 'localhost' to both server.allowedHosts and preview.allowedHosts in /app/frontend/vite.config.js and restarted the bare `yarn dev` process. Verification: curl to primary URL returns 200 with marketing HTML containing 'Lushe Minds' (2 case-insensitive matches) and zero occurrences of 'Blocked request' or 'not allowed'.",
+  "verification_evidence": {
+    "primary_url": "https://mindful-india-5.preview.emergentagent.com/",
+    "http_status": 200,
+    "content_length_bytes": 2545,
+    "blocked_request_matches": 0,
+    "not_allowed_matches": 0,
+    "lushe_matches": 2,
+    "title_tag": "Lushe Minds — Mindful Parenting & Emotional Wellness",
+    "vite_client_script_present": true,
+    "secondary_url": "https://mindful-india-5.cluster-11.preview.emergentcf.cloud/",
+    "secondary_status": 403,
+    "secondary_note": "Generic '403 Forbidden' from edge — NOT a Vite host-block page (Vite block returns HTML with 'Blocked request' text). Ingress/edge issue, unrelated to vite.config.js fix."
+  }
+}
