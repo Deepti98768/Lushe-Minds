@@ -48,7 +48,7 @@ export default function MarqueeTicker() {
       testID="home-marquee"
       style={[
         styles.wrap,
-        { backgroundColor: t.wash, borderColor: t.border },
+        { backgroundColor: 'rgba(255,255,255,0.85)', borderColor: t.border },
       ]}
     >
       <View style={styles.mask}>
@@ -70,8 +70,8 @@ export default function MarqueeTicker() {
         </Animated.View>
       </View>
       {/* Fade edges — subtle */}
-      <View pointerEvents="none" style={[styles.edgeLeft, { backgroundColor: t.wash }]} />
-      <View pointerEvents="none" style={[styles.edgeRight, { backgroundColor: t.wash }]} />
+      <View pointerEvents="none" style={[styles.edgeLeft, { backgroundColor: 'rgba(255,255,255,0.85)' }]} />
+      <View pointerEvents="none" style={[styles.edgeRight, { backgroundColor: 'rgba(255,255,255,0.85)' }]} />
     </View>
   );
 }

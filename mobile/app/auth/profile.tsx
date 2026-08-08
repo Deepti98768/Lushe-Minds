@@ -14,6 +14,7 @@ import {
   View,
 } from 'react-native';import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
+import AppBackground from '@/components/ui/AppBackground';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 
@@ -149,12 +150,7 @@ export default function ProfileScreen() {
   const isOwnerAdmin = (user.email || '').toLowerCase() === 'deepthi@lushemindsapp.com';
 
   return (
-    <LinearGradient
-      colors={[tones.cream.base, tones.blush.wash, tones.lavender.wash]}
-      start={{ x: 0, y: 0 }}
-      end={{ x: 1, y: 1 }}
-      style={{ flex: 1 }}
-    >
+    <AppBackground style={{ flex: 1 }}>
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={{ flex: 1 }}
@@ -668,7 +664,7 @@ export default function ProfileScreen() {
           </Pressable>
         </Pressable>
       </Modal>
-    </LinearGradient>
+    </AppBackground>
   );
 }
 

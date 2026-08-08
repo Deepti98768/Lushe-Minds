@@ -6,6 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 
 import { api, API_BASE, StoreCategory, StoreProduct } from '@/src/api';
 import SectionHeader from '@/components/SectionHeader';
+import AppBackground from '@/components/ui/AppBackground';
 import { tones, colors, spacing, font, radius, shadow } from '@/src/theme';
 
 function fullImageUrl(u?: string | null): string | undefined {
@@ -51,8 +52,9 @@ export default function StoreScreen() {
   }, [categories]);
 
   return (
+    <AppBackground>
     <View
-      style={[styles.container, { paddingTop: insets.top + spacing.md, backgroundColor: tones.butter.wash }]}
+      style={[styles.container, { paddingTop: insets.top + spacing.md }]}
       testID="store-screen"
     >
       <ScrollView
@@ -175,6 +177,7 @@ export default function StoreScreen() {
         </Pressable>
       </ScrollView>
     </View>
+    </AppBackground>
   );
 }
 

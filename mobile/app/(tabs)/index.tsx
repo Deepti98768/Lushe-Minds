@@ -16,7 +16,6 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -27,6 +26,7 @@ import EmotionalCardOfDay from '@/components/EmotionalCardOfDay';
 import StoreCarouselBanner from '@/components/StoreCarouselBanner';
 import LmPlusHomePill from '@/components/LmPlusHomePill';
 import MarqueeTicker from '@/components/home/MarqueeTicker';
+import AppBackground from '@/components/ui/AppBackground';
 import {
   MeltdownSosBanner,
   TrendingForumCard,
@@ -330,12 +330,7 @@ function ClientHome() {
   const showNamePrompt = hydrated && !name && !namePromptDismissed;
 
   return (
-    <LinearGradient
-      colors={[tones.cream.base, tones.blush.wash, tones.lavender.wash]}
-      start={{ x: 0, y: 0 }}
-      end={{ x: 1, y: 1 }}
-      style={styles.gradient}
-    >
+    <AppBackground style={styles.gradient}>
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={{ flex: 1 }}
@@ -697,7 +692,7 @@ function ClientHome() {
           <View style={{ height: spacing.xxl }} />
         </ScrollView>
       </KeyboardAvoidingView>
-    </LinearGradient>
+    </AppBackground>
   );
 }
 

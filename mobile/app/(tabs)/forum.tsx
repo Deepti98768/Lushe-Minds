@@ -9,6 +9,7 @@ import { Ionicons } from '@expo/vector-icons';
 
 import { api, ForumPost, FORUM_CATEGORIES, ForumCategory } from '@/src/api';
 import { useAuth } from '@/src/auth';
+import AppBackground from '@/components/ui/AppBackground';
 import { tones, colors, spacing, font, radius, shadow, Tone } from '@/src/theme';
 
 type SortKey = 'recent' | 'popular';
@@ -113,8 +114,9 @@ export default function ForumListScreen() {
   if (!hydrated) return null;
 
   return (
+    <AppBackground>
     <View
-      style={[styles.container, { paddingTop: insets.top, backgroundColor: tones.sky.wash }]}
+      style={[styles.container, { paddingTop: insets.top }]}
       testID="forum-list-screen"
     >
       {/* Header row */}
@@ -278,6 +280,7 @@ export default function ForumListScreen() {
         </Pressable>
       </Modal>
     </View>
+    </AppBackground>
   );
 }
 

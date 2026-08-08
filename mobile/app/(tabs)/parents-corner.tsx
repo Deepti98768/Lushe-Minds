@@ -6,6 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 
 import PastelCard from '@/components/PastelCard';
 import SectionHeader from '@/components/SectionHeader';
+import AppBackground from '@/components/ui/AppBackground';
 import { tones, Tone, colors, spacing, font, radius } from '@/src/theme';
 
 type Tool = {
@@ -65,13 +66,11 @@ export default function ParentsCornerScreen() {
   const router = useRouter();
 
   return (
-    <View
-      style={[
-        styles.container,
-        { paddingTop: insets.top + spacing.md, backgroundColor: tones.peach.wash },
-      ]}
-      testID="parents-corner-screen"
-    >
+    <AppBackground>
+      <View
+        style={[styles.container, { paddingTop: insets.top + spacing.md }]}
+        testID="parents-corner-screen"
+      >
       <ScrollView
         contentContainerStyle={{ padding: spacing.lg, paddingBottom: 140 }}
         showsVerticalScrollIndicator={false}
@@ -121,7 +120,8 @@ export default function ParentsCornerScreen() {
           </Text>
         </View>
       </ScrollView>
-    </View>
+      </View>
+    </AppBackground>
   );
 }
 
