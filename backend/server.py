@@ -616,6 +616,25 @@ async def parents_corner_random_card():
     return {"prompt": random.choice(CONNECTION_PROMPTS)}
 
 
+# ---------- Root JSON handler ----------
+# NOTE: The Emergent deploy serves the marketing site at `/` and forwards
+# `/api/*` to this backend. This root handler only fires when someone hits
+# the backend service URL DIRECTLY (e.g., the raw preview backend host or a
+# misconfigured proxy). It returns clean JSON — never HTML — so nothing
+# confusing shows up in a browser. FastAPI's default `JSONResponse` already
+# emits UTF-8, so accented characters like `é` render correctly.
+@app.get("/", include_in_schema=False)
+async def root_status():
+    return {
+        "service": "Lushé Minds API",
+        "status": "ok",
+        "docs": "/api/docs",
+        "openapi": "/api/openapi.json",
+        "health": "/api/health",
+        "note": "This is the API service. The marketing site is served separately at the app root.",
+    }
+
+
 app.include_router(api_router)
 register_chat_websocket(app, lambda: db)
 

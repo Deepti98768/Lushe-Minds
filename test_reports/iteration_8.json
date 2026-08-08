@@ -1,0 +1,35 @@
+{
+  "summary": "Backend-only verification of deployment routing fix (mojibake / 'mobile-only application' issue). All 10 pytest tests passed across 5 test areas: (1) public preview root serves Vite marketing HTML with 'Lushe Minds' title, (2) /api/health returns JSON {ok:true}, (3) /privacy returns marketing HTML (not JSON), (4) /api/legal/privacy returns JSON with page.key='privacy' and non-empty content, (5) direct backend root (localhost:8001/) returns clean UTF-8 JSON with proper 'é' bytes (0xC3 0xA9) — no 'Ã©' mojibake (0xC3 0x83 0xC2 0xA9) and no 'mobile-only application' text. Backend `content-type: application/json` verified.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_deployment_routing.py",
+    "/app/test_reports/pytest/deployment_routing.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "Root handler in /app/backend/server.py correctly returns JSON via FastAPI's default JSONResponse (UTF-8). Verified raw bytes: L u s h 0xC3 0xA9 (é) — no double-encoding.",
+    "Root handler is properly marked include_in_schema=False so it won't pollute /api/docs.",
+    "CORS_ORIGINS='*' with allow_credentials=True is technically invalid per CORS spec (browsers reject credentialed requests with wildcard origin). Not related to this fix but worth noting for future hardening."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_deployment_routing.py (new)"
+  ],
+  "success_rate": {
+    "backend": "100% (10/10 passed)",
+    "frontend": "N/A (skipped per request - backend only)"
+  },
+  "seed_data_creation": "None",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Deployment routing fix verified end-to-end. New regression suite at /app/backend/tests/test_deployment_routing.py covers: marketing HTML at /, /api/health JSON, /privacy HTML, /api/legal/privacy JSON, and direct backend root JSON with UTF-8 byte-level assertion (guards against future mojibake regressions). Reuse this suite after any changes to the FastAPI root handler, Vite allowedHosts config, or Emergent ingress rewrites.",
+  "rca_of_issue": "RCA: The 'LushéMinds API Server / This is a mobile-only application' text was NOT from the app codebase (grep confirmed 0 occurrences). It was emitted by Emergent's platform default fallback whenever the backend service URL was hit directly and returned 404 (no root handler). The mojibake 'Ã©' occurred because the fallback HTML was UTF-8 bytes for 'é' being interpreted as Latin-1. Fix: Added @app.get('/') handler in /app/backend/server.py returning JSONResponse with UTF-8. Verified via raw byte inspection: response contains 0xC3 0xA9 (correct é), never 0xC3 0x83 0xC2 0xA9 (mojibake). Marketing site continues to be served by Vite on :3000; API remains under /api/*. Mitigation: Regression tests added at /app/backend/tests/test_deployment_routing.py."
+}
