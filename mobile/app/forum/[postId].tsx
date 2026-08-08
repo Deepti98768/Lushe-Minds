@@ -144,6 +144,20 @@ export default function ForumPostDetailScreen() {
     ]);
   }, [post, router]);
 
+  const onDeleteReply = useCallback(async (replyId: string) => {
+    Alert.alert('Delete reply?', 'This cannot be undone.', [
+      { text: 'Cancel' },
+      { text: 'Delete', style: 'destructive', onPress: async () => {
+          try {
+            await api.forumDeleteReply(replyId);
+            await load();
+          } catch (e: any) {
+            Alert.alert('Delete failed', e?.message ?? 'Please try again.');
+          }
+        } },
+    ]);
+  }, [load]);
+
   if (!hydrated) return null;
   const isOwnerAdmin = (user?.email || '').toLowerCase() === OWNER_EMAIL;
   const canDeletePost = post && (isOwnerAdmin || post.author_id === user?.id);
@@ -197,7 +211,9 @@ export default function ForumPostDetailScreen() {
                 <Text style={styles.emptyReplies}>Be the first to reply. 💗</Text>
               ) : (
                 <View style={{ gap: spacing.sm }}>
-                  {replies.map((r) => (
+                  {replies.map((r) => {
+                    const canDeleteReply = isOwnerAdmin || r.author_id === user?.id;
+                    return (
                     <View
                       key={r.id}
                       style={[
@@ -215,8 +231,20 @@ export default function ForumPostDetailScreen() {
                         createdAt={r.created_at}
                       />
                       <Text style={styles.replyBody}>{r.body}</Text>
+                      {canDeleteReply ? (
+                        <Pressable
+                          testID={`delete-reply-${r.id}`}
+                          onPress={() => onDeleteReply(r.id)}
+                          style={styles.deleteBtn}
+                          hitSlop={6}
+                        >
+                          <Ionicons name="trash-outline" size={13} color="#B04747" />
+                          <Text style={styles.deleteText}>Delete</Text>
+                        </Pressable>
+                      ) : null}
                     </View>
-                  ))}
+                    );
+                  })}
                 </View>
               )}
 

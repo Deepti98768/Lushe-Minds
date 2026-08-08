@@ -63,7 +63,7 @@ export default function StoreScreen() {
       >
         <SectionHeader
           title="LM STORE"
-          subtitle="Books, printables, and comics from LUSHE MINDS."
+          subtitle="Nurture your family's emotional growth with expert-guided resources created for home, heart, and mind."
         />
 
         {/* Category chips */}

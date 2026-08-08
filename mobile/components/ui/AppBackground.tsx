@@ -4,9 +4,10 @@ import { ImageBackground, StyleSheet, View } from 'react-native';
 /**
  * Shared app-wide background for the main tab screens + Profile.
  *
- * Renders a soft pastel rainbow watercolor image beneath a 65% white overlay
- * so cards and text stay readable while the ambient wash feels warmer than a
- * flat pastel.
+ * Renders a soft pastel rainbow watercolor image beneath a 55% white overlay
+ * so cards and text stay readable while the ambient illustration (hearts,
+ * clouds, sparkles, flowers) shows through more prominently across the
+ * entire canvas — top, middle, and bottom.
  *
  * Usage:
  *   <AppBackground>
@@ -27,7 +28,7 @@ const BG_SRC = require('../../assets/backgrounds/rainbow_watercolor.jpg');
 export default function AppBackground({
   children,
   style,
-  overlayOpacity = 0.65,
+  overlayOpacity = 0.55,
   testID,
 }: Props) {
   return (

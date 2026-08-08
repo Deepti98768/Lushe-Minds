@@ -314,7 +314,7 @@ function PostCard({ post, onOpen }: { post: ForumPost; onOpen: () => void }) {
         <Text style={styles.catBadgeText}>{categoryLabel(post.category)}</Text>
       </View>
 
-      <Text style={styles.postTitle} numberOfLines={2}>{post.title}</Text>
+      <Text style={styles.postTitle} numberOfLines={2}>🌷 {post.title}</Text>
       <Text style={styles.postBody} numberOfLines={2}>{post.body}</Text>
 
       <View style={styles.footRow}>

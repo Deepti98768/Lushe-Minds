@@ -30,9 +30,9 @@ import AppBackground from '@/components/ui/AppBackground';
 import {
   MeltdownSosBanner,
   TrendingForumCard,
-  DailyPollCard,
   ParentingReflectionCard,
   ParentsCornerPills,
+  ParentingJourneyDivider,
 } from '@/components/home/HomeParentingSections';
 import { tones, Tone, colors, spacing, font, radius, shadow } from '@/src/theme';
 import { api, DailyContent, DailyItemType, MoodKey, ReactionKind } from '@/src/api';
@@ -389,6 +389,14 @@ function ClientHome() {
           {/* Marquee ticker — soft rotating affirmations */}
           <MarqueeTicker />
 
+          {/* ------------------ App Description Card ------------------ */}
+          <View style={styles.appDescCard} testID="home-app-description">
+            <Text style={styles.appDescTitle}>NURTURING MINDS</Text>
+            <Text style={styles.appDescBody}>
+              A gentle, psychology-backed companion for parents. Understand your child&apos;s emotions, ease your own overwhelm, and grow together — one mindful moment at a time.
+            </Text>
+          </View>
+
           {/* Name prompt (only if no name, not dismissed, and not signed in) */}
           {showNamePrompt && !signedIn ? (
             <View style={styles.nameCard} testID="name-prompt">
@@ -629,26 +637,26 @@ function ClientHome() {
             </Text>
           </View>
 
-          {/* ------------------ 4. Daily Parent Poll ------------------ */}
-          <DailyPollCard />
-
           {/* ------------------ 5. Emotional Card of the Day ------------------ */}
           <EmotionalCardOfDay />
 
-          {/* ------------------ 6. Meltdown SOS banner ------------------ */}
-          <MeltdownSosBanner />
-
-          {/* ------------------ 7. LM Store carousel banner ------------------ */}
+          {/* ------------------ 6. LM Store carousel banner ------------------ */}
           <StoreCarouselBanner />
 
-          {/* ------------------ 8. Trending Forum Questions ------------------ */}
-          <TrendingForumCard />
+          {/* ------------------ 7. YOUR PARENTING JOURNEY section divider ------------------ */}
+          <ParentingJourneyDivider />
+
+          {/* ------------------ 8. Meltdown SOS banner ------------------ */}
+          <MeltdownSosBanner />
 
           {/* ------------------ 9. 1-Minute Parenting Reflection ------------------ */}
           <ParentingReflectionCard />
 
           {/* ------------------ 10. LM Parents Corner shortcut pills ------------------ */}
           <ParentsCornerPills />
+
+          {/* ------------------ 11. Trending Forum Questions ------------------ */}
+          <TrendingForumCard />
 
           {/* ------------------ 11. Today's parenting insight ------------------ */}
           <View style={{ marginTop: spacing.md }} onLayout={(e) => setDailyCardY(e.nativeEvent.layout.y)}>
@@ -1082,6 +1090,32 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginTop: 14,
     marginBottom: spacing.lg,
+  },
+
+  // App Description card
+  appDescCard: {
+    backgroundColor: tones.lavender.wash,
+    borderRadius: radius.xl,
+    borderWidth: 1,
+    borderColor: tones.lavender.border,
+    padding: spacing.lg,
+    marginTop: spacing.md,
+    marginBottom: spacing.lg,
+    ...shadow.soft,
+  },
+  appDescTitle: {
+    fontFamily: font.extrabold,
+    fontSize: 15,
+    letterSpacing: 2,
+    color: colors.ink,
+    marginBottom: 8,
+  },
+  appDescBody: {
+    fontFamily: font.regular,
+    fontSize: 13.5,
+    lineHeight: 20,
+    color: colors.ink,
+    opacity: 0.85,
   },
 
   // Name prompt card

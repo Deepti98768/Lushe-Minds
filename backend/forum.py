@@ -317,15 +317,16 @@ def build_forum_router(db_getter: Callable[[], Any]) -> APIRouter:
     async def trending(limit: int = Query(default=3, ge=1, le=10)):
         """Recent posts that have at least one expert reply, each with a preview."""
         db = _db()
-        # Collect distinct post_ids that have an expert reply.
+        # Collect distinct post_ids that have a non-deleted expert reply.
         expert_post_ids: list[str] = await db.forum_replies.distinct(
-            "post_id", {"is_expert": True}
+            "post_id", {"is_expert": True, "is_deleted": {"$ne": True}}
         )
         if not expert_post_ids:
             return {"posts": []}
         posts = [
             p async for p in db.forum_posts.find(
-                {"id": {"$in": expert_post_ids}}, {"_id": 0, "seed_key": 0}
+                {"id": {"$in": expert_post_ids}, "is_deleted": {"$ne": True}},
+                {"_id": 0, "seed_key": 0},
             ).sort("created_at", -1).limit(int(limit))
         ]
         await _hydrate_lm_plus(db, posts)
@@ -333,7 +334,7 @@ def build_forum_router(db_getter: Callable[[], Any]) -> APIRouter:
         results: list[dict] = []
         for p in posts:
             reply = await db.forum_replies.find_one(
-                {"post_id": p["id"], "is_expert": True},
+                {"post_id": p["id"], "is_expert": True, "is_deleted": {"$ne": True}},
                 {"_id": 0, "author_display": 1, "body": 1, "created_at": 1},
                 sort=[("created_at", 1)],
             )
@@ -369,7 +370,7 @@ def build_forum_router(db_getter: Callable[[], Any]) -> APIRouter:
         sort: str = Query(default="recent"),
     ):
         db = _db()
-        q: dict = {}
+        q: dict = {"is_deleted": {"$ne": True}}
         if category and category in CATEGORIES:
             q["category"] = category
         cursor = db.forum_posts.find(q, {"_id": 0, "seed_key": 0})
@@ -384,12 +385,14 @@ def build_forum_router(db_getter: Callable[[], Any]) -> APIRouter:
     @router.get("/posts/{post_id}")
     async def get_post(post_id: str):
         db = _db()
-        post = await db.forum_posts.find_one({"id": post_id}, {"_id": 0, "seed_key": 0})
+        post = await db.forum_posts.find_one(
+            {"id": post_id, "is_deleted": {"$ne": True}}, {"_id": 0, "seed_key": 0}
+        )
         if not post:
             raise HTTPException(status_code=404, detail="Post not found")
         replies = [
             r async for r in db.forum_replies.find(
-                {"post_id": post_id}, {"_id": 0}
+                {"post_id": post_id, "is_deleted": {"$ne": True}}, {"_id": 0}
             ).sort("created_at", 1)
         ]
         await _hydrate_lm_plus(db, [post])
@@ -459,7 +462,7 @@ def build_forum_router(db_getter: Callable[[], Any]) -> APIRouter:
     @router.delete("/posts/{post_id}")
     async def delete_post(post_id: str, user: dict = Depends(require_user)):
         db = _db()
-        post = await db.forum_posts.find_one({"id": post_id}, {"_id": 0})
+        post = await db.forum_posts.find_one({"id": post_id, "is_deleted": {"$ne": True}}, {"_id": 0})
         if not post:
             raise HTTPException(status_code=404, detail="Post not found")
         email = (user.get("email") or "").lower()
@@ -467,14 +470,22 @@ def build_forum_router(db_getter: Callable[[], Any]) -> APIRouter:
         is_author = post.get("author_id") == user.get("id")
         if not (is_owner or is_author):
             raise HTTPException(status_code=403, detail="You can only delete your own posts")
-        await db.forum_posts.delete_one({"id": post_id})
-        await db.forum_replies.delete_many({"post_id": post_id})
+        now = _now_iso()
+        # Soft delete — hide from feeds but preserve for moderation.
+        await db.forum_posts.update_one(
+            {"id": post_id},
+            {"$set": {"is_deleted": True, "deleted_at": now, "deleted_by": user.get("id")}},
+        )
+        await db.forum_replies.update_many(
+            {"post_id": post_id, "is_deleted": {"$ne": True}},
+            {"$set": {"is_deleted": True, "deleted_at": now, "deleted_by": user.get("id")}},
+        )
         return {"ok": True}
 
     @router.delete("/replies/{reply_id}")
     async def delete_reply(reply_id: str, user: dict = Depends(require_user)):
         db = _db()
-        reply = await db.forum_replies.find_one({"id": reply_id}, {"_id": 0})
+        reply = await db.forum_replies.find_one({"id": reply_id, "is_deleted": {"$ne": True}}, {"_id": 0})
         if not reply:
             raise HTTPException(status_code=404, detail="Reply not found")
         email = (user.get("email") or "").lower()
@@ -482,7 +493,11 @@ def build_forum_router(db_getter: Callable[[], Any]) -> APIRouter:
         is_author = reply.get("author_id") == user.get("id")
         if not (is_owner or is_author):
             raise HTTPException(status_code=403, detail="You can only delete your own replies")
-        await db.forum_replies.delete_one({"id": reply_id})
+        now = _now_iso()
+        await db.forum_replies.update_one(
+            {"id": reply_id},
+            {"$set": {"is_deleted": True, "deleted_at": now, "deleted_by": user.get("id")}},
+        )
         await db.forum_posts.update_one(
             {"id": reply["post_id"]},
             {"$inc": {"reply_count": -1}},

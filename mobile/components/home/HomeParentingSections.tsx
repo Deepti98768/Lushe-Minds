@@ -29,7 +29,7 @@ export function MeltdownSosBanner() {
         <Text style={styles.sosEmoji}>🚨</Text>
       </View>
       <View style={{ flex: 1 }}>
-        <Text style={styles.sosTitle}>YOUR CHILD IS HAVING A MELTDOWN?</Text>
+        <Text style={styles.sosTitle}>IS YOUR CHILD HAVING A MELTDOWN TODAY?</Text>
         <Text style={styles.sosSub}>
           Take a deep breath. You&apos;ve got this. Try any of these gentle, psychology-backed scripts to calm the storm — for your child and for you.
         </Text>
@@ -85,7 +85,7 @@ export function TrendingForumCard() {
             ]}
           >
             <View style={{ flex: 1 }}>
-              <Text style={styles.trendingQ} numberOfLines={2}>❓ {p.title}</Text>
+              <Text style={styles.trendingQ} numberOfLines={2}>🌷 {p.title}</Text>
               <Text style={styles.trendingA} numberOfLines={2}>
                 👩‍⚕️ <Text style={styles.trendingABold}>{p.expert_reply.author_display}:</Text>{' '}
                 {p.expert_reply.body_preview}
@@ -355,13 +355,29 @@ const PARENTS_PILLS = [
 
 export function ParentsCornerPills() {
   const router = useRouter();
+  const pulse = React.useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulse, { toValue: 1, duration: 900, useNativeDriver: true }),
+        Animated.timing(pulse, { toValue: 0, duration: 900, useNativeDriver: true }),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [pulse]);
+
+  const arrowTx = pulse.interpolate({ inputRange: [0, 1], outputRange: [0, 4] });
+  const arrowOpacity = pulse.interpolate({ inputRange: [0, 1], outputRange: [0.55, 1] });
+
   return (
     <View testID="home-parents-pills" style={{ marginBottom: spacing.md }}>
       <Text style={styles.pillsCaption}>Tools for your parenting journey →</Text>
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
-        contentContainerStyle={{ gap: spacing.sm, paddingRight: spacing.md }}
+        contentContainerStyle={{ gap: spacing.sm, paddingRight: spacing.md, alignItems: 'center' }}
       >
         {PARENTS_PILLS.map((p) => (
           <Pressable
@@ -377,7 +393,29 @@ export function ParentsCornerPills() {
             <Text style={styles.pillLabel}>{p.label}</Text>
           </Pressable>
         ))}
+        <Animated.View
+          testID="parents-pill-scroll-hint"
+          style={[
+            styles.scrollHint,
+            { opacity: arrowOpacity, transform: [{ translateX: arrowTx }] },
+          ]}
+        >
+          <Ionicons name="chevron-forward" size={20} color={tones.dustyLilac.deep} />
+        </Animated.View>
       </ScrollView>
+    </View>
+  );
+}
+
+// ============================================================
+// 6. Parenting Journey section divider
+// ============================================================
+export function ParentingJourneyDivider() {
+  return (
+    <View testID="parenting-journey-divider" style={styles.journeyWrap}>
+      <View style={styles.journeyLine} />
+      <Text style={styles.journeyTitle}>YOUR PARENTING JOURNEY</Text>
+      <View style={styles.journeyLine} />
     </View>
   );
 }
@@ -504,4 +542,24 @@ const styles = StyleSheet.create({
   },
   pillEmoji: { fontSize: 16 },
   pillLabel: { fontFamily: font.bold, fontSize: 12, color: colors.ink },
+  scrollHint: {
+    width: 32, height: 32, borderRadius: 16,
+    alignItems: 'center', justifyContent: 'center',
+    backgroundColor: tones.dustyLilac.wash,
+    borderWidth: 1, borderColor: tones.dustyLilac.border,
+  },
+
+  // Parenting Journey divider
+  journeyWrap: {
+    flexDirection: 'row', alignItems: 'center', gap: spacing.sm,
+    marginTop: spacing.md, marginBottom: spacing.md,
+  },
+  journeyLine: {
+    flex: 1, height: 1,
+    backgroundColor: tones.dustyLilac.deep, opacity: 0.35,
+  },
+  journeyTitle: {
+    fontFamily: font.extrabold, fontSize: 12, letterSpacing: 1.6,
+    color: colors.ink, opacity: 0.75,
+  },
 });
