@@ -1,10 +1,24 @@
 {
-  "name": "lusheminds-web-stub",
-  "version": "0.0.1",
+  "name": "lushe-minds-marketing",
   "private": true,
-  "description": "Placeholder — this project is mobile-only. Web frontend intentionally not built.",
+  "version": "1.0.0",
+  "type": "module",
   "scripts": {
-    "start": "echo 'No web frontend — this project is mobile-only. See /app/mobile.'",
-    "build": "echo 'No build needed — no web frontend.'"
+    "dev": "vite --host 0.0.0.0 --port 3000",
+    "build": "vite build",
+    "preview": "vite preview --host 0.0.0.0 --port 3000"
+  },
+  "dependencies": {
+    "lucide-react": "^1.30.0",
+    "react": "^19.2.8",
+    "react-dom": "^19.2.8",
+    "react-router-dom": "^7.18.2"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^6.0.5",
+    "autoprefixer": "^10.5.4",
+    "postcss": "^8.5.26",
+    "tailwindcss": "3.4.17",
+    "vite": "^8.2.1"
   }
 }

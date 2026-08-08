@@ -1,0 +1,2 @@
+# Web frontend intentionally stubbed — this project is mobile-only.
+# The real app is under /app/mobile (Expo). Do NOT add real values here.
