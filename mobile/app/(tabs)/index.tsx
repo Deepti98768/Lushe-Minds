@@ -391,7 +391,7 @@ function ClientHome() {
 
           {/* ------------------ App Description Card ------------------ */}
           <View style={styles.appDescCard} testID="home-app-description">
-            <Text style={styles.appDescTitle}>NURTURING MINDS</Text>
+            <Text style={styles.appDescTitle}>WHO ARE WE?</Text>
             <Text style={styles.appDescBody}>
               A gentle, psychology-backed companion for parents. Understand your child&apos;s emotions, ease your own overwhelm, and grow together — one mindful moment at a time.
             </Text>
