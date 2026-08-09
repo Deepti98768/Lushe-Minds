@@ -32,11 +32,12 @@
 
 # V1: MOBILE-ONLY — Web app dropped (Feb 2026)
 
-**Decision:** The `/app/frontend/` React web app has been permanently removed. LUSHE MINDS ships as an Expo mobile app only for V1 (and going forward). No web mirror will be built.
+**Decision:** The `/app/frontend/` React web app has been permanently removed. LUSHE MINDS ships as an Expo mobile app only for V1 (and going forward). The user will build/host a marketing website separately (on Wix); no marketing site will live in this repository.
 
-- Deleted directory: `/app/frontend/` (via `rm -rf /app/frontend`).
-- Supervisor `[program:frontend]` block removed from `/etc/supervisor/conf.d/supervisord.conf`; only `backend` (FastAPI :8001) + `mobile` (Expo :3001) + `mongodb` + support services remain.
-- All backend routes remain reachable at `/api/*` on the same preview host. CORS entries (if any) were left intact — no harm.
+- `/app/frontend/` reduced to a **deploy-pipeline stub only** (Feb 9, 2026): retains `.env`, minimal `package.json`, `README.md`, and a no-op `build-frontend-artifacts.sh`. All Vite/React source (`src/`, `public/`, `dist/`, `node_modules/`, `index.html`, `vite.config.js`, `tailwind.config.js`, `postcss.config.js`, `yarn.lock`) removed.
+- Supervisor `[program:frontend]` block removed; only `backend` (FastAPI :8001) + `mobile` (Expo :3001) + `mongodb` + support services remain.
+- Preview root `/` no longer serves marketing HTML (was Vite dev server previously); expected 502 at ingress until deploy pipeline is updated. Backend `/api/*` and mobile Expo preview unaffected.
+- All backend routes remain reachable at `/api/*` on the same preview host.
 - Historical references to web mirror below this note are archival only.
 
 ---
