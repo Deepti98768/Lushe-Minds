@@ -440,21 +440,41 @@ def build_auth_router(db_getter) -> APIRouter:
         """
         import httpx  # local import — dev-only path shouldn't slow cold start
 
+        sid = (payload.session_id or "").strip()
+        if not sid:
+            raise HTTPException(status_code=400, detail="Missing Google session id. Please try Continue with Google again.")
+
         try:
-            async with httpx.AsyncClient(timeout=10.0) as client:
+            async with httpx.AsyncClient(timeout=15.0) as client:
                 r = await client.get(
                     "https://demobackend.emergentagent.com/auth/v1/env/oauth/session-data",
-                    headers={"X-Session-ID": payload.session_id},
+                    headers={"X-Session-ID": sid},
                 )
         except httpx.HTTPError as e:
-            raise HTTPException(status_code=502, detail=f"Emergent OAuth unreachable: {e}") from e
+            logger.warning("Emergent OAuth reachability error for session_id=%s: %s", sid[:8], e)
+            # Return 503 (not 502) — the ingress uses 502 as its own generic
+            # bad-gateway response, and we want the client to be able to
+            # distinguish transient upstream failures from our own outages.
+            raise HTTPException(
+                status_code=503,
+                detail="Google sign-in is temporarily unavailable. Please try again in a moment.",
+            ) from e
+
         if r.status_code != 200:
-            raise HTTPException(status_code=401, detail="Invalid or expired Google session")
+            logger.info(
+                "Emergent OAuth session verification failed: status=%s session_id=%s body=%s",
+                r.status_code, sid[:8], (r.text or "")[:200],
+            )
+            raise HTTPException(status_code=401, detail="Google session expired. Please sign in again.")
 
         try:
             data = r.json()
         except ValueError as e:
-            raise HTTPException(status_code=502, detail="Invalid OAuth response") from e
+            logger.warning("Emergent OAuth returned non-JSON body for session_id=%s", sid[:8])
+            raise HTTPException(
+                status_code=503,
+                detail="Google sign-in is temporarily unavailable. Please try again in a moment.",
+            ) from e
 
         email = (data.get("email") or "").strip().lower()
         google_sub = str(data.get("id") or "").strip()

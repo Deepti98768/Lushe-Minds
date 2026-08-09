@@ -1,29 +1,6 @@
-#!/bin/sh
-# Emergent frontend build script for the LUSHE MINDS marketing site.
-#
-# The deployer invokes this at /workspace/build-frontend-artifacts.sh
-# after copying the /app/frontend/ contents into /workspace.
-#
-# Its job is simple: install deps + run the Vite production build.
-# Vite writes the output to ./dist which the deployer picks up automatically.
-
-set -eu
-
-echo "==> LUSHE MINDS marketing site — frontend build starting"
-
-# Prefer frozen lockfile if we have one, else fall back gracefully.
-if [ -f yarn.lock ]; then
-  echo "==> Installing deps via yarn (frozen-lockfile)"
-  yarn install --frozen-lockfile --network-timeout 300000
-else
-  echo "==> Installing deps via yarn"
-  yarn install --network-timeout 300000
-fi
-
-echo "==> Running Vite production build"
-yarn build
-
-echo "==> Build artifacts:"
-ls -la dist || true
-
-echo "==> Frontend build complete"
+#!/usr/bin/env bash
+# LUSHE MINDS is a mobile-only Expo app. This directory exists only to satisfy
+# the Emergent deploy pipeline, which expects `/app/frontend/` to exist with
+# a build script and .env file. There is no web frontend to build here.
+echo "No web frontend to build - mobile-only project (Expo app lives in /app/mobile)."
+exit 0

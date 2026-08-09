@@ -30,6 +30,7 @@ import AppBackground from '@/components/ui/AppBackground';
 import {
   MeltdownSosBanner,
   TrendingForumCard,
+  DailyPollCard,
   ParentingReflectionCard,
   ParentsCornerPills,
   ParentingJourneyDivider,
@@ -648,6 +649,9 @@ function ClientHome() {
 
           {/* ------------------ 8. Meltdown SOS banner ------------------ */}
           <MeltdownSosBanner />
+
+          {/* ------------------ 8b. Daily Parent Poll ------------------ */}
+          <DailyPollCard />
 
           {/* ------------------ 9. 1-Minute Parenting Reflection ------------------ */}
           <ParentingReflectionCard />

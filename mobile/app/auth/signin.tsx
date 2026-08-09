@@ -132,8 +132,20 @@ export default function SignInScreen() {
       router.replace(res.is_new_user ? '/auth/interest-picker' : ('/(tabs)' as any));
     } catch (e: any) {
       const msg = String(e?.message ?? '');
-      const detail = msg.split(': ').slice(1).join(': ').trim();
-      setError(detail || msg || 'Google sign-in failed. Please try again.');
+      // Map backend HTTP status → user-facing text.
+      if (msg.includes('502') || msg.includes('Bad Gateway') || msg.toLowerCase().includes('bad gateway')) {
+        setError('Google sign-in is temporarily unavailable. Please try again in a moment, or use email sign-in below.');
+      } else if (msg.includes('503')) {
+        // 503 also comes from our own backend when Emergent OAuth is down.
+        setError('Google sign-in is temporarily unavailable. Please try again in a moment, or use email sign-in below.');
+      } else if (msg.includes('401')) {
+        setError('Google session expired. Please tap Continue with Google again.');
+      } else if (msg.includes('400')) {
+        setError('Google sign-in was cancelled or incomplete. Please try again.');
+      } else {
+        const detail = msg.split(': ').slice(1).join(': ').trim();
+        setError(detail || 'Google sign-in failed. Please try again.');
+      }
     } finally {
       setGoogleBusy(false);
     }
