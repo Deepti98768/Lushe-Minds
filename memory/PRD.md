@@ -142,7 +142,7 @@ Vertical order (client home only):
   - **Early access** — Products get `available_from_iso`; non-LM-Plus users don't see future-dated items; LM Plus/Deepthi see them with a "LM Plus early access" chip.
   - Home LM Store card recolored **butter → sky blue** with navy text.
   - **Store Categories** — `/api/store/categories` CRUD (Deepthi-only writes) + 4 seeded (Ebooks 📖 · Guided Meditations 🎧 · Printables & Worksheets 📄 · Video Courses 🎥). Products get `category_id`; GET filters. Client Store has category chips; admin has `manage-categories.tsx` + `edit-category.tsx`; edit-product has a Category picker.
-- Phase 8 (previous batch) — Razorpay Test Mode LIVE (`rzp_test_TMFchPoqvS5eYg`).
+- Phase 8 (previous batch) — Razorpay **LIVE Mode** (`rzp_live_TO3Cifyk7UqYxr`) as of Feb 9, 2026. Swapped from test → live. **Real INR moves.** Test cards no longer work.
 - **Phase 9 (this batch)**:
   - 3-slide onboarding on first app open (fade / slide-up / scale animations, `Get Started` CTA); persists via AsyncStorage.
   - Tab bar restructured to 5 tabs: Home · LM Self Care · LM Parents · LM Forum · LM Store. LM Consult + LM Services hidden (routes preserved).

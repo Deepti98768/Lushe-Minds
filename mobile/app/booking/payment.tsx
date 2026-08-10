@@ -81,15 +81,20 @@ export default function PaymentScreen() {
           razorpay_signature: 'dev_success',
         });
       } else if (isRazorpayWebSupported()) {
-        // Real Razorpay Test Mode via the web checkout widget.
+        // Real Razorpay via the web checkout widget.
         // Fetch the checkout key_id fresh from the booking record.
         const r = await api.getBooking(bookingId);
         const keyId = (r.booking as any).razorpay_key_id as string | undefined;
         // Note: `key_id` isn't stored on the booking — pull from state via the
         // original response. Use the public env key as a fallback.
         const publicKey = process.env.EXPO_PUBLIC_RAZORPAY_KEY_ID || keyId || '';
+        if (!publicKey) {
+          setErr('Payment gateway is not configured. Please try again in a moment.');
+          setBusy(false);
+          return;
+        }
         const paymentResult = await openRazorpayCheckout({
-          keyId: publicKey || 'rzp_test_TMFchPoqvS5eYg',
+          keyId: publicKey,
           orderId,
           amountPaise: amt,
           name: 'LUSHE MINDS',
