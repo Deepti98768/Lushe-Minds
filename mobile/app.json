@@ -9,7 +9,7 @@
     "icon": "./assets/images/icon.png",
     "scheme": "lusheminds",
     "userInterfaceStyle": "automatic",
-    "newArchEnabled": true,
+    "newArchEnabled": false,
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.lusheminds.myapp",
@@ -26,7 +26,7 @@
       },
       "edgeToEdgeEnabled": true,
       "package": "com.lusheminds.myapp",
-      "permissions": ["CAMERA", "READ_MEDIA_IMAGES", "RECORD_AUDIO", "MODIFY_AUDIO_SETTINGS"]
+      "permissions": ["INTERNET", "ACCESS_NETWORK_STATE", "CAMERA", "READ_MEDIA_IMAGES", "RECORD_AUDIO", "MODIFY_AUDIO_SETTINGS"]
     },
     "web": {
       "bundler": "metro",

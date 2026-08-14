@@ -1,0 +1,31 @@
+{
+  "summary": "Backend-only smoke test + code inspection for the Android production-build crash fix. All 16 assertions pass: (1) backend reachable from the URL embedded in the production Android bundle, (2) chat_alice login regression OK, (3) all 4 file-inspection checks verified (newArchEnabled=false, INTERNET permission, ErrorBoundary wrapping root, 4000ms splash hide fallback, global JS error handler, preventAutoHide swallowed error, ErrorBoundary.tsx class-component with retry testID), (4) no hardcoded preview URLs in mobile source. The actual native Android crash cannot be reproduced from a browser environment — only a Play Store .aab install can confirm the crash-to-launcher symptom is resolved.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_android_crash_smoke.py",
+    "/app/test_reports/pytest/android_crash_smoke.xml"
+  ],
+  "action_items": [
+    "The code-level fixes are correct and verified. Next step is out of this agent's scope: build a new EAS/Gradle .aab, upload to Play Store internal-testing track, install on a physical Android device, and confirm the app no longer crash-closes after the Emergent splash. If it still crashes, capture `adb logcat *:E ReactNative:V ReactNativeJS:V` during launch — the newly-installed global JS error handler will now surface any remaining JS-side fatal error instead of silently killing the process."
+  ],
+  "critical_code_review_comments": [
+    "app.json still references splash image at ./assets/images/splash-image.png via expo-splash-screen plugin — verify that file exists in the .aab (not related to this fix, but worth a build-time sanity check).",
+    "ErrorBoundary intentionally exposes raw error message + first 6 stack frames to end-users on production. Acceptable for beta / internal-testing but should be gated on __DEV__ or a remote flag before a public GA release.",
+    "Global ErrorUtils handler uses `any` cast on globalThis — TypeScript-only concern, no runtime impact. Consider `(global as { ErrorUtils?: ... })` for cleanliness later."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_android_crash_smoke.py (new pytest suite)"
+  ],
+  "success_rate": {"backend": "100% (16/16)", "frontend": "not tested (backend-only per request)"},
+  "seed_data_creation": "None. Existing seeded user chat_alice@example.com was used for the login regression check.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "iteration_10 covered backend reachability + code-inspection of the crash-fix diff only. The definitive validation is device-side: install the new .aab on an Android device and confirm splash → home screen without crash. If a future iteration reports the crash still happening, immediately request adb logcat output — the global JS error handler installed in _layout.tsx will now log a `[LUSHE MINDS GLOBAL]` line for any JS-side fatal, which pinpoints the culprit module.",
+  "rca_of_issue": "Original symptom: production Android build crashes to Play Store after ~1s Emergent splash. Root cause hypothesized by main agent: newArchEnabled=true in app.json triggers Fabric/Turbomodules which native-crash when any transitively-linked module (e.g. an older RN package) is not New-Arch compatible on Android release builds. Mitigation applied: (a) newArchEnabled flipped to false — reverts to the stable Old Architecture renderer, (b) ErrorBoundary added around root subtree so any JS-side render/effect error shows a retry UI instead of an unhandled exception that RN's default handler would in some conditions turn into a native abort, (c) 4-second SplashScreen.hideAsync fallback so a stalled font/icon load can no longer leave the app on the Emergent splash indefinitely, (d) global ErrorUtils handler so future crashes surface in adb logcat instead of being silent. All four mitigations are code-verified in this iteration."
+}

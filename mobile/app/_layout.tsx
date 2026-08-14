@@ -21,9 +21,30 @@ import { useIconFonts } from "@/src/hooks/use-icon-fonts";
 import { tones } from "@/src/theme";
 import { AuthProvider } from "@/src/auth";
 import { hasSeenOnboarding } from "@/src/onboardingStore";
+import ErrorBoundary from "@/components/ErrorBoundary";
 
 LogBox.ignoreAllLogs(true);
-SplashScreen.preventAutoHideAsync();
+SplashScreen.preventAutoHideAsync().catch(() => {
+  // no-op: preventAutoHideAsync can reject if splash is already hidden.
+});
+
+// Global JS error trap — logs any unhandled promise rejection so `adb logcat`
+// shows *something* instead of a silent crash-to-launcher.
+if (typeof globalThis !== "undefined") {
+  const g: any = globalThis;
+  if (!g.__lm_error_handler_installed) {
+    g.__lm_error_handler_installed = true;
+    const ErrUtils = g.ErrorUtils;
+    if (ErrUtils && typeof ErrUtils.setGlobalHandler === "function") {
+      const prev = ErrUtils.getGlobalHandler?.();
+      ErrUtils.setGlobalHandler((err: Error, isFatal?: boolean) => {
+        // eslint-disable-next-line no-console
+        console.error("[LUSHE MINDS GLOBAL]", isFatal ? "FATAL" : "non-fatal", err);
+        if (prev) prev(err, isFatal);
+      });
+    }
+  }
+}
 
 export default function RootLayout() {
   const [iconsLoaded, iconsError] = useIconFonts();
@@ -39,8 +60,21 @@ export default function RootLayout() {
 
   const ready = (iconsLoaded || iconsError) && (fontsLoaded || fontsError);
 
+  // Hide the native splash as soon as fonts settle. `finally`-style: we hide
+  // on ready OR after a hard 4s timeout, so a stalled font load can NEVER
+  // leave the user staring at the Emergent splash forever.
   useEffect(() => {
-    if (ready) SplashScreen.hideAsync();
+    let hidden = false;
+    const hide = () => {
+      if (hidden) return;
+      hidden = true;
+      SplashScreen.hideAsync().catch(() => {
+        // splash may already be hidden; ignore
+      });
+    };
+    if (ready) hide();
+    const timer = setTimeout(hide, 4000);
+    return () => clearTimeout(timer);
   }, [ready]);
 
   if (!ready) {
@@ -52,13 +86,15 @@ export default function RootLayout() {
   }
 
   return (
-    <SafeAreaProvider>
-      <StatusBar style="dark" />
-      <AuthProvider>
-        <OnboardingGate />
-        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: tones.cream.wash } }} />
-      </AuthProvider>
-    </SafeAreaProvider>
+    <ErrorBoundary>
+      <SafeAreaProvider>
+        <StatusBar style="dark" />
+        <AuthProvider>
+          <OnboardingGate />
+          <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: tones.cream.wash } }} />
+        </AuthProvider>
+      </SafeAreaProvider>
+    </ErrorBoundary>
   );
 }
 
