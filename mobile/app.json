@@ -12,7 +12,7 @@
     "newArchEnabled": true,
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.lusheminds.app",
+      "bundleIdentifier": "com.lusheminds.myapp",
       "infoPlist": {
         "NSCameraUsageDescription": "LUSHE MINDS needs camera access so you can see your specialist during a video session.",
         "NSPhotoLibraryUsageDescription": "Send photos from your gallery in chat",
@@ -25,7 +25,7 @@
         "backgroundColor": "#FFF5E1"
       },
       "edgeToEdgeEnabled": true,
-      "package": "com.lusheminds.app",
+      "package": "com.lusheminds.myapp",
       "permissions": ["CAMERA", "READ_MEDIA_IMAGES", "RECORD_AUDIO", "MODIFY_AUDIO_SETTINGS"]
     },
     "web": {
