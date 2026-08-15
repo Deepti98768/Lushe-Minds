@@ -22,6 +22,31 @@
         "buildType": "apk"
       }
     },
+    "debug-apk": {
+      "distribution": "internal",
+      "channel": "preview",
+      "env": {
+        "EXPO_PUBLIC_BACKEND_URL": "https://mindful-india-5.preview.emergentagent.com",
+        "EXPO_PUBLIC_RAZORPAY_KEY_ID": "rzp_live_TO3Cifyk7UqYxr",
+        "EXPO_PUBLIC_DEBUG": "1"
+      },
+      "android": {
+        "buildType": "apk",
+        "gradleCommand": ":app:assembleDebug"
+      }
+    },
+    "safe-boot": {
+      "distribution": "internal",
+      "channel": "preview",
+      "env": {
+        "EXPO_PUBLIC_BACKEND_URL": "https://mindful-india-5.preview.emergentagent.com",
+        "EXPO_PUBLIC_RAZORPAY_KEY_ID": "rzp_live_TO3Cifyk7UqYxr",
+        "EXPO_PUBLIC_SAFE_BOOT": "1"
+      },
+      "android": {
+        "buildType": "apk"
+      }
+    },
     "production": {
       "channel": "production",
       "env": {
