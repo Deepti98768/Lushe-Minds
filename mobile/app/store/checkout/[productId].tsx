@@ -9,7 +9,6 @@ import { api, StoreProduct } from '@/src/api';
 import { useAuth } from '@/src/auth';
 import { formatInrFromPaise } from '@/src/bookingUtils';
 import { openRazorpayCheckout, isRazorpayWebSupported } from '@/src/razorpay';
-import { isRazorpayTestMode } from '@/src/razorpayMode';
 import { tones, colors, spacing, font, radius, shadow } from '@/src/theme';
 
 function generateDevPaymentId(): string {
@@ -53,7 +52,7 @@ export default function CheckoutScreen() {
           razorpay_payment_id: generateDevPaymentId(),
           razorpay_signature: 'dev_success',
         };
-      } else if (isRazorpayWebSupported()) {
+      } else {
         paymentPayload = await openRazorpayCheckout({
           keyId: rzp.key_id,
           orderId: rzp.order_id,
@@ -68,8 +67,6 @@ export default function CheckoutScreen() {
           },
           themeColor: '#F5DE84',
         });
-      } else {
-        throw new Error('Real Razorpay checkout on native Expo Go is coming next. Please use the web preview to pay in test mode.');
       }
       const verified = await api.storeVerifyOrder(created.order.id, paymentPayload);
       router.replace(`/store/success/${verified.order.id}` as any);
@@ -118,15 +115,9 @@ export default function CheckoutScreen() {
               </Text>
             </View>
 
-            {isRazorpayTestMode() ? (
-              <View style={styles.devChip} testID="checkout-dev-chip">
-                <Text style={styles.devChipText}>🔐  Razorpay Test Mode · use test card 4111 1111 1111 1111</Text>
-              </View>
-            ) : (
-              <View style={[styles.devChip, { backgroundColor: '#EEF6EE', borderColor: '#B9DDB6' }]} testID="checkout-secure-chip">
-                <Text style={[styles.devChipText, { color: '#2F5E3E' }]}>🔒  Secure payment by Razorpay</Text>
-              </View>
-            )}
+            <View style={[styles.devChip, { backgroundColor: '#EEF6EE', borderColor: '#B9DDB6' }]} testID="checkout-secure-chip">
+              <Text style={[styles.devChipText, { color: '#2F5E3E' }]}>🔒  Secure payment by Razorpay</Text>
+            </View>
 
             {error ? (
               <View style={styles.errCard} testID="checkout-error">

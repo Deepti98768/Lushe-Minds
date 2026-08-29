@@ -107,10 +107,6 @@ export default function PaymentScreen() {
           themeColor: '#F4BEC3',
         });
         await api.verifyPayment(bookingId, paymentResult);
-      } else {
-        setErr('Real Razorpay checkout on native Expo Go is coming next. Please use the web preview to pay in test mode.');
-        setBusy(false);
-        return;
       }
       await clearSelection();
       router.replace(`/booking/success?bookingId=${encodeURIComponent(bookingId)}` as any);

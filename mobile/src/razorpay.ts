@@ -52,9 +52,10 @@ function ensureScriptLoaded(): Promise<void> {
 
 export async function openRazorpayCheckout(opts: RazorpayOpenOpts): Promise<RazorpaySuccess> {
   if (Platform.OS !== 'web') {
-    throw new Error(
-      'Razorpay checkout is available on the web preview. Native (Expo Go) payment flow will be wired via WebView in a follow-up.',
-    );
+    // Native path — delegate to the WebView-hosted Razorpay Standard Checkout
+    // rendered by <NativeRazorpayHost /> in the root layout.
+    const { openNativeRazorpay } = await import('./nativeRazorpay');
+    return openNativeRazorpay(opts);
   }
   await ensureScriptLoaded();
   const win: any = window as any;
@@ -94,6 +95,14 @@ export async function openRazorpayCheckout(opts: RazorpayOpenOpts): Promise<Razo
   });
 }
 
+/**
+ * Whether the current runtime can open Razorpay Standard Checkout directly
+ * in-page (web) OR via a WebView modal (native). Both are now supported, so
+ * this returns `true` on every platform.
+ *
+ * Kept as a function (not a constant) so existing call sites don't need to
+ * change and future platform-specific gating stays cheap.
+ */
 export function isRazorpayWebSupported(): boolean {
-  return Platform.OS === 'web';
+  return true;
 }

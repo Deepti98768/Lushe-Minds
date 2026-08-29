@@ -7,8 +7,7 @@ import { Ionicons } from '@expo/vector-icons';
 import PastelButton from '@/components/PastelButton';
 import { api, Subscription } from '@/src/api';
 import { useAuth } from '@/src/auth';
-import { openRazorpayCheckout, isRazorpayWebSupported } from '@/src/razorpay';
-import { isRazorpayTestMode } from '@/src/razorpayMode';
+import { openRazorpayCheckout } from '@/src/razorpay';
 import { tones, colors, spacing, font, radius, shadow } from '@/src/theme';
 
 const BENEFITS: { emoji: string; label: string }[] = [
@@ -65,7 +64,7 @@ export default function SubscriptionPlanScreen() {
           razorpay_payment_id: `pay_dev_${Date.now()}`,
           razorpay_signature: 'dev_success',
         };
-      } else if (isRazorpayWebSupported()) {
+      } else {
         paymentPayload = await openRazorpayCheckout({
           keyId: rzp.key_id,
           orderId: rzp.order_id,
@@ -80,8 +79,6 @@ export default function SubscriptionPlanScreen() {
           },
           themeColor: '#B9A4CB',
         });
-      } else {
-        throw new Error('Real Razorpay checkout on native Expo Go is coming next. Please use the web preview to pay in test mode.');
       }
       const r = await api.subscriptionVerify(paymentPayload);
       setSub(r.subscription);
@@ -178,11 +175,7 @@ export default function SubscriptionPlanScreen() {
               testID="sub-subscribe-btn"
               style={{ marginTop: spacing.md }}
             />
-            {isRazorpayTestMode() ? (
-              <Text style={styles.devHint}>Razorpay Test Mode · test card 4111 1111 1111 1111.</Text>
-            ) : (
-              <Text style={styles.devHint}>🔒 Secure payment by Razorpay.</Text>
-            )}
+            <Text style={styles.devHint}>🔒 Secure payment by Razorpay.</Text>
           </View>
         )}
 

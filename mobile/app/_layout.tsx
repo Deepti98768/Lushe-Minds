@@ -22,6 +22,7 @@ import { tones } from "@/src/theme";
 import { AuthProvider } from "@/src/auth";
 import { hasSeenOnboarding } from "@/src/onboardingStore";
 import ErrorBoundary from "@/components/ErrorBoundary";
+import { NativeRazorpayHost } from "@/src/nativeRazorpay";
 import { popUnseenCrash, recordCrashFireAndForget, CrashRecord } from "@/src/crashLog";
 
 // SAFE BOOT — set `EXPO_PUBLIC_SAFE_BOOT=1` at build/env time to skip fonts,
@@ -134,6 +135,11 @@ export default function RootLayout() {
           <LastCrashBanner />
           <OnboardingGate />
           <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: tones.cream.wash } }} />
+          {/* Global Razorpay checkout host — WebView-based Standard Checkout
+              modal, opened imperatively via openNativeRazorpay(opts). Must
+              be mounted inside AuthProvider so it sees the current user's
+              prefill (email/phone) if needed. */}
+          <NativeRazorpayHost />
         </AuthProvider>
       </SafeAreaProvider>
     </ErrorBoundary>
