@@ -1,30 +1,24 @@
 /**
  * LUSHE MINDS — OAuth deep-link landing route.
  *
- * Handles the `lusheminds://auth?session_id=…` deep link that Emergent's
- * managed Google OAuth may fire after Chrome Custom Tabs punts the redirect
- * to the default browser instead of letting `openAuthSessionAsync` catch it.
+ * Pure loading screen. NEVER shows an error state.
  *
- * RACE-CONDITION HANDLING (v2):
- * On some Android devices, both handlers race:
- *   • signin.tsx's `openAuthSessionAsync` catches the redirect and completes
- *     the session exchange in-process.
- *   • The OS ALSO fires the `lusheminds://auth?…` intent, waking this route.
- * When we win the race we complete auth ourselves. When signin.tsx wins we
- * would previously try to exchange an already-consumed session_id and show
- * a spurious "Sign-in didn't complete" screen for ~2 seconds until the
- * home tab took over.
+ * The `lusheminds://auth` intent may arrive with or without `session_id`
+ * depending on whether Chrome Custom Tabs or the default browser handled
+ * Emergent's OAuth redirect. Either way, signin.tsx is usually racing to
+ * complete auth in-process. So this route:
  *
- * The fix: this route now acts as a SILENT SAFETY NET.
- *   1. On mount, if `useAuth().user` is already set → replace to home. Done.
- *   2. If no user + no session_id in params → wait 800 ms for signin.tsx to
- *      finish, re-check user, else fall through to error.
- *   3. If session_id present → try the exchange. On failure, wait 800 ms and
- *      re-check user before showing any error UI (signin.tsx may have
- *      completed in parallel).
+ *   1. Always renders the pastel "🌸 Signing you in…" spinner.
+ *   2. Polls `useAuth().user` every 500 ms and redirects home the moment
+ *      auth flips to signed-in (regardless of whether we or signin.tsx
+ *      did the actual exchange).
+ *   3. If `session_id` is present in params, kicks off the exchange
+ *      in parallel — but a failure is SWALLOWED (we just keep polling).
+ *   4. After a 20 s hard timeout with no sign-in, silently sends the user
+ *      back to `/auth/signin`. No error toast, no red screen.
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { StyleSheet, Text, View, ActivityIndicator, Pressable } from 'react-native';
+import { StyleSheet, Text, View, ActivityIndicator } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as Linking from 'expo-linking';
@@ -33,90 +27,96 @@ import { api } from '@/src/api';
 import { useAuth } from '@/src/auth';
 import { tones, colors, font, spacing } from '@/src/theme';
 
-type Phase = 'working' | 'error';
-
-const RACE_WAIT_MS = 800;
-const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+const POLL_INTERVAL_MS = 500;
+const HARD_TIMEOUT_MS = 20_000;
 
 export default function OAuthCallbackScreen() {
   const router = useRouter();
-  const params = useLocalSearchParams<{ session_id?: string; error?: string }>();
+  const params = useLocalSearchParams<{ session_id?: string }>();
   const { user, signInWithResponse, getDeviceId } = useAuth();
-  const [phase, setPhase] = useState<Phase>('working');
-  const [errMsg, setErrMsg] = useState<string>('');
-  const ran = useRef(false);
-  // Latest ref so the async worker can observe user changes during the wait.
+
+  // Snapshot the incoming session_id ONCE — we don't want the exchange to
+  // re-fire if Expo Router re-renders us with fresh params.
+  const [sessionId] = useState<string>(() =>
+    typeof params.session_id === 'string' ? params.session_id : '',
+  );
+
+  const exchanged = useRef(false);
+  const timedOut = useRef(false);
   const userRef = useRef(user);
   userRef.current = user;
 
-  const goHome = useCallback(() => {
-    router.replace('/(tabs)' as any);
-  }, [router]);
+  // Try the session exchange once (in parallel with signin.tsx's own attempt).
+  // Any failure is intentionally swallowed — we just keep polling for user.
+  const tryExchange = useCallback(async () => {
+    if (exchanged.current) return;
+    exchanged.current = true;
 
-  const exchange = useCallback(async () => {
-    if (ran.current) return;
-    ran.current = true;
-
-    // 1. Already signed in? Bail immediately — signin.tsx won the race.
-    if (userRef.current) {
-      goHome();
-      return;
+    // Prefer the param already parsed by Expo Router; fall back to the raw
+    // initial URL so hash-based fragments still work.
+    let sid = sessionId;
+    if (!sid) {
+      try {
+        const initial = await Linking.getInitialURL();
+        const m = initial?.match(/[#&?]session_id=([^&#]+)/);
+        if (m && m[1]) sid = decodeURIComponent(m[1]);
+      } catch {
+        /* ignore */
+      }
     }
+    if (!sid) return;
 
-    // 2. Extract session_id from params or the raw initial URL (hash frags).
-    let sessionId = typeof params.session_id === 'string' ? params.session_id : '';
-    if (!sessionId) {
-      const initial = await Linking.getInitialURL();
-      const m = initial?.match(/[#&?]session_id=([^&#]+)/);
-      if (m && m[1]) sessionId = decodeURIComponent(m[1]);
-    }
-
-    // 3. No session_id AND no user → wait a beat for signin.tsx.
-    if (!sessionId) {
-      await sleep(RACE_WAIT_MS);
-      if (userRef.current) { goHome(); return; }
-      setErrMsg('Missing Google session id. Please try Continue with Google again.');
-      setPhase('error');
-      return;
-    }
-
-    // 4. Try the exchange. If it fails, give signin.tsx one more chance
-    //    before showing an error — it may have completed auth already using
-    //    the same session_id.
     try {
       const did = await getDeviceId();
-      const res = await api.googleSessionExchange(sessionId, did);
-      await signInWithResponse(res, { remember: true });
-      router.replace(res.is_new_user ? '/auth/interest-picker' : ('/(tabs)' as any));
-    } catch (e: any) {
-      await sleep(RACE_WAIT_MS);
-      if (userRef.current) { goHome(); return; }
-      const msg = String(e?.message ?? '');
-      let display: string;
-      if (msg.includes('502') || msg.includes('503') || msg.toLowerCase().includes('bad gateway')) {
-        display = 'Google sign-in is temporarily unavailable. Please try again in a moment.';
-      } else if (msg.includes('401')) {
-        display = 'Google session expired. Please tap Continue with Google again.';
-      } else if (msg.includes('400')) {
-        display = 'Google sign-in was cancelled or incomplete. Please try again.';
-      } else {
-        const detail = msg.split(': ').slice(1).join(': ').trim();
-        display = detail || 'Google sign-in failed. Please try again.';
+      const res = await api.googleSessionExchange(sid, did);
+      // If we're first to finish, sign in and route straight home /
+      // interest-picker. If signin.tsx already signed in, this call is
+      // still safe — signInWithResponse just refreshes token state.
+      if (!userRef.current && !timedOut.current) {
+        await signInWithResponse(res, { remember: true });
+        router.replace(
+          res.is_new_user ? '/auth/interest-picker' : ('/(tabs)' as any),
+        );
       }
-      setErrMsg(display);
-      setPhase('error');
+    } catch {
+      // Swallow — polling below will still pick up signin.tsx's success.
     }
-  }, [params.session_id, getDeviceId, signInWithResponse, router, goHome]);
+  }, [sessionId, getDeviceId, signInWithResponse, router]);
 
   useEffect(() => {
-    exchange();
-  }, [exchange]);
+    tryExchange();
+  }, [tryExchange]);
 
-  // Also react if useAuth() flips to signed-in AFTER we've already started
-  // the flow (rare but possible when signin.tsx finishes just after us).
+  // Poll for user. Once signin.tsx (or our own exchange) flips it, redirect.
   useEffect(() => {
-    if (user && phase !== 'error') goHome();
-  }, [user, phase, goHome]);
+    if (userRef.current) {
+      router.replace('/(tabs)' as any);
+      return;
+    }
+    const poll = setInterval(() => {
+      if (userRef.current) {
+        clearInterval(poll);
+        router.replace('/(tabs)' as any);
+      }
+    }, POLL_INTERVAL_MS);
+
+    const timeout = setTimeout(() => {
+      timedOut.current = true;
+      clearInterval(poll);
+      // Silent fallback — user can tap Continue with Google again from signin.
+      if (!userRef.current) router.replace('/auth/signin' as any);
+    }, HARD_TIMEOUT_MS);
+
+    return () => {
+      clearInterval(poll);
+      clearTimeout(timeout);
+    };
+  }, [router]);
+
+  // Also react synchronously to `user` becoming set during our lifetime.
+  useEffect(() => {
+    if (user) router.replace('/(tabs)' as any);
+  }, [user, router]);
 
   return (
     <LinearGradient
@@ -125,28 +125,11 @@ export default function OAuthCallbackScreen() {
       end={{ x: 1, y: 1 }}
       style={styles.wrap}
     >
-      <View style={styles.card}>
-        {phase === 'working' ? (
-          <>
-            <Text style={styles.emoji}>🌸</Text>
-            <Text style={styles.title}>Signing you in…</Text>
-            <ActivityIndicator style={{ marginVertical: spacing.md }} />
-            <Text style={styles.sub}>Handing you back to LUSHE MINDS.</Text>
-          </>
-        ) : (
-          <>
-            <Text style={styles.emoji}>🌷</Text>
-            <Text style={styles.title}>Sign-in didn&apos;t complete</Text>
-            <Text style={styles.sub}>{errMsg}</Text>
-            <Pressable
-              testID="oauth-retry"
-              onPress={() => router.replace('/auth/signin' as any)}
-              style={styles.btn}
-            >
-              <Text style={styles.btnText}>Back to sign-in</Text>
-            </Pressable>
-          </>
-        )}
+      <View style={styles.card} testID="oauth-loading">
+        <Text style={styles.emoji}>🌸</Text>
+        <Text style={styles.title}>Signing you in…</Text>
+        <ActivityIndicator style={{ marginVertical: spacing.md }} />
+        <Text style={styles.sub}>Handing you back to LUSHE MINDS.</Text>
       </View>
     </LinearGradient>
   );
@@ -172,11 +155,4 @@ const styles = StyleSheet.create({
     color: colors.ink, opacity: 0.78, textAlign: 'center',
     marginTop: 6,
   },
-  btn: {
-    marginTop: spacing.md,
-    paddingHorizontal: 22, paddingVertical: 11, borderRadius: 999,
-    backgroundColor: tones.blush.deep,
-    borderWidth: 1, borderColor: tones.blush.border,
-  },
-  btnText: { fontFamily: font.bold, fontSize: 14, color: colors.ink },
 });
