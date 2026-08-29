@@ -27,6 +27,8 @@ import StoreCarouselBanner from '@/components/StoreCarouselBanner';
 import LmPlusHomePill from '@/components/LmPlusHomePill';
 import MarqueeTicker from '@/components/home/MarqueeTicker';
 import AppBackground from '@/components/ui/AppBackground';
+import { API_HOST_TAIL, api, DailyContent, DailyItemType, MoodKey, ReactionKind } from '@/src/api';
+import Constants from 'expo-constants';
 import {
   MeltdownSosBanner,
   TrendingForumCard,
@@ -36,8 +38,10 @@ import {
   ParentingJourneyDivider,
 } from '@/components/home/HomeParentingSections';
 import { tones, Tone, colors, spacing, font, radius, shadow } from '@/src/theme';
-import { api, DailyContent, DailyItemType, MoodKey, ReactionKind } from '@/src/api';
 import { useAuth } from '@/src/auth';
+
+const APP_VERSION: string =
+  (Constants.expoConfig?.version as string | undefined) ?? '1.0.0';
 
 // ---------- constants ----------
 const MOOD_OPTIONS: { key: MoodKey; emoji: string; label: string }[] = [
@@ -700,6 +704,15 @@ function ClientHome() {
 
           {/* Weekly Mood Chart removed from home per V1 UX pass. */}
           {/* Upcoming Appointments block removed for V1 — LM Consult hidden. */}
+
+          {/* Diagnostic footer — visible on every install. The last 3 chars
+              of the backend host tell testers/support at a glance which
+              backend the APK is talking to:
+                  "com" → preview.emergentagent.com (fresh data)
+                  "ost" → mindful-india-5.emergent.host (production snapshot) */}
+          <Text style={styles.envFooter} testID="home-env-footer">
+            v{APP_VERSION} · env:{API_HOST_TAIL}
+          </Text>
 
           <View style={{ height: spacing.xxl }} />
         </ScrollView>
@@ -1407,5 +1420,16 @@ const styles = StyleSheet.create({
     color: colors.ink,
     marginTop: spacing.xs,
     opacity: 0.8,
+  },
+
+  // Diagnostic env footer — very subtle grey
+  envFooter: {
+    marginTop: spacing.md,
+    fontFamily: font.regular,
+    fontSize: 10,
+    color: colors.mist,
+    opacity: 0.6,
+    textAlign: 'center',
+    letterSpacing: 0.5,
   },
 });

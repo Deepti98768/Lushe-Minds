@@ -47,6 +47,10 @@
     ],
     "experiments": {
       "typedRoutes": true
+    },
+    "extra": {
+      "EXPO_PUBLIC_BACKEND_URL": "https://mindful-india-5.preview.emergentagent.com",
+      "backendUrl": "https://mindful-india-5.preview.emergentagent.com"
     }
   }
 }

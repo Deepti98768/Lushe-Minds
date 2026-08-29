@@ -8,6 +8,7 @@ import PastelButton from '@/components/PastelButton';
 import { api, Subscription } from '@/src/api';
 import { useAuth } from '@/src/auth';
 import { openRazorpayCheckout, isRazorpayWebSupported } from '@/src/razorpay';
+import { isRazorpayTestMode } from '@/src/razorpayMode';
 import { tones, colors, spacing, font, radius, shadow } from '@/src/theme';
 
 const BENEFITS: { emoji: string; label: string }[] = [
@@ -177,7 +178,11 @@ export default function SubscriptionPlanScreen() {
               testID="sub-subscribe-btn"
               style={{ marginTop: spacing.md }}
             />
-            <Text style={styles.devHint}>Razorpay Test Mode · test card 4111 1111 1111 1111.</Text>
+            {isRazorpayTestMode() ? (
+              <Text style={styles.devHint}>Razorpay Test Mode · test card 4111 1111 1111 1111.</Text>
+            ) : (
+              <Text style={styles.devHint}>🔒 Secure payment by Razorpay.</Text>
+            )}
           </View>
         )}
 

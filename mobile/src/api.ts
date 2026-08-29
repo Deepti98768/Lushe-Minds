@@ -3,9 +3,38 @@ import Constants from 'expo-constants';
 const raw =
   process.env.EXPO_PUBLIC_BACKEND_URL ||
   (Constants.expoConfig?.extra?.EXPO_PUBLIC_BACKEND_URL as string | undefined) ||
+  ((Constants.expoConfig?.extra as any)?.backendUrl as string | undefined) ||
   '';
 
+if (!raw) {
+  // Hard-fail loudly rather than silently talking to some default host —
+  // that behaviour caused hours of "stale APK" debugging in the past.
+  // eslint-disable-next-line no-console
+  console.error(
+    '[LUSHE MINDS] EXPO_PUBLIC_BACKEND_URL is missing. Check .env / eas.json / app.json.extra.'
+  );
+  throw new Error(
+    'LUSHE MINDS is misconfigured (missing backend URL). Please reinstall the app.'
+  );
+}
+
 export const API_BASE = raw.replace(/\/+$/, '');
+/**
+ * Last 3 characters of the resolved backend host — used by the on-screen
+ * debug footer so users/testers can tell at a glance which environment
+ * the installed APK is talking to.
+ *
+ *   preview.emergentagent.com → "com"
+ *   mindful-india-5.emergent.host → "ost"
+ */
+export const API_HOST_TAIL: string = (() => {
+  try {
+    const host = API_BASE.replace(/^https?:\/\//, '').split('/')[0] || '';
+    return host.slice(-3);
+  } catch {
+    return '???';
+  }
+})();
 
 let _tokenProvider: (() => string | null) | null = null;
 export function setAuthTokenProvider(fn: (() => string | null) | null) {

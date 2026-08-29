@@ -9,6 +9,7 @@ import { api, StoreProduct } from '@/src/api';
 import { useAuth } from '@/src/auth';
 import { formatInrFromPaise } from '@/src/bookingUtils';
 import { openRazorpayCheckout, isRazorpayWebSupported } from '@/src/razorpay';
+import { isRazorpayTestMode } from '@/src/razorpayMode';
 import { tones, colors, spacing, font, radius, shadow } from '@/src/theme';
 
 function generateDevPaymentId(): string {
@@ -117,9 +118,15 @@ export default function CheckoutScreen() {
               </Text>
             </View>
 
-            <View style={styles.devChip} testID="checkout-dev-chip">
-              <Text style={styles.devChipText}>🔐  Razorpay Test Mode · use test card 4111 1111 1111 1111</Text>
-            </View>
+            {isRazorpayTestMode() ? (
+              <View style={styles.devChip} testID="checkout-dev-chip">
+                <Text style={styles.devChipText}>🔐  Razorpay Test Mode · use test card 4111 1111 1111 1111</Text>
+              </View>
+            ) : (
+              <View style={[styles.devChip, { backgroundColor: '#EEF6EE', borderColor: '#B9DDB6' }]} testID="checkout-secure-chip">
+                <Text style={[styles.devChipText, { color: '#2F5E3E' }]}>🔒  Secure payment by Razorpay</Text>
+              </View>
+            )}
 
             {error ? (
               <View style={styles.errCard} testID="checkout-error">

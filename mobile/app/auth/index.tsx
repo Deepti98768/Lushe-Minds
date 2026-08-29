@@ -1,25 +1,27 @@
 /**
  * LUSHE MINDS — OAuth deep-link landing route.
  *
- * Expo Router maps this file to the `lusheminds://auth` deep link that
- * Emergent's managed Google OAuth redirects to after a successful sign-in.
+ * Handles the `lusheminds://auth?session_id=…` deep link that Emergent's
+ * managed Google OAuth may fire after Chrome Custom Tabs punts the redirect
+ * to the default browser instead of letting `openAuthSessionAsync` catch it.
  *
- * Two paths trigger this screen:
- *   1. Cold: user is signed out, taps "Continue with Google", `openAuthSessionAsync`
- *      catches the redirect and closes the in-app browser — the app never
- *      navigates here. (Happy path.)
- *   2. Fallback: on some Android builds Chrome Custom Tabs punts the redirect
- *      to the default browser, so `openAuthSessionAsync` returns `dismiss`
- *      instead of `success`. Android then re-launches the app via the
- *      `lusheminds://auth?session_id=…` intent and Expo Router lands here.
- *      Without this file, the user saw the ugly "Unmatched Route" screen
- *      for ~3 seconds before the intent handoff resolved. Now they see a
- *      branded pastel "Signing you in…" screen and we complete the session
- *      exchange ourselves.
+ * RACE-CONDITION HANDLING (v2):
+ * On some Android devices, both handlers race:
+ *   • signin.tsx's `openAuthSessionAsync` catches the redirect and completes
+ *     the session exchange in-process.
+ *   • The OS ALSO fires the `lusheminds://auth?…` intent, waking this route.
+ * When we win the race we complete auth ourselves. When signin.tsx wins we
+ * would previously try to exchange an already-consumed session_id and show
+ * a spurious "Sign-in didn't complete" screen for ~2 seconds until the
+ * home tab took over.
  *
- * IMPORTANT: this route reads `session_id` from the URL params exactly the
- * way signin.tsx does, then calls the same `api.googleSessionExchange`
- * endpoint (`POST /api/auth/google/session`) so behaviour is identical.
+ * The fix: this route now acts as a SILENT SAFETY NET.
+ *   1. On mount, if `useAuth().user` is already set → replace to home. Done.
+ *   2. If no user + no session_id in params → wait 800 ms for signin.tsx to
+ *      finish, re-check user, else fall through to error.
+ *   3. If session_id present → try the exchange. On failure, wait 800 ms and
+ *      re-check user before showing any error UI (signin.tsx may have
+ *      completed in parallel).
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View, ActivityIndicator, Pressable } from 'react-native';
@@ -33,36 +35,62 @@ import { tones, colors, font, spacing } from '@/src/theme';
 
 type Phase = 'working' | 'error';
 
+const RACE_WAIT_MS = 800;
+const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
 export default function OAuthCallbackScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ session_id?: string; error?: string }>();
-  const { signInWithResponse, getDeviceId } = useAuth();
+  const { user, signInWithResponse, getDeviceId } = useAuth();
   const [phase, setPhase] = useState<Phase>('working');
   const [errMsg, setErrMsg] = useState<string>('');
   const ran = useRef(false);
+  // Latest ref so the async worker can observe user changes during the wait.
+  const userRef = useRef(user);
+  userRef.current = user;
+
+  const goHome = useCallback(() => {
+    router.replace('/(tabs)' as any);
+  }, [router]);
 
   const exchange = useCallback(async () => {
     if (ran.current) return;
     ran.current = true;
-    try {
-      // 1. Prefer the session_id already parsed by Expo Router.
-      let sessionId = typeof params.session_id === 'string' ? params.session_id : '';
-      // 2. Fallback: fetch the raw initial URL (covers hash-based fragments
-      //    that Expo Router won't automatically parse as query params).
-      if (!sessionId) {
-        const initial = await Linking.getInitialURL();
-        const m = initial?.match(/[#&?]session_id=([^&#]+)/);
-        if (m && m[1]) sessionId = decodeURIComponent(m[1]);
-      }
-      if (!sessionId) {
-        throw new Error('Missing Google session id. Please try Continue with Google again.');
-      }
 
+    // 1. Already signed in? Bail immediately — signin.tsx won the race.
+    if (userRef.current) {
+      goHome();
+      return;
+    }
+
+    // 2. Extract session_id from params or the raw initial URL (hash frags).
+    let sessionId = typeof params.session_id === 'string' ? params.session_id : '';
+    if (!sessionId) {
+      const initial = await Linking.getInitialURL();
+      const m = initial?.match(/[#&?]session_id=([^&#]+)/);
+      if (m && m[1]) sessionId = decodeURIComponent(m[1]);
+    }
+
+    // 3. No session_id AND no user → wait a beat for signin.tsx.
+    if (!sessionId) {
+      await sleep(RACE_WAIT_MS);
+      if (userRef.current) { goHome(); return; }
+      setErrMsg('Missing Google session id. Please try Continue with Google again.');
+      setPhase('error');
+      return;
+    }
+
+    // 4. Try the exchange. If it fails, give signin.tsx one more chance
+    //    before showing an error — it may have completed auth already using
+    //    the same session_id.
+    try {
       const did = await getDeviceId();
       const res = await api.googleSessionExchange(sessionId, did);
       await signInWithResponse(res, { remember: true });
       router.replace(res.is_new_user ? '/auth/interest-picker' : ('/(tabs)' as any));
     } catch (e: any) {
+      await sleep(RACE_WAIT_MS);
+      if (userRef.current) { goHome(); return; }
       const msg = String(e?.message ?? '');
       let display: string;
       if (msg.includes('502') || msg.includes('503') || msg.toLowerCase().includes('bad gateway')) {
@@ -78,11 +106,17 @@ export default function OAuthCallbackScreen() {
       setErrMsg(display);
       setPhase('error');
     }
-  }, [params.session_id, getDeviceId, signInWithResponse, router]);
+  }, [params.session_id, getDeviceId, signInWithResponse, router, goHome]);
 
   useEffect(() => {
     exchange();
   }, [exchange]);
+
+  // Also react if useAuth() flips to signed-in AFTER we've already started
+  // the flow (rare but possible when signin.tsx finishes just after us).
+  useEffect(() => {
+    if (user && phase !== 'error') goHome();
+  }, [user, phase, goHome]);
 
   return (
     <LinearGradient
