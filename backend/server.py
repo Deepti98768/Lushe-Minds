@@ -1,4 +1,5 @@
 from fastapi import FastAPI, APIRouter, HTTPException, Query, Depends
+from fastapi.responses import HTMLResponse
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
@@ -633,6 +634,105 @@ async def root_status():
         "health": "/api/health",
         "note": "This is the API service. The marketing site is served separately at the app root.",
     }
+
+
+# ---------- OAuth Callback Landing Page ----------
+# Branded pastel HTML page that catches Emergent's OAuth redirect and hands
+# off to the mobile app via a `lusheminds://auth?session_id=…` deep link.
+#
+# Without this page, when Emergent redirects the browser to
+# `lusheminds://auth?session_id=…`, Android Chrome Custom Tabs briefly
+# tries to render the custom-scheme URL as an HTTPS page for ~3 seconds
+# and shows a "Page not found" flash before the intent resolver hands
+# control off to the app. Landing here first gives Chrome a real HTML
+# page to render — no more 404 flash. The page immediately fires the
+# same deep link via JS.
+#
+# Mounted at TWO paths so it works whether the deploy ingress strips
+# `/api/` or not:
+#   • GET /auth/callback            (backend service root)
+#   • GET /api/auth/callback        (proxied through ingress)
+def _oauth_callback_html() -> HTMLResponse:
+    html = """<!doctype html>
+<html lang=\"en\">
+<head>
+  <meta charset=\"utf-8\">
+  <title>LUSHE MINDS — Signing you in…</title>
+  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">
+  <style>
+    :root { color-scheme: light; }
+    html, body { margin: 0; padding: 0; height: 100%; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif;
+      background: linear-gradient(135deg, #FFF5E1 0%, #FADADD 45%, #E6E0F8 100%);
+      color: #3D3B4B;
+      display: flex; align-items: center; justify-content: center;
+      min-height: 100vh; padding: 24px; box-sizing: border-box;
+    }
+    .card {
+      background: #FFFFFFCC; backdrop-filter: blur(8px);
+      border: 1px solid #E6E0F8;
+      border-radius: 20px;
+      padding: 32px 28px; max-width: 380px; width: 100%;
+      text-align: center; box-shadow: 0 4px 24px rgba(61,59,75,.08);
+    }
+    .emoji { font-size: 44px; display: inline-block; animation: bob 1.4s ease-in-out infinite; }
+    @keyframes bob {
+      0%,100% { transform: translateY(0) rotate(-6deg); }
+      50%     { transform: translateY(-6px) rotate(6deg); }
+    }
+    h1 { margin: 12px 0 6px; font-size: 20px; font-weight: 800; letter-spacing: .5px; }
+    p  { margin: 6px 0; font-size: 14px; opacity: .8; line-height: 1.5; }
+    .fallback {
+      display: inline-block; margin-top: 18px; padding: 10px 22px;
+      border-radius: 999px; background: #F4BEC3; color: #3D3B4B;
+      text-decoration: none; font-weight: 700; font-size: 13px;
+      border: 1px solid #E89AA1;
+    }
+    .small { margin-top: 12px; font-size: 11px; opacity: .55; }
+  </style>
+</head>
+<body>
+  <div class=\"card\">
+    <div class=\"emoji\">🌸</div>
+    <h1>Signing you in…</h1>
+    <p>Handing you back to the LUSHE MINDS app.</p>
+    <a id=\"open\" class=\"fallback\" href=\"#\">Tap here if the app didn't open</a>
+    <p class=\"small\">You can close this page.</p>
+  </div>
+  <script>
+    (function () {
+      // Preserve every param (query + hash) so `session_id` or any future
+      // Emergent-added token flows through untouched.
+      var qs = window.location.search || '';
+      var hash = window.location.hash || '';
+      // Emergent normally sets `session_id` on the query. Support both.
+      var deep = 'lusheminds://auth' + qs + hash;
+      var openLink = document.getElementById('open');
+      openLink.href = deep;
+      // Fire the deep link immediately; iOS + Android both handle same-tab
+      // navigation to a custom scheme by handing off to the registered app.
+      // Guard against double-fire from browser back/forward cache.
+      if (!sessionStorage.getItem('lm_oauth_bounced')) {
+        sessionStorage.setItem('lm_oauth_bounced', '1');
+        setTimeout(function () { window.location.replace(deep); }, 60);
+      }
+    })();
+  </script>
+</body>
+</html>
+"""
+    return HTMLResponse(content=html, status_code=200)
+
+
+@app.get("/auth/callback", include_in_schema=False)
+async def auth_callback():
+    return _oauth_callback_html()
+
+
+@app.get("/api/auth/callback", include_in_schema=False)
+async def auth_callback_api():
+    return _oauth_callback_html()
 
 
 app.include_router(api_router)

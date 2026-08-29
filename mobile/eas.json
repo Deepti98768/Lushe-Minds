@@ -50,7 +50,7 @@
     "production": {
       "channel": "production",
       "env": {
-        "EXPO_PUBLIC_BACKEND_URL": "https://mindful-india-5.preview.emergentagent.com",
+        "EXPO_PUBLIC_BACKEND_URL": "https://mindful-india-5.emergent.host",
         "EXPO_PUBLIC_RAZORPAY_KEY_ID": "rzp_live_TO3Cifyk7UqYxr"
       },
       "android": {
