@@ -73,6 +73,21 @@ from polls import (
     seed_polls,
     ensure_poll_indexes,
 )
+from age_guides import (
+    build_age_guides_router,
+    seed_age_guides,
+    ensure_age_guide_indexes,
+)
+from stress_check import (
+    build_stress_check_router,
+    seed_stress_check_questions,
+    ensure_stress_check_indexes,
+)
+from milestones import (
+    build_milestones_router,
+    seed_milestones,
+    ensure_milestone_indexes,
+)
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
@@ -108,6 +123,9 @@ api_router.include_router(build_forgot_password_router(lambda: db))
 api_router.include_router(build_sos_router(lambda: db))
 api_router.include_router(build_reflections_router(lambda: db))
 api_router.include_router(build_polls_router(lambda: db))
+api_router.include_router(build_age_guides_router(lambda: db))
+api_router.include_router(build_stress_check_router(lambda: db))
+api_router.include_router(build_milestones_router(lambda: db))
 
 
 # ---------- Pydantic response models ----------
@@ -846,6 +864,27 @@ async def on_startup():
             logger.info("Seeded %d polls", len(created_polls))
     except Exception as e:
         logger.exception("Polls seed failed: %s", e)
+    try:
+        await ensure_age_guide_indexes(db)
+        created_ages = await seed_age_guides(db)
+        if created_ages:
+            logger.info("Seeded %d age guides", len(created_ages))
+    except Exception as e:
+        logger.exception("Age guides seed failed: %s", e)
+    try:
+        await ensure_stress_check_indexes(db)
+        created_stress = await seed_stress_check_questions(db)
+        if created_stress:
+            logger.info("Seeded %d stress-check questions", len(created_stress))
+    except Exception as e:
+        logger.exception("Stress-check seed failed: %s", e)
+    try:
+        await ensure_milestone_indexes(db)
+        created_miles = await seed_milestones(db)
+        if created_miles:
+            logger.info("Seeded %d milestones", len(created_miles))
+    except Exception as e:
+        logger.exception("Milestones seed failed: %s", e)
 
 
 @app.on_event("shutdown")

@@ -547,6 +547,78 @@ export default function ProfileScreen() {
 
           {isOwnerAdmin ? (
             <Pressable
+              testID="profile-age-guides-admin"
+              onPress={() => router.push('/parents/admin/manage-age-guides' as any)}
+              style={({ pressed }) => [
+                styles.linkRow,
+                {
+                  backgroundColor: tones.sky.base,
+                  borderColor: tones.sky.deep,
+                  transform: [{ scale: pressed ? 0.99 : 1 }],
+                },
+              ]}
+            >
+              <View style={[styles.linkRowIcon, { backgroundColor: tones.sky.wash, borderColor: tones.sky.deep }]}>
+                <Text style={{ fontSize: 18 }}>🧠</Text>
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.linkRowTitle}>Age Guides Admin</Text>
+                <Text style={styles.linkRowSub}>Manage age-based behaviour tips</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={colors.ink} />
+            </Pressable>
+          ) : null}
+
+          {isOwnerAdmin ? (
+            <Pressable
+              testID="profile-stress-check-admin"
+              onPress={() => router.push('/parents/admin/manage-stress-check' as any)}
+              style={({ pressed }) => [
+                styles.linkRow,
+                {
+                  backgroundColor: tones.apricot.base,
+                  borderColor: tones.apricot.deep,
+                  transform: [{ scale: pressed ? 0.99 : 1 }],
+                },
+              ]}
+            >
+              <View style={[styles.linkRowIcon, { backgroundColor: tones.apricot.wash, borderColor: tones.apricot.deep }]}>
+                <Text style={{ fontSize: 18 }}>🌷</Text>
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.linkRowTitle}>Stress Check Admin</Text>
+                <Text style={styles.linkRowSub}>Manage parenting stress check questions</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={colors.ink} />
+            </Pressable>
+          ) : null}
+
+          {isOwnerAdmin ? (
+            <Pressable
+              testID="profile-milestones-admin"
+              onPress={() => router.push('/parents/admin/manage-milestones' as any)}
+              style={({ pressed }) => [
+                styles.linkRow,
+                {
+                  backgroundColor: tones.sage.base,
+                  borderColor: tones.sage.deep,
+                  transform: [{ scale: pressed ? 0.99 : 1 }],
+                },
+              ]}
+            >
+              <View style={[styles.linkRowIcon, { backgroundColor: tones.sage.wash, borderColor: tones.sage.deep }]}>
+                <Text style={{ fontSize: 18 }}>🌱</Text>
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.linkRowTitle}>Milestones Admin</Text>
+                <Text style={styles.linkRowSub}>Manage child milestone checklist items</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={colors.ink} />
+            </Pressable>
+          ) : null}
+
+          {isOwnerAdmin ? (
+            <Pressable
               testID="profile-legal-admin"
               onPress={() => router.push('/legal/admin/edit-legal' as any)}
               style={({ pressed }) => [

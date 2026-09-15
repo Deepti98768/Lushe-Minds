@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Stack, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -7,6 +7,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import PastelButton from '@/components/PastelButton';
 import { tones, Tone, colors, spacing, font, radius, shadow } from '@/src/theme';
+import { API_BASE } from '@/src/api';
 
 type Bracket = { key: string; label: string };
 const BRACKETS: Bracket[] = [
@@ -17,51 +18,11 @@ const BRACKETS: Bracket[] = [
 ];
 
 // Milestone categories drive the SUGGESTED NEXT STEPS rotation. Every
-// milestone string is tagged with one of these; when a milestone is ticked,
+// milestone doc is tagged with one of these; when a milestone is ticked,
 // the block shows suggestions relevant to that category.
 type MilestoneCategory = 'motor' | 'language' | 'social' | 'emotional' | 'cognitive' | 'independence';
 
-type Milestone = { text: string; category: MilestoneCategory };
-
-const MILESTONES: Record<string, Milestone[]> = {
-  toddlers: [
-    { text: 'Uses 2-3 word phrases meaningfully', category: 'language' },
-    { text: 'Can name basic emotions ("happy", "sad", "angry")', category: 'emotional' },
-    { text: 'Tolerates brief separation from parent', category: 'social' },
-    { text: 'Engages in pretend play', category: 'cognitive' },
-    { text: 'Follows simple 2-step instructions', category: 'cognitive' },
-    { text: 'Shows empathy (comforts a crying friend/sibling)', category: 'social' },
-    { text: 'Recovers from a tantrum within ~15 minutes', category: 'emotional' },
-    { text: 'Sleeps mostly through the night', category: 'independence' },
-  ],
-  early: [
-    { text: 'Can describe their day with 2-3 sentences', category: 'language' },
-    { text: 'Manages small frustrations without a full meltdown', category: 'emotional' },
-    { text: 'Has 1-2 friendships they choose', category: 'social' },
-    { text: 'Follows classroom rules most days', category: 'social' },
-    { text: 'Reads or attempts to read familiar words', category: 'cognitive' },
-    { text: 'Can wait their turn in games or conversation', category: 'social' },
-    { text: 'Recognises when they need help and asks for it', category: 'independence' },
-  ],
-  preteens: [
-    { text: 'Shares feelings with at least one trusted adult', category: 'emotional' },
-    { text: 'Handles disagreements with words, not fists', category: 'social' },
-    { text: 'Can plan and finish a small task independently', category: 'independence' },
-    { text: 'Shows interest in something outside home (hobby/sport/art)', category: 'cognitive' },
-    { text: 'Understands consequences of their choices', category: 'cognitive' },
-    { text: 'Manages phone / screens with some self-regulation', category: 'independence' },
-    { text: 'Starts to think about fairness and identity', category: 'emotional' },
-  ],
-  teens: [
-    { text: 'Comfortable saying "no" to peers when needed', category: 'social' },
-    { text: 'Manages sleep, food, and study with some autonomy', category: 'independence' },
-    { text: 'Has at least one adult (not parent) they trust', category: 'social' },
-    { text: 'Handles a setback without withdrawing for long', category: 'emotional' },
-    { text: 'Communicates about big feelings, even briefly', category: 'emotional' },
-    { text: 'Shows curiosity about their future self', category: 'cognitive' },
-    { text: 'Understands consent and healthy boundaries', category: 'independence' },
-  ],
-};
+type Milestone = { id: string; bracket_key: string; text: string; category: MilestoneCategory; order: number };
 
 type Cta = { emoji: string; label: string; route: string };
 
@@ -114,6 +75,20 @@ export default function MilestonesScreen() {
   const [active, setActive] = useState<string>('toddlers');
   const [checked, setChecked] = useState<Record<string, boolean>>({});
   const [hydrated, setHydrated] = useState(false);
+  const [allItems, setAllItems] = useState<Milestone[] | null>(null);
+
+  // Load milestones from backend once.
+  useEffect(() => {
+    (async () => {
+      try {
+        const r = await fetch(`${API_BASE}/api/milestones`);
+        const d = await r.json();
+        setAllItems(d.milestones || []);
+      } catch {
+        setAllItems([]);
+      }
+    })();
+  }, []);
 
   useEffect(() => {
     (async () => {
@@ -128,6 +103,11 @@ export default function MilestonesScreen() {
     })();
   }, [active]);
 
+  const items: Milestone[] = useMemo(
+    () => (allItems || []).filter((m) => m.bracket_key === active),
+    [allItems, active],
+  );
+
   const toggle = useCallback(
     async (idx: number) => {
       const next = { ...checked, [String(idx)]: !checked[String(idx)] };
@@ -141,7 +121,6 @@ export default function MilestonesScreen() {
     [checked, active],
   );
 
-  const items = MILESTONES[active];
   const doneCount = items.filter((_, i) => checked[String(i)]).length;
   const pct = items.length ? doneCount / items.length : 0;
   // GATE: summary + suggestions only appear once the parent has ticked
@@ -230,28 +209,34 @@ export default function MilestonesScreen() {
           })}
         </ScrollView>
 
-        <Text style={styles.progress} testID="milestones-progress">
-          {doneCount} / {items.length} noticed
-        </Text>
+        {allItems === null ? (
+          <ActivityIndicator color={colors.ink} style={{ marginTop: spacing.md }} />
+        ) : (
+          <>
+            <Text style={styles.progress} testID="milestones-progress">
+              {doneCount} / {items.length} noticed
+            </Text>
 
-        <View style={{ gap: spacing.sm, marginTop: spacing.sm }}>
-          {items.map((m, i) => {
-            const isChecked = !!checked[String(i)];
-            return (
-              <Pressable
-                key={i}
-                testID={`milestone-${active}-${i}`}
-                onPress={() => hydrated && toggle(i)}
-                style={[styles.itemCard, isChecked && { backgroundColor: tones.sage.base }]}
-              >
-                <View style={[styles.checkbox, isChecked && { backgroundColor: tones.sage.deep, borderColor: tones.sage.deep }]}>
-                  {isChecked ? <Ionicons name="checkmark" size={14} color={colors.ink} /> : null}
-                </View>
-                <Text style={[styles.itemText, isChecked && styles.itemTextChecked]}>{m.text}</Text>
-              </Pressable>
-            );
-          })}
-        </View>
+            <View style={{ gap: spacing.sm, marginTop: spacing.sm }}>
+              {items.map((m, i) => {
+                const isChecked = !!checked[String(i)];
+                return (
+                  <Pressable
+                    key={m.id}
+                    testID={`milestone-${active}-${i}`}
+                    onPress={() => hydrated && toggle(i)}
+                    style={[styles.itemCard, isChecked && { backgroundColor: tones.sage.base }]}
+                  >
+                    <View style={[styles.checkbox, isChecked && { backgroundColor: tones.sage.deep, borderColor: tones.sage.deep }]}>
+                      {isChecked ? <Ionicons name="checkmark" size={14} color={colors.ink} /> : null}
+                    </View>
+                    <Text style={[styles.itemText, isChecked && styles.itemTextChecked]}>{m.text}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </>
+        )}
 
         {summary ? (
           <View style={[styles.summaryCard, { backgroundColor: tones[summary.tone].base, borderColor: tones[summary.tone].deep }]} testID="milestones-summary">
