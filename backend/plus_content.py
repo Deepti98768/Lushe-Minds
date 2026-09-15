@@ -1,4 +1,4 @@
-"""LUSHE MINDS — LM Plus exclusive content library.
+"""LUSHE MINDS— LM Plus exclusive content library.
 
 Public read is gated to active LM Plus subscribers. All mutations are owner-admin only.
 """
@@ -48,7 +48,7 @@ def _now_iso() -> str:
 SEED_CONTENT = [
     {
         "title": "5-Minute Calming Breath",
-        "description": "A short guided meditation designed for a moment of parenting overwhelm — pause, breathe, return.",
+        "description": "A short guided meditation designed for a moment of parenting overwhelm, pause, breathe, return.",
         "type": "meditation",
         "url": "https://example.com/lm-plus/meditations/5-min-calm.mp3",
         "thumbnail_url": None,
@@ -63,7 +63,7 @@ SEED_CONTENT = [
         "is_featured": False,
     },
     {
-        "title": "Setting Loving Boundaries — A Parent's Guide",
+        "title": "Setting Loving Boundaries, A Parent's Guide",
         "description": "Deepthi's foundational guide on gentle limit-setting without power struggles.",
         "type": "guide",
         "url": "https://example.com/lm-plus/guides/loving-boundaries.pdf",

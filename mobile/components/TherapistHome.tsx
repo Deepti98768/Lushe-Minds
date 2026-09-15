@@ -87,7 +87,7 @@ export default function TherapistHome({ user }: Props) {
   const confirmDecline = useCallback((b: Booking) => {
     const msg = 'Decline this session? A full refund will be issued to the client.';
     if (Platform.OS === 'web') {
-      // window.confirm is synchronous — safe on web preview.
+      // window.confirm is synchronous, safe on web preview.
       if (typeof window !== 'undefined' && window.confirm(msg)) {
         setDeclineFor(b);
       }
@@ -238,10 +238,10 @@ export default function TherapistHome({ user }: Props) {
             <Text style={styles.emptyEmoji}>{tab === 'upcoming' ? '🌸' : tab === 'past' ? '🌿' : '🌷'}</Text>
             <Text style={styles.emptyText}>
               {tab === 'upcoming'
-                ? 'No upcoming sessions — enjoy the quiet 🌿'
+                ? 'No upcoming sessions, enjoy the quiet 🌿'
                 : tab === 'past'
                 ? 'No past sessions yet'
-                : 'Nothing cancelled — beautifully steady 💖'}
+                : 'Nothing cancelled, beautifully steady 💖'}
             </Text>
           </View>
         ) : (

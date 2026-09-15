@@ -9,7 +9,7 @@ const TAB_EMOJI: Record<string, string> = {
   'parents-corner': '🧸',
   forum: '💬',
   store: '🛍️',
-  // hidden — kept for route safety
+  // hidden, kept for route safety
   services: '🌿',
   specialists: '💗',
 };

@@ -16,7 +16,7 @@ import { api, AuthResponse, AuthUser, setAuthTokenProvider } from '@/src/api';
 const TOKEN_KEY = 'lm_jwt';
 const DEVICE_ID_KEY = 'lm_device_id';
 
-// SecureStore is unavailable on web — fall back to AsyncStorage there.
+// SecureStore is unavailable on web, fall back to AsyncStorage there.
 async function tokenGet(): Promise<string | null> {
   if (Platform.OS === 'web') return AsyncStorage.getItem(TOKEN_KEY);
   return SecureStore.getItemAsync(TOKEN_KEY);
@@ -75,7 +75,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             const me = await api.me();
             setUser(me.user);
           } catch {
-            // invalid/expired — silently clear
+            // invalid/expired, silently clear
             tokenRef.current = null;
             setToken(null);
             await tokenClear();

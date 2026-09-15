@@ -1,5 +1,5 @@
 /**
- * /booking/select-therapist — visible after starting from a service.
+ * /booking/select-therapist, visible after starting from a service.
  */
 import React, { useCallback, useEffect, useState } from 'react';
 import {

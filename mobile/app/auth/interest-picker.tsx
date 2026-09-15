@@ -66,7 +66,7 @@ export default function InterestPickerScreen() {
       await api.patchMe({ interest_area: pick });
       await refresh();
     } catch {
-      // best-effort — user can still continue
+      // best-effort, user can still continue
     } finally {
       setBusy(false);
       goHome();
@@ -92,7 +92,7 @@ export default function InterestPickerScreen() {
           WHAT BRINGS YOU TO LUSHE MINDS TODAY?
         </Text>
         <Text style={styles.sub}>
-          Pick the area closest to your heart right now. It helps us surface the right resources —
+          Pick the area closest to your heart right now. It helps us surface the right resources,
           you can change this anytime in your profile.
         </Text>
 

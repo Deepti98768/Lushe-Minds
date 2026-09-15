@@ -1,5 +1,5 @@
 /**
- * Onboarding state — persists in AsyncStorage so we only show it on first app open.
+ * Onboarding state, persists in AsyncStorage so we only show it on first app open.
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 

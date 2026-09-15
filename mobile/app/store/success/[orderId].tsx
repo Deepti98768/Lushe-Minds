@@ -48,7 +48,7 @@ export default function OrderSuccessScreen() {
             <View style={styles.hero}>
               <Text style={styles.heroEmoji}>🌸</Text>
               <Text style={styles.h1}>ORDER CONFIRMED</Text>
-              <Text style={styles.sub}>Thank you — your item is ready to enjoy.</Text>
+              <Text style={styles.sub}>Thank you, your item is ready to enjoy.</Text>
             </View>
 
             <View style={styles.card}>

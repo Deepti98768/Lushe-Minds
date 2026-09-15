@@ -1,5 +1,5 @@
 /**
- * /booking/success — post-payment celebration + entry back into the app.
+ * /booking/success, post-payment celebration + entry back into the app.
  */
 import React, { useCallback, useEffect, useState } from 'react';
 import {
@@ -32,7 +32,7 @@ export default function SuccessScreen() {
       const r = await api.getBooking(bookingId);
       setB(r.booking);
     } catch {
-      // keep null — user can still navigate onwards
+      // keep null, user can still navigate onwards
     } finally {
       setBusy(false);
     }
@@ -89,7 +89,7 @@ export default function SuccessScreen() {
           >
             <Text style={styles.chatBannerEmoji}>💬</Text>
             <Text style={styles.chatBannerText}>
-              Your chat with {b.therapist_name.split(' ')[0]} opens 5 minutes before your session — we&apos;ll notify you when it&apos;s live.
+              Your chat with {b.therapist_name.split(' ')[0]} opens 5 minutes before your session, we&apos;ll notify you when it&apos;s live.
             </Text>
           </View>
         ) : null}
@@ -105,7 +105,7 @@ export default function SuccessScreen() {
           >
             <Text style={styles.chatBannerEmoji}>{b.mode === 'voice' ? '🎧' : '📹'}</Text>
             <Text style={styles.chatBannerText}>
-              Your {b.mode === 'voice' ? 'voice' : 'video'} session opens 5 minutes before the scheduled time — we&apos;ll see you there.
+              Your {b.mode === 'voice' ? 'voice' : 'video'} session opens 5 minutes before the scheduled time, we&apos;ll see you there.
             </Text>
           </View>
         ) : null}

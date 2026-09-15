@@ -7,7 +7,6 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import PastelButton from '@/components/PastelButton';
 import { tones, Tone, colors, spacing, font, radius, shadow } from '@/src/theme';
-import { pickDailySlice } from '@/src/dailyPick';
 
 type Bracket = { key: string; label: string };
 const BRACKETS: Bracket[] = [
@@ -17,60 +16,95 @@ const BRACKETS: Bracket[] = [
   { key: 'teens', label: 'Teens 14+' },
 ];
 
-const MILESTONES: Record<string, string[]> = {
+// Milestone categories drive the SUGGESTED NEXT STEPS rotation. Every
+// milestone string is tagged with one of these; when a milestone is ticked,
+// the block shows suggestions relevant to that category.
+type MilestoneCategory = 'motor' | 'language' | 'social' | 'emotional' | 'cognitive' | 'independence';
+
+type Milestone = { text: string; category: MilestoneCategory };
+
+const MILESTONES: Record<string, Milestone[]> = {
   toddlers: [
-    'Uses 2-3 word phrases meaningfully',
-    'Can name basic emotions ("happy", "sad", "angry")',
-    'Tolerates brief separation from parent',
-    'Engages in pretend play',
-    'Follows simple 2-step instructions',
-    'Shows empathy (comforts a crying friend/sibling)',
-    'Recovers from a tantrum within ~15 minutes',
-    'Sleeps mostly through the night',
+    { text: 'Uses 2-3 word phrases meaningfully', category: 'language' },
+    { text: 'Can name basic emotions ("happy", "sad", "angry")', category: 'emotional' },
+    { text: 'Tolerates brief separation from parent', category: 'social' },
+    { text: 'Engages in pretend play', category: 'cognitive' },
+    { text: 'Follows simple 2-step instructions', category: 'cognitive' },
+    { text: 'Shows empathy (comforts a crying friend/sibling)', category: 'social' },
+    { text: 'Recovers from a tantrum within ~15 minutes', category: 'emotional' },
+    { text: 'Sleeps mostly through the night', category: 'independence' },
   ],
   early: [
-    'Can describe their day with 2-3 sentences',
-    'Manages small frustrations without a full meltdown',
-    'Has 1-2 friendships they choose',
-    'Follows classroom rules most days',
-    'Reads or attempts to read familiar words',
-    'Can wait their turn in games or conversation',
-    'Recognises when they need help and asks for it',
+    { text: 'Can describe their day with 2-3 sentences', category: 'language' },
+    { text: 'Manages small frustrations without a full meltdown', category: 'emotional' },
+    { text: 'Has 1-2 friendships they choose', category: 'social' },
+    { text: 'Follows classroom rules most days', category: 'social' },
+    { text: 'Reads or attempts to read familiar words', category: 'cognitive' },
+    { text: 'Can wait their turn in games or conversation', category: 'social' },
+    { text: 'Recognises when they need help and asks for it', category: 'independence' },
   ],
   preteens: [
-    'Shares feelings with at least one trusted adult',
-    'Handles disagreements with words, not fists',
-    'Can plan and finish a small task independently',
-    'Shows interest in something outside home (hobby/sport/art)',
-    'Understands consequences of their choices',
-    'Manages phone / screens with some self-regulation',
-    'Starts to think about fairness and identity',
+    { text: 'Shares feelings with at least one trusted adult', category: 'emotional' },
+    { text: 'Handles disagreements with words, not fists', category: 'social' },
+    { text: 'Can plan and finish a small task independently', category: 'independence' },
+    { text: 'Shows interest in something outside home (hobby/sport/art)', category: 'cognitive' },
+    { text: 'Understands consequences of their choices', category: 'cognitive' },
+    { text: 'Manages phone / screens with some self-regulation', category: 'independence' },
+    { text: 'Starts to think about fairness and identity', category: 'emotional' },
   ],
   teens: [
-    'Comfortable saying "no" to peers when needed',
-    'Manages sleep, food, and study with some autonomy',
-    'Has at least one adult (not parent) they trust',
-    'Handles a setback without withdrawing for long',
-    'Communicates about big feelings, even briefly',
-    'Shows curiosity about their future self',
-    'Understands consent and healthy boundaries',
+    { text: 'Comfortable saying "no" to peers when needed', category: 'social' },
+    { text: 'Manages sleep, food, and study with some autonomy', category: 'independence' },
+    { text: 'Has at least one adult (not parent) they trust', category: 'social' },
+    { text: 'Handles a setback without withdrawing for long', category: 'emotional' },
+    { text: 'Communicates about big feelings, even briefly', category: 'emotional' },
+    { text: 'Shows curiosity about their future self', category: 'cognitive' },
+    { text: 'Understands consent and healthy boundaries', category: 'independence' },
   ],
 };
 
 type Cta = { emoji: string; label: string; route: string };
 
-const CTA_POOL: Cta[] = [
-  { emoji: '💬', label: 'Ask the LM Forum community', route: '/(tabs)/forum' },
-  { emoji: '🧠', label: "Read today's parenting insight", route: '/(tabs)/?scrollTo=daily' },
-  { emoji: '✨', label: 'Try a Connection Card tonight', route: '/parents/connection-card' },
-  { emoji: '💬', label: 'Get script ideas for common battles', route: '/parents/scripts' },
-  { emoji: '🌱', label: 'Read Age Guides for your bracket', route: '/parents/age-guides' },
-  { emoji: '🧸', label: "Take today's stress check", route: '/parents/stress-check' },
-  { emoji: '🪷', label: 'Try a 5-min grounding exercise', route: '/selfcare/grounding' },
-  { emoji: '💛', label: 'Write in your Gratitude Journal', route: '/selfcare/journal' },
-  { emoji: '🌬️', label: '3-minute breathing', route: '/selfcare/breathing?duration=3' },
-  { emoji: '📚', label: 'Read a learning nugget', route: '/selfcare/learning' },
-];
+// Category-specific suggestions, when a milestone in category X is ticked,
+// these are the CTAs the parent sees. Rotation feels meaningful because the
+// content ties to what they've just noticed about their child.
+const SUGGESTIONS_BY_CATEGORY: Record<MilestoneCategory, Cta[]> = {
+  language: [
+    { emoji: '📖', label: 'Read out loud for 10 minutes tonight', route: '/parents/scripts' },
+    { emoji: '💬', label: 'Get script ideas for tough conversations', route: '/parents/scripts' },
+    { emoji: '🎤', label: 'Play a describe-your-day game at dinner', route: '/(tabs)/forum' },
+    { emoji: '📚', label: 'Read a language-development nugget', route: '/selfcare/learning' },
+  ],
+  motor: [
+    { emoji: '🤸', label: 'Try 15 minutes of unstructured outdoor play', route: '/selfcare/breathing?duration=3' },
+    { emoji: '🌱', label: 'Read Age Guides on motor development', route: '/parents/age-guides' },
+    { emoji: '🎯', label: 'Set up a simple obstacle course at home', route: '/(tabs)/forum' },
+  ],
+  social: [
+    { emoji: '👨‍👩‍👧', label: 'Plan a playdate this week', route: '/(tabs)/forum' },
+    { emoji: '💬', label: 'Ask the LM Forum community for tips', route: '/(tabs)/forum' },
+    { emoji: '✨', label: 'Try a Connection Card tonight', route: '/parents/connection-card' },
+    { emoji: '🧸', label: 'Practise turn-taking with a family game', route: '/(tabs)/forum' },
+  ],
+  emotional: [
+    { emoji: '🌬️', label: '3-minute breathing together', route: '/selfcare/breathing?duration=3' },
+    { emoji: '🪷', label: 'Try a 5-min grounding exercise together', route: '/selfcare/grounding' },
+    { emoji: '💛', label: "Name feelings in your Gratitude Journal", route: '/selfcare/journal' },
+    { emoji: '🧠', label: "Read today's parenting insight", route: '/(tabs)/?scrollTo=daily' },
+    { emoji: '🧸', label: "Take today's stress check", route: '/parents/stress-check' },
+  ],
+  cognitive: [
+    { emoji: '🌱', label: 'Read Age Guides for your bracket', route: '/parents/age-guides' },
+    { emoji: '📚', label: 'Read a learning nugget', route: '/selfcare/learning' },
+    { emoji: '🧩', label: 'Try an open-ended question at bedtime', route: '/parents/scripts' },
+  ],
+  independence: [
+    { emoji: '🌱', label: 'Hand over one small daily choice to them', route: '/parents/age-guides' },
+    { emoji: '💛', label: 'Write about their independence in your Journal', route: '/selfcare/journal' },
+    { emoji: '🧸', label: "Take today's stress check", route: '/parents/stress-check' },
+    { emoji: '💬', label: 'Ask the LM Forum how others let go', route: '/(tabs)/forum' },
+  ],
+};
 
 const KEY = (bracket: string) => `milestones_${bracket}_checked`;
 
@@ -110,15 +144,52 @@ export default function MilestonesScreen() {
   const items = MILESTONES[active];
   const doneCount = items.filter((_, i) => checked[String(i)]).length;
   const pct = items.length ? doneCount / items.length : 0;
+  // GATE: summary + suggestions only appear once the parent has ticked
+  // at least one item. Prevents "Suggested next steps" from screaming at
+  // them the moment they open the screen.
+  const hasAnyChecked = doneCount > 0;
 
-  const summary: { tone: Tone; message: string } = useMemo(() => {
+  const summary: { tone: Tone; message: string } | null = useMemo(() => {
+    if (!hasAnyChecked) return null;
     if (pct >= 0.8) return { tone: 'sage', message: 'Your child seems to be tracking beautifully 🌸' };
     if (pct >= 0.5)
-      return { tone: 'butter', message: "Some milestones are still on the way \u2014 that's completely normal." };
+      return { tone: 'butter', message: "Some milestones are still on the way, that's completely normal." };
     return { tone: 'apricot', message: 'A few gentle nudges may help. A specialist can offer reassurance.' };
-  }, [pct]);
+  }, [pct, hasAnyChecked]);
 
-  const dailyCtas = useMemo(() => pickDailySlice(CTA_POOL, 3, 31), []);
+  // Rotate suggestions based on WHICH categories the parent has ticked.
+  // Weight by count so a bracket with many "emotional" ticks favours
+  // emotional CTAs.
+  const dailyCtas: Cta[] = useMemo(() => {
+    if (!hasAnyChecked) return [];
+    const weight: Partial<Record<MilestoneCategory, number>> = {};
+    items.forEach((m, i) => {
+      if (checked[String(i)]) weight[m.category] = (weight[m.category] ?? 0) + 1;
+    });
+    const catsInOrder = (Object.entries(weight) as [MilestoneCategory, number][])
+      .sort((a, b) => b[1] - a[1])
+      .map(([c]) => c);
+    // Interleave: take one CTA from each weighted category, cycling until 3.
+    const pool: Cta[] = [];
+    const seen = new Set<string>();
+    let cycle = 0;
+    while (pool.length < 3 && cycle < 5) {
+      let progressed = false;
+      for (const cat of catsInOrder) {
+        const list = SUGGESTIONS_BY_CATEGORY[cat] ?? [];
+        const cta = list[cycle % Math.max(list.length, 1)];
+        if (cta && !seen.has(cta.label)) {
+          seen.add(cta.label);
+          pool.push(cta);
+          progressed = true;
+          if (pool.length >= 3) break;
+        }
+      }
+      if (!progressed) break;
+      cycle += 1;
+    }
+    return pool;
+  }, [hasAnyChecked, items, checked]);
 
   return (
     <View
@@ -134,7 +205,7 @@ export default function MilestonesScreen() {
 
         <Text style={styles.h1}>MILESTONE CHECKLIST</Text>
         <Text style={styles.sub}>
-          Gentle developmental markers. Tick what you\u2019ve seen — this is a snapshot, not a test.
+          Gentle developmental markers. Tick what you have seen. Note that this is a snapshot, not a test.
         </Text>
 
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
@@ -164,7 +235,7 @@ export default function MilestonesScreen() {
         </Text>
 
         <View style={{ gap: spacing.sm, marginTop: spacing.sm }}>
-          {items.map((item, i) => {
+          {items.map((m, i) => {
             const isChecked = !!checked[String(i)];
             return (
               <Pressable
@@ -176,38 +247,44 @@ export default function MilestonesScreen() {
                 <View style={[styles.checkbox, isChecked && { backgroundColor: tones.sage.deep, borderColor: tones.sage.deep }]}>
                   {isChecked ? <Ionicons name="checkmark" size={14} color={colors.ink} /> : null}
                 </View>
-                <Text style={[styles.itemText, isChecked && styles.itemTextChecked]}>{item}</Text>
+                <Text style={[styles.itemText, isChecked && styles.itemTextChecked]}>{m.text}</Text>
               </Pressable>
             );
           })}
         </View>
 
-        <View style={[styles.summaryCard, { backgroundColor: tones[summary.tone].base, borderColor: tones[summary.tone].deep }]} testID="milestones-summary">
-          <Text style={styles.summaryText}>{summary.message}</Text>
-        </View>
+        {summary ? (
+          <View style={[styles.summaryCard, { backgroundColor: tones[summary.tone].base, borderColor: tones[summary.tone].deep }]} testID="milestones-summary">
+            <Text style={styles.summaryText}>{summary.message}</Text>
+          </View>
+        ) : null}
 
-        <Text style={styles.ctaEyebrow}>SUGGESTED NEXT STEPS · TODAY</Text>
-        <View style={{ gap: spacing.sm, marginTop: 4 }}>
-          {dailyCtas.map((cta, i) => (
-            <Pressable
-              key={cta.label}
-              testID={`milestones-cta-${i}`}
-              onPress={() => router.push(cta.route as any)}
-              style={({ pressed }) => [styles.ctaBtn, { opacity: pressed ? 0.85 : 1 }]}
-            >
-              <Text style={styles.ctaEmoji}>{cta.emoji}</Text>
-              <Text style={styles.ctaLabel} numberOfLines={2}>
-                {cta.label}
-              </Text>
-              <Ionicons name="chevron-forward" size={16} color={colors.ink} />
-            </Pressable>
-          ))}
-        </View>
+        {hasAnyChecked && dailyCtas.length > 0 ? (
+          <>
+            <Text style={styles.ctaEyebrow}>SUGGESTED NEXT STEPS · TODAY</Text>
+            <View style={{ gap: spacing.sm, marginTop: 4 }}>
+              {dailyCtas.map((cta, i) => (
+                <Pressable
+                  key={cta.label}
+                  testID={`milestones-cta-${i}`}
+                  onPress={() => router.push(cta.route as any)}
+                  style={({ pressed }) => [styles.ctaBtn, { opacity: pressed ? 0.85 : 1 }]}
+                >
+                  <Text style={styles.ctaEmoji}>{cta.emoji}</Text>
+                  <Text style={styles.ctaLabel} numberOfLines={2}>
+                    {cta.label}
+                  </Text>
+                  <Ionicons name="chevron-forward" size={16} color={colors.ink} />
+                </Pressable>
+              ))}
+            </View>
+          </>
+        ) : null}
 
         <View style={styles.noteCard}>
           <Text style={styles.noteText}>
             Every child develops on their own timeline. If several items feel far off for your child, remember
-            you are not alone — share, ask, and connect with other parents in the LM Forum.
+            you are not alone, share, ask, and connect with other parents in the LM Forum.
           </Text>
           <PastelButton
             tone="sky"

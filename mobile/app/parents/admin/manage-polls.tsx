@@ -36,7 +36,7 @@ export default function ManagePollsScreen() {
 
   const load = useCallback(async () => {
     try {
-      const r = await fetch(`${API_BASE}/polls/admin/list`, { headers: authHeaders });
+      const r = await fetch(`${API_BASE}/api/polls/admin/list`, { headers: authHeaders });
       const d = await r.json();
       setPolls(d.polls || []);
     } catch (e: any) {
@@ -62,7 +62,7 @@ export default function ManagePollsScreen() {
         sort_order: ((polls?.length ?? 0) + 1) * 10,
         is_active: true,
       };
-      const r = await fetch(`${API_BASE}/polls`, {
+      const r = await fetch(`${API_BASE}/api/polls`, {
         method: 'POST', headers: authHeaders, body: JSON.stringify(body),
       });
       if (!r.ok) throw new Error(await r.text());
@@ -82,7 +82,7 @@ export default function ManagePollsScreen() {
       {
         text: 'Delete', style: 'destructive', onPress: async () => {
           try {
-            await fetch(`${API_BASE}/polls/${p.id}`, { method: 'DELETE', headers: authHeaders });
+            await fetch(`${API_BASE}/api/polls/${p.id}`, { method: 'DELETE', headers: authHeaders });
             await load();
           } catch (e: any) {
             Alert.alert('Delete failed', String(e?.message ?? e));

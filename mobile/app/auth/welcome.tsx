@@ -34,7 +34,7 @@ export default function WelcomeScreen() {
           <Text style={styles.heroTitle}>SIGN IN TO SAVE YOUR JOURNEY.</Text>
           <Text style={styles.heroBody}>
             Your mood check-ins, gratitude notes, and small acts of kindness will follow you across
-            devices. You can also continue as a guest — nothing changes.
+            devices. You can also continue as a guest, nothing changes.
           </Text>
         </View>
 

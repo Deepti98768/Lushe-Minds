@@ -1,5 +1,5 @@
 /**
- * Rule-based script coach — client-side, no LLM.
+ * Rule-based script coach, client-side, no LLM.
  * Detects unhelpful language patterns and returns warm feedback + a suggested reframe.
  */
 
@@ -50,7 +50,7 @@ export function analyzeScript(text: string, tone: CoachTone): CoachResult {
       key: 'positive',
       kind: 'praise',
       icon: '✅',
-      message: 'Beautiful — this builds emotional safety.',
+      message: 'Beautiful, this builds emotional safety.',
     });
   }
 
@@ -83,7 +83,7 @@ export function analyzeScript(text: string, tone: CoachTone): CoachResult {
       key: 'harsh',
       kind: 'flag',
       icon: '🔍',
-      message: "This can wound. Try: 'I need a minute — let's revisit this soon.'",
+      message: "This can wound. Try: 'I need a minute, let's revisit this soon.'",
     });
   }
   if (WHY_QUESTION.test(t)) {
@@ -119,7 +119,7 @@ export function analyzeScript(text: string, tone: CoachTone): CoachResult {
       key: 'neutral',
       kind: 'praise',
       icon: '✅',
-      message: 'This phrase feels connection-first — great job.',
+      message: 'This phrase feels connection-first, great job.',
     });
   }
 

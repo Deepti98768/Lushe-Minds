@@ -459,6 +459,74 @@ def build_forum_router(db_getter: Callable[[], Any]) -> APIRouter:
         )
         return {"reply": {k: v for k, v in reply_doc.items() if k != "_id"}}
 
+    @router.patch("/posts/{post_id}")
+    async def edit_post(
+        post_id: str,
+        payload: dict,
+        user: dict = Depends(require_user),
+    ):
+        db = _db()
+        post = await db.forum_posts.find_one(
+            {"id": post_id, "is_deleted": {"$ne": True}}, {"_id": 0}
+        )
+        if not post:
+            raise HTTPException(status_code=404, detail="Post not found")
+        email = (user.get("email") or "").lower()
+        is_owner = email == OWNER_EMAIL
+        is_author = post.get("author_id") == user.get("id")
+        if not (is_owner or is_author):
+            raise HTTPException(status_code=403, detail="You can only edit your own posts")
+
+        updates: dict = {}
+        title = payload.get("title")
+        body = payload.get("body")
+        if isinstance(title, str) and title.strip():
+            updates["title"] = title.strip()[:200]
+        if isinstance(body, str) and body.strip():
+            updates["body"] = body.strip()[:5000]
+        if not updates:
+            raise HTTPException(status_code=400, detail="Nothing to update")
+
+        now = _now_iso()
+        updates["edited_at"] = now
+        updates["edited_by"] = user.get("id")
+        await db.forum_posts.update_one({"id": post_id}, {"$set": updates})
+        updated = await db.forum_posts.find_one(
+            {"id": post_id}, {"_id": 0, "seed_key": 0}
+        )
+        await _hydrate_lm_plus(db, [updated])
+        return {"post": updated}
+
+    @router.patch("/replies/{reply_id}")
+    async def edit_reply(
+        reply_id: str,
+        payload: dict,
+        user: dict = Depends(require_user),
+    ):
+        db = _db()
+        reply = await db.forum_replies.find_one(
+            {"id": reply_id, "is_deleted": {"$ne": True}}, {"_id": 0}
+        )
+        if not reply:
+            raise HTTPException(status_code=404, detail="Reply not found")
+        email = (user.get("email") or "").lower()
+        is_owner = email == OWNER_EMAIL
+        is_author = reply.get("author_id") == user.get("id")
+        if not (is_owner or is_author):
+            raise HTTPException(status_code=403, detail="You can only edit your own replies")
+
+        body = payload.get("body")
+        if not isinstance(body, str) or not body.strip():
+            raise HTTPException(status_code=400, detail="Body cannot be empty")
+        now = _now_iso()
+        await db.forum_replies.update_one(
+            {"id": reply_id},
+            {"$set": {"body": body.strip()[:5000], "edited_at": now, "edited_by": user.get("id")}},
+        )
+        updated = await db.forum_replies.find_one({"id": reply_id}, {"_id": 0})
+        await _hydrate_lm_plus(db, [updated])
+        return {"reply": updated}
+
     @router.delete("/posts/{post_id}")
     async def delete_post(post_id: str, user: dict = Depends(require_user)):
         db = _db()

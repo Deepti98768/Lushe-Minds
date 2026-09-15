@@ -54,7 +54,7 @@ export default function ManageCategoriesScreen() {
   }, [load]);
 
   const del = useCallback((cat: StoreCategory) => {
-    Alert.alert('Delete category?', `"${cat.name}" — if products exist under it, it will be deactivated instead.`, [
+    Alert.alert('Delete category?', `"${cat.name}", if products exist under it, it will be deactivated instead.`, [
       { text: 'Cancel' },
       { text: 'Delete', style: 'destructive', onPress: async () => {
           try {

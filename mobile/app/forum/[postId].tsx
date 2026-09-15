@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
-  ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView,
+  ActivityIndicator, Alert, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView,
   StyleSheet, Switch, Text, TextInput, View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -158,6 +158,41 @@ export default function ForumPostDetailScreen() {
     ]);
   }, [load]);
 
+  // ----- Edit state (post OR reply) -----
+  const [editing, setEditing] = useState<
+    | { kind: 'post'; id: string; title: string; body: string }
+    | { kind: 'reply'; id: string; title: string; body: string }
+    | null
+  >(null);
+  const [saving, setSaving] = useState(false);
+
+  const openEditPost = useCallback(() => {
+    if (!post) return;
+    setEditing({ kind: 'post', id: post.id, title: post.title, body: post.body });
+  }, [post]);
+
+  const openEditReply = useCallback((r: ForumReply) => {
+    setEditing({ kind: 'reply', id: r.id, title: '', body: r.body });
+  }, []);
+
+  const saveEdit = useCallback(async () => {
+    if (!editing) return;
+    setSaving(true);
+    try {
+      if (editing.kind === 'post') {
+        await api.forumEditPost(editing.id, { title: editing.title, body: editing.body });
+      } else {
+        await api.forumEditReply(editing.id, { body: editing.body });
+      }
+      setEditing(null);
+      await load();
+    } catch (e: any) {
+      Alert.alert('Edit failed', e?.message ?? 'Please try again.');
+    } finally {
+      setSaving(false);
+    }
+  }, [editing, load]);
+
   if (!hydrated) return null;
   const isOwnerAdmin = (user?.email || '').toLowerCase() === OWNER_EMAIL;
   const canDeletePost = post && (isOwnerAdmin || post.author_id === user?.id);
@@ -196,10 +231,21 @@ export default function ForumPostDetailScreen() {
                 />
                 <Text style={styles.postBody}>{post.body}</Text>
                 {canDeletePost ? (
-                  <Pressable testID="delete-post" onPress={onDeletePost} style={styles.deleteBtn}>
-                    <Ionicons name="trash-outline" size={13} color="#B04747" />
-                    <Text style={styles.deleteText}>Delete</Text>
-                  </Pressable>
+                  <View style={{ flexDirection: 'row', gap: 12 }}>
+                    <Pressable testID="edit-post" onPress={openEditPost} style={styles.deleteBtn}>
+                      <Ionicons name="create-outline" size={13} color={colors.ink} />
+                      <Text style={[styles.deleteText, { color: colors.ink }]}>Edit</Text>
+                    </Pressable>
+                    <Pressable testID="delete-post" onPress={onDeletePost} style={styles.deleteBtn}>
+                      <Ionicons name="trash-outline" size={13} color="#B04747" />
+                      <Text style={styles.deleteText}>Delete</Text>
+                    </Pressable>
+                  </View>
+                ) : null}
+                {(post as any).edited_at ? (
+                  <Text style={{ fontSize: 10, color: colors.mist, marginTop: 4, fontStyle: 'italic' }}>
+                    edited {new Date((post as any).edited_at).toLocaleString()}
+                  </Text>
                 ) : null}
               </View>
 
@@ -232,15 +278,31 @@ export default function ForumPostDetailScreen() {
                       />
                       <Text style={styles.replyBody}>{r.body}</Text>
                       {canDeleteReply ? (
-                        <Pressable
-                          testID={`delete-reply-${r.id}`}
-                          onPress={() => onDeleteReply(r.id)}
-                          style={styles.deleteBtn}
-                          hitSlop={6}
-                        >
-                          <Ionicons name="trash-outline" size={13} color="#B04747" />
-                          <Text style={styles.deleteText}>Delete</Text>
-                        </Pressable>
+                        <View style={{ flexDirection: 'row', gap: 12 }}>
+                          <Pressable
+                            testID={`edit-reply-${r.id}`}
+                            onPress={() => openEditReply(r)}
+                            style={styles.deleteBtn}
+                            hitSlop={6}
+                          >
+                            <Ionicons name="create-outline" size={13} color={colors.ink} />
+                            <Text style={[styles.deleteText, { color: colors.ink }]}>Edit</Text>
+                          </Pressable>
+                          <Pressable
+                            testID={`delete-reply-${r.id}`}
+                            onPress={() => onDeleteReply(r.id)}
+                            style={styles.deleteBtn}
+                            hitSlop={6}
+                          >
+                            <Ionicons name="trash-outline" size={13} color="#B04747" />
+                            <Text style={styles.deleteText}>Delete</Text>
+                          </Pressable>
+                        </View>
+                      ) : null}
+                      {(r as any).edited_at ? (
+                        <Text style={{ fontSize: 10, color: colors.mist, marginTop: 4, fontStyle: 'italic' }}>
+                          edited {new Date((r as any).edited_at).toLocaleString()}
+                        </Text>
                       ) : null}
                     </View>
                     );
@@ -296,6 +358,58 @@ export default function ForumPostDetailScreen() {
           )}
         </ScrollView>
       </KeyboardAvoidingView>
+
+      {/* Edit modal — post or reply */}
+      <Modal
+        visible={!!editing}
+        animationType="slide"
+        transparent
+        onRequestClose={() => setEditing(null)}
+      >
+        <View style={{ flex: 1, backgroundColor: 'rgba(61,59,75,0.35)', justifyContent: 'flex-end' }}>
+          <View style={{ backgroundColor: tones.cream.wash, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: spacing.lg, gap: spacing.md }}>
+            <Text style={{ fontFamily: font.extrabold, fontSize: 18, color: colors.ink }}>
+              {editing?.kind === 'post' ? 'Edit post' : 'Edit reply'}
+            </Text>
+            {editing?.kind === 'post' ? (
+              <TextInput
+                testID="edit-title-input"
+                value={editing.title}
+                onChangeText={(t) => setEditing({ ...editing, title: t })}
+                placeholder="Title"
+                placeholderTextColor={colors.mist}
+                style={{ backgroundColor: '#FFF', borderRadius: 12, borderWidth: 1, borderColor: tones.blush.border, padding: 12, fontFamily: font.semibold, fontSize: 15, color: colors.ink }}
+              />
+            ) : null}
+            <TextInput
+              testID="edit-body-input"
+              value={editing?.body ?? ''}
+              onChangeText={(t) => editing && setEditing({ ...editing, body: t })}
+              placeholder="Write..."
+              placeholderTextColor={colors.mist}
+              multiline
+              style={{ minHeight: 120, backgroundColor: '#FFF', borderRadius: 12, borderWidth: 1, borderColor: tones.blush.border, padding: 12, fontFamily: font.regular, fontSize: 14, color: colors.ink, textAlignVertical: 'top' }}
+            />
+            <View style={{ flexDirection: 'row', gap: spacing.sm, justifyContent: 'flex-end' }}>
+              <Pressable
+                testID="edit-cancel"
+                onPress={() => setEditing(null)}
+                style={{ paddingHorizontal: 16, paddingVertical: 10, borderRadius: 999 }}
+              >
+                <Text style={{ fontFamily: font.bold, fontSize: 14, color: colors.mist }}>Cancel</Text>
+              </Pressable>
+              <Pressable
+                testID="edit-save"
+                onPress={saveEdit}
+                disabled={saving || !editing?.body?.trim()}
+                style={{ paddingHorizontal: 20, paddingVertical: 10, borderRadius: 999, backgroundColor: tones.sage.deep, opacity: saving || !editing?.body?.trim() ? 0.6 : 1 }}
+              >
+                <Text style={{ fontFamily: font.bold, fontSize: 14, color: colors.ink }}>{saving ? 'Saving…' : 'Save'}</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }

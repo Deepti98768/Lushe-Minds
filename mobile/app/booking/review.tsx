@@ -1,5 +1,5 @@
 /**
- * /booking/review — final confirmation + create booking (pending_payment).
+ * /booking/review, final confirmation + create booking (pending_payment).
  */
 import React, { useCallback, useEffect, useState } from 'react';
 import {
@@ -227,7 +227,7 @@ export default function ReviewScreen() {
             <Text style={styles.modalEmoji}>🌸</Text>
             <Text style={styles.modalTitle}>That slot was just taken</Text>
             <Text style={styles.modalBody}>
-              Please pick another available time — the therapist just got booked at this slot.
+              Please pick another available time, the therapist just got booked at this slot.
             </Text>
             <Pressable
               testID="review-conflict-back"

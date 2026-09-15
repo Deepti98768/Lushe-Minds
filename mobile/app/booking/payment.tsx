@@ -1,10 +1,10 @@
 /**
- * /booking/payment — DEV-mode Razorpay stand-in.
+ * /booking/payment, DEV-mode Razorpay stand-in.
  *
  * TODO(razorpay-real): When Phase 8 flips RAZORPAY_KEY_ID/SECRET, replace this
  * dev-branch with the real Razorpay checkout:
  *   - Native (iOS/Android): `react-native-razorpay` (or the equivalent Expo
- *     module) — RazorpayCheckout.open({key, amount, order_id, prefill, ...})
+ *     module), RazorpayCheckout.open({key, amount, order_id, prefill, ...})
  *     resolves with { razorpay_order_id, razorpay_payment_id, razorpay_signature }.
  *   - Web fallback: use the Razorpay <script src="https://checkout.razorpay.com/v1/checkout.js" />
  *     inside a WebView / plain window handler.
@@ -31,7 +31,7 @@ import { useAuth } from '@/src/auth';
 import { tones, colors, spacing, font, radius, shadow } from '@/src/theme';
 
 function generateDevPaymentId(): string {
-  // A pseudo-Razorpay payment id — matches `pay_dev_<hex>` shape.
+  // A pseudo-Razorpay payment id, matches `pay_dev_<hex>` shape.
   const hex = Array.from({ length: 24 }, () =>
     Math.floor(Math.random() * 16).toString(16),
   ).join('');
@@ -63,7 +63,7 @@ export default function PaymentScreen() {
         setDiscountPaise(Number(r.booking.subscription_discount_paise ?? 0));
         setBasePaise(Number(r.booking.base_amount_paise ?? r.booking.amount_paise ?? 0));
       } catch {
-        // silent — the amount from query is already correct
+        // silent, the amount from query is already correct
       }
     })();
   }, [bookingId]);
@@ -85,7 +85,7 @@ export default function PaymentScreen() {
         // Fetch the checkout key_id fresh from the booking record.
         const r = await api.getBooking(bookingId);
         const keyId = (r.booking as any).razorpay_key_id as string | undefined;
-        // Note: `key_id` isn't stored on the booking — pull from state via the
+        // Note: `key_id` isn't stored on the booking, pull from state via the
         // original response. Use the public env key as a fallback.
         const publicKey = process.env.EXPO_PUBLIC_RAZORPAY_KEY_ID || keyId || '';
         if (!publicKey) {
@@ -141,7 +141,7 @@ export default function PaymentScreen() {
 
         {isDevMode ? (
           <View style={[styles.devChip, { backgroundColor: tones.butter.base, borderColor: tones.butter.deep }]} testID="payment-dev-chip">
-            <Text style={styles.devChipText}>🛠️  DEV MODE — no real payment will be charged</Text>
+            <Text style={styles.devChipText}>🛠️  DEV MODE, no real payment will be charged</Text>
           </View>
         ) : null}
 

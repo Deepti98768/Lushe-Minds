@@ -1,5 +1,5 @@
 /**
- * /booking/schedule — date row + slot grid.
+ * /booking/schedule, date row + slot grid.
  * Also used as a reusable component through <ScheduleView /> when we need
  * to embed it inside the reschedule modal (Phase 2B-ii).
  */
@@ -132,7 +132,7 @@ export default function ScheduleScreen() {
           ) : slots.length === 0 ? (
             <View style={[styles.empty, { borderColor: tones.peach.border, backgroundColor: '#FFFFFF' }]}>
               <Text style={styles.emptyEmoji}>🌸</Text>
-              <Text style={styles.emptyText}>No slots for this day — try another.</Text>
+              <Text style={styles.emptyText}>No slots for this day, try another.</Text>
             </View>
           ) : (
             <View style={styles.slotGrid} testID="slot-grid">

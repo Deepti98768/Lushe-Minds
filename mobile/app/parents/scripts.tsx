@@ -74,17 +74,17 @@ const TRIGGERS: Trigger[] = [
     label: 'Screen time',
     emoji: '📱',
     tryPool: [
-      "Screens off in five — what do you want to do first when it\u2019s time?",
+      "Screens off in five, what do you want to do first when it\u2019s time?",
       "Let\u2019s finish this level together, then we switch.",
       "I know it\u2019s hard to stop something fun. That makes sense.",
-      "Bodies need to move after screens — race you to the door?",
+      "Bodies need to move after screens, race you to the door?",
       "You get to choose: stop now, or ten more minutes without complaining after?",
-      "Screens are like sugar — a little\u2019s fine, too much makes us jittery.",
+      "Screens are like sugar, a little\u2019s fine, too much makes us jittery.",
       "Let\u2019s put our phones down together for 20 minutes.",
       "I\u2019ll set a timer so you know exactly when to wrap up.",
       "What did you play/watch today? Tell me the best bit.",
       "I miss you when the screen has you. Can we hang for a bit?",
-      "Screens off during meals — this is family time.",
+      "Screens off during meals, this is family time.",
       "You\u2019ve had your fun. Now let\u2019s do something with your hands.",
     ],
     avoidPool: [
@@ -117,7 +117,7 @@ const TRIGGERS: Trigger[] = [
       "Bedtime is the safest part of the day. I\u2019m right here.",
       "You don\u2019t have to sleep. You just have to rest your body.",
       "Let me tuck you in tight.",
-      "Big day tomorrow — let\u2019s protect your sleep.",
+      "Big day tomorrow, let\u2019s protect your sleep.",
       "Would you like the nightlight on or off?",
     ],
     avoidPool: [
@@ -140,14 +140,14 @@ const TRIGGERS: Trigger[] = [
     label: 'Sibling fights',
     emoji: '⚔️',
     tryPool: [
-      "I\u2019m not here to pick sides — I\u2019m here to help you both feel heard.",
+      "I\u2019m not here to pick sides, I\u2019m here to help you both feel heard.",
       "Tell me what happened, one at a time.",
       "You don\u2019t have to love each other every minute. You do have to be kind.",
       "What would fair look like right now?",
       "Take a break for five minutes, then come back and try again.",
       "Words that hurt aren\u2019t okay, even in a fight.",
       "Let\u2019s find a solution both of you can live with.",
-      "I trust you to work it out — do you want a mediator?",
+      "I trust you to work it out, do you want a mediator?",
       "You\u2019re allowed to feel jealous. You\u2019re not allowed to hurt.",
       "Everyone gets a turn to speak, uninterrupted.",
       "What do you need from your brother/sister right now?",
@@ -173,18 +173,18 @@ const TRIGGERS: Trigger[] = [
     label: 'Homework',
     emoji: '📚',
     tryPool: [
-      "Which one do you want to tackle first — the easiest or the toughest?",
+      "Which one do you want to tackle first, the easiest or the toughest?",
       "You don\u2019t need to finish it right, you need to try it fully.",
       "Let\u2019s do 15 minutes and then take a proper break.",
-      "I\u2019ll sit near you while you work — no phone, just company.",
+      "I\u2019ll sit near you while you work, no phone, just company.",
       "What\u2019s the hardest part? Let\u2019s look at just that.",
       "Effort > answers. I\u2019m proud of you for trying.",
       "Would music help or hurt right now?",
       "Take a stretch break. Your brain needs oxygen.",
-      "It\u2019s okay to ask for help — that\u2019s not cheating.",
+      "It\u2019s okay to ask for help, that\u2019s not cheating.",
       "You\u2019re allowed to be frustrated with a hard question.",
       "Let\u2019s make a plan for the week so tonight is easier.",
-      "You\u2019ve been working hard — let\u2019s celebrate that.",
+      "You\u2019ve been working hard, let\u2019s celebrate that.",
     ],
     avoidPool: [
       'Why can\u2019t you focus like your sister?',
@@ -212,7 +212,7 @@ const TRIGGERS: Trigger[] = [
       "We\u2019ll finish this later. Right now, you matter more.",
       "You\u2019re safe. I\u2019m right here.",
       "Can I carry you to the car for a moment?",
-      "Nobody\u2019s looking at us — they\u2019ve all been here.",
+      "Nobody\u2019s looking at us, they\u2019ve all been here.",
       "Take a sip of water. Let\u2019s breathe.",
       "Do you want a hug or some space?",
       "I love you even when things get big.",
@@ -264,7 +264,7 @@ export default function ScriptsScreen() {
 
   const activeTrigger = TRIGGERS.find((t) => t.key === active)!;
 
-  // Daily slices — 5 Try + 5 Avoid per trigger, offset +29.
+  // Daily slices, 5 Try + 5 Avoid per trigger, offset +29.
   const dailyTry = useMemo(
     () => pickDailySlice(activeTrigger.tryPool, 5, 29),
     [active, dateKey], // eslint-disable-line react-hooks/exhaustive-deps
@@ -369,89 +369,7 @@ export default function ScriptsScreen() {
             ))}
           </View>
 
-          {/* ---------- Personalized generator ---------- */}
-          <View style={styles.genCard} testID="script-generator">
-            <Text style={styles.genTitle}>Craft your own — get instant feedback</Text>
-            <Text style={styles.genSub}>
-              Type what you\u2019d say. We\u2019ll flag anything that might sting and suggest a warmer reframe.
-            </Text>
-
-            <Text style={styles.genLabel}>What are you trying to say?</Text>
-            <View style={styles.toneRow}>
-              {TONES.map((t) => {
-                const selected = genTone === t.key;
-                return (
-                  <Pressable
-                    key={t.key}
-                    testID={`gen-tone-${t.key}`}
-                    onPress={() => setGenTone(t.key)}
-                    style={[
-                      styles.toneChip,
-                      {
-                        backgroundColor: selected ? tones.butter.deep : '#FFFFFF',
-                        borderColor: selected ? tones.butter.deep : tones.butter.border,
-                      },
-                    ]}
-                  >
-                    <Text style={styles.toneChipText}>{t.label}</Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-
-            <TextInput
-              testID="gen-input"
-              value={genText}
-              onChangeText={setGenText}
-              placeholder="Type what you\u2019d say (or plan to say)&hellip;"
-              placeholderTextColor={colors.mist}
-              multiline
-              numberOfLines={4}
-              style={styles.genInput}
-            />
-
-            <Pressable
-              testID="gen-analyze"
-              onPress={onAnalyze}
-              disabled={!genText.trim()}
-              style={({ pressed }) => [
-                styles.analyzeBtn,
-                {
-                  backgroundColor: !genText.trim() ? tones.butter.wash : tones.butter.deep,
-                  opacity: !genText.trim() ? 0.6 : pressed ? 0.9 : 1,
-                },
-              ]}
-            >
-              <Ionicons name="sparkles" size={14} color={colors.ink} />
-              <Text style={styles.analyzeText}>Analyze</Text>
-            </Pressable>
-
-            {genResult ? (
-              <View style={{ marginTop: spacing.md, gap: 8 }} testID="gen-result">
-                {genResult.feedback.map((f) => (
-                  <View
-                    key={f.key}
-                    testID={`gen-feedback-${f.key}`}
-                    style={[
-                      styles.feedbackPill,
-                      f.kind === 'praise'
-                        ? { backgroundColor: tones.sage.base, borderColor: tones.sage.deep }
-                        : { backgroundColor: tones.rose.wash, borderColor: tones.rose.deep },
-                    ]}
-                  >
-                    <Text style={styles.feedbackIcon}>{f.icon}</Text>
-                    <Text style={styles.feedbackText}>{f.message}</Text>
-                  </View>
-                ))}
-                {genResult.reframe ? (
-                  <View style={styles.reframeCard} testID="gen-reframe">
-                    <Text style={styles.reframeEyebrow}>SUGGESTED REFRAME</Text>
-                    <Text style={styles.reframeText}>&ldquo;{genResult.reframe}&rdquo;</Text>
-                  </View>
-                ) : null}
-              </View>
-            ) : null}
-          </View>
+          {/* Personalized "Craft your own" generator removed per V1 UX pass. */}
         </ScrollView>
       </KeyboardAvoidingView>
     </View>

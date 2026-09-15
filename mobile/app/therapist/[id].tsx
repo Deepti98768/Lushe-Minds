@@ -176,7 +176,7 @@ export default function TherapistDetailScreen() {
                         {'⭐'.repeat(r.stars)}{'☆'.repeat(5 - r.stars)}
                       </Text>
                       <Text style={styles.reviewMeta}>
-                        — {r.client_first_name_masked} · {relativeTime(r.created_at_iso)}
+                       , {r.client_first_name_masked} · {relativeTime(r.created_at_iso)}
                       </Text>
                     </View>
                     {r.text ? <Text style={styles.reviewText}>{r.text}</Text> : null}

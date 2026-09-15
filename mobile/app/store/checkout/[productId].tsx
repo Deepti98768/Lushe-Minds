@@ -77,7 +77,7 @@ export default function CheckoutScreen() {
     }
   }, [authUser, product, productId, router]);
 
-  const discountPaise = product && product.price_paise > 0 ? undefined : 0; // placeholder — real values in order response
+  const discountPaise = product && product.price_paise > 0 ? undefined : 0; // placeholder, real values in order response
 
   return (
     <View style={[styles.container, { paddingTop: insets.top + spacing.md, backgroundColor: tones.butter.wash }]} testID="checkout-screen">

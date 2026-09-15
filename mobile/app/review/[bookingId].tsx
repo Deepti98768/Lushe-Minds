@@ -1,5 +1,5 @@
 /**
- * /review/[bookingId] — Star + text review form (Phase 5).
+ * /review/[bookingId], Star + text review form (Phase 5).
  * Dusty-lilac tone. If a review already exists, pre-fills for editing (PATCH).
  */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
@@ -58,7 +58,7 @@ export default function ReviewScreen() {
         setStars(r.stars);
         setText(r.text ?? '');
       } catch {
-        /* no review yet — normal */
+        /* no review yet, normal */
       }
     } catch (e: any) {
       setError(e?.message ?? 'Could not load this session.');
@@ -92,7 +92,7 @@ export default function ReviewScreen() {
       const msg = String(e?.message ?? '');
       if (msg.includes('409')) setError("You've already reviewed this session.");
       else if (msg.includes('400')) setError("You can rate this session once it's over.");
-      else setError('Could not submit — please try again.');
+      else setError('Could not submit, please try again.');
     } finally {
       setSubmitting(false);
     }

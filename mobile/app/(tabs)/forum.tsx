@@ -25,7 +25,7 @@ function timeAgo(iso: string): string {
   return new Date(iso).toLocaleDateString();
 }
 
-// Pastel palette per category — matches the brief.
+// Pastel palette per category, matches the brief.
 const CATEGORY_TONE: Record<string, Tone> = {
   parenting: 'lavender',
   self_care: 'mint',
@@ -66,7 +66,7 @@ export default function ForumListScreen() {
   useEffect(() => { load(); }, [load]);
   useFocusEffect(useCallback(() => { load(true); }, [load]));
 
-  // Composer is always expanded — pill/collapse state removed per V1 UX polish.
+  // Composer is always expanded, pill/collapse state removed per V1 UX polish.
   const scrollY = useRef(new Animated.Value(0)).current;
 
   const [title, setTitle] = useState('');
@@ -133,7 +133,7 @@ export default function ForumListScreen() {
         </Pressable>
       </View>
 
-      {/* Feed (composer sits at top, inside the scroll view — scrolls with content) */}
+      {/* Feed (composer sits at top, inside the scroll view, scrolls with content) */}
       <Animated.ScrollView
         onScroll={Animated.event(
           [{ nativeEvent: { contentOffset: { y: scrollY } } }],

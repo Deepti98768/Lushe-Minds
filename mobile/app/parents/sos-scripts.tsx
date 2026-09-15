@@ -54,7 +54,7 @@ export default function SosScriptsScreen() {
 
         <Text style={styles.intro}>
           Take a deep breath. You&apos;ve got this. Try any of these gentle, psychology-backed
-          scripts to calm the storm — for your child and for you.
+          scripts to calm the storm, for your child and for you.
         </Text>
 
         {error ? (

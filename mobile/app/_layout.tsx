@@ -25,7 +25,7 @@ import ErrorBoundary from "@/components/ErrorBoundary";
 import { NativeRazorpayHost } from "@/src/nativeRazorpay";
 import { popUnseenCrash, recordCrashFireAndForget, CrashRecord } from "@/src/crashLog";
 
-// SAFE BOOT — set `EXPO_PUBLIC_SAFE_BOOT=1` at build/env time to skip fonts,
+// SAFE BOOT, set `EXPO_PUBLIC_SAFE_BOOT=1` at build/env time to skip fonts,
 // auth, navigation, and providers. Renders a bare screen so we can prove the
 // crash is (or is not) inside our provider/nav tree vs the native shell.
 const SAFE_BOOT = process.env.EXPO_PUBLIC_SAFE_BOOT === "1";
@@ -35,7 +35,7 @@ SplashScreen.preventAutoHideAsync().catch(() => {
   // no-op: preventAutoHideAsync can reject if splash is already hidden.
 });
 
-// Global JS error trap — logs any unhandled promise rejection so `adb logcat`
+// Global JS error trap, logs any unhandled promise rejection so `adb logcat`
 // shows *something* instead of a silent crash-to-launcher, AND persists the
 // error to AsyncStorage so the next boot can display it.
 if (typeof globalThis !== "undefined") {
@@ -56,7 +56,7 @@ if (typeof globalThis !== "undefined") {
 }
 
 // -----------------------------------------------------------------------------
-// SAFE BOOT variant — no fonts, no auth, no router, no providers.
+// SAFE BOOT variant, no fonts, no auth, no router, no providers.
 // Guarded by EXPO_PUBLIC_SAFE_BOOT=1. Used to bisect crash cause.
 // -----------------------------------------------------------------------------
 function SafeBootLayout() {
@@ -90,7 +90,7 @@ const safeStyles = StyleSheet.create({
 export default function RootLayout() {
   // Hooks MUST be called unconditionally on every render (Rules of Hooks).
   // SAFE_BOOT is a build-time constant so calling the hooks in that mode is
-  // still safe — we just ignore their result and return the bare screen.
+  // still safe, we just ignore their result and return the bare screen.
   const [iconsLoaded, iconsError] = useIconFonts();
   const [fontsLoaded, fontsError] = useFonts({
     Nunito_400Regular,
@@ -104,7 +104,7 @@ export default function RootLayout() {
 
   const ready = (iconsLoaded || iconsError) && (fontsLoaded || fontsError);
 
-  // Splash hide: on ready OR after a 4s hard timeout — splash can never hang.
+  // Splash hide: on ready OR after a 4s hard timeout, splash can never hang.
   useEffect(() => {
     let hidden = false;
     const hide = () => {
@@ -135,7 +135,7 @@ export default function RootLayout() {
           <LastCrashBanner />
           <OnboardingGate />
           <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: tones.cream.wash } }} />
-          {/* Global Razorpay checkout host — WebView-based Standard Checkout
+          {/* Global Razorpay checkout host, WebView-based Standard Checkout
               modal, opened imperatively via openNativeRazorpay(opts). Must
               be mounted inside AuthProvider so it sees the current user's
               prefill (email/phone) if needed. */}
@@ -201,7 +201,7 @@ const crashStyles = StyleSheet.create({
 
 /**
  * First-open gate. If the user has never seen onboarding, push them to it.
- * We check exactly ONCE per app launch — after that, navigation is free.
+ * We check exactly ONCE per app launch, after that, navigation is free.
  */
 function OnboardingGate() {
   const router = useRouter();

@@ -1,5 +1,5 @@
 /**
- * Deterministic daily picker — mirrors backend `days_since_epoch` pattern
+ * Deterministic daily picker, mirrors backend `days_since_epoch` pattern
  * so the same "today" always yields the same slice from a client-side pool.
  */
 

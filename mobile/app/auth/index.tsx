@@ -1,5 +1,5 @@
 /**
- * LUSHE MINDS — OAuth deep-link landing route.
+ * LUSHE MINDS, OAuth deep-link landing route.
  *
  * Pure loading screen. NEVER shows an error state.
  *
@@ -13,7 +13,7 @@
  *      auth flips to signed-in (regardless of whether we or signin.tsx
  *      did the actual exchange).
  *   3. If `session_id` is present in params, kicks off the exchange
- *      in parallel — but a failure is SWALLOWED (we just keep polling).
+ *      in parallel, but a failure is SWALLOWED (we just keep polling).
  *   4. After a 20 s hard timeout with no sign-in, silently sends the user
  *      back to `/auth/signin`. No error toast, no red screen.
  */
@@ -35,7 +35,7 @@ export default function OAuthCallbackScreen() {
   const params = useLocalSearchParams<{ session_id?: string }>();
   const { user, signInWithResponse, getDeviceId } = useAuth();
 
-  // Snapshot the incoming session_id ONCE — we don't want the exchange to
+  // Snapshot the incoming session_id ONCE, we don't want the exchange to
   // re-fire if Expo Router re-renders us with fresh params.
   const [sessionId] = useState<string>(() =>
     typeof params.session_id === 'string' ? params.session_id : '',
@@ -47,7 +47,7 @@ export default function OAuthCallbackScreen() {
   userRef.current = user;
 
   // Try the session exchange once (in parallel with signin.tsx's own attempt).
-  // Any failure is intentionally swallowed — we just keep polling for user.
+  // Any failure is intentionally swallowed, we just keep polling for user.
   const tryExchange = useCallback(async () => {
     if (exchanged.current) return;
     exchanged.current = true;
@@ -71,7 +71,7 @@ export default function OAuthCallbackScreen() {
       const res = await api.googleSessionExchange(sid, did);
       // If we're first to finish, sign in and route straight home /
       // interest-picker. If signin.tsx already signed in, this call is
-      // still safe — signInWithResponse just refreshes token state.
+      // still safe, signInWithResponse just refreshes token state.
       if (!userRef.current && !timedOut.current) {
         await signInWithResponse(res, { remember: true });
         router.replace(
@@ -79,7 +79,7 @@ export default function OAuthCallbackScreen() {
         );
       }
     } catch {
-      // Swallow — polling below will still pick up signin.tsx's success.
+      // Swallow, polling below will still pick up signin.tsx's success.
     }
   }, [sessionId, getDeviceId, signInWithResponse, router]);
 
@@ -103,7 +103,7 @@ export default function OAuthCallbackScreen() {
     const timeout = setTimeout(() => {
       timedOut.current = true;
       clearInterval(poll);
-      // Silent fallback — user can tap Continue with Google again from signin.
+      // Silent fallback, user can tap Continue with Google again from signin.
       if (!userRef.current) router.replace('/auth/signin' as any);
     }, HARD_TIMEOUT_MS);
 

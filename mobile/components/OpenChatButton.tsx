@@ -1,5 +1,5 @@
 /**
- * Open Chat pastel button — used on booking cards (My Bookings, Home upcoming,
+ * Open Chat pastel button, used on booking cards (My Bookings, Home upcoming,
  * Therapist dashboard) for chat-mode bookings. Shows a live countdown subtitle
  * while the chat window has not yet opened.
  */

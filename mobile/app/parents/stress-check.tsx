@@ -64,10 +64,10 @@ const QUESTION_POOL: Question[] = [
 
 type Band = { min: number; max: number; tone: Tone; message: string };
 const BANDS: Band[] = [
-  { min: 0, max: 5, tone: 'sage', message: "You're doing beautifully 🌸 — small check-ins keep it that way." },
-  { min: 6, max: 10, tone: 'butter', message: 'Some strain is showing 🌿 — a small self-care pause can help.' },
-  { min: 11, max: 15, tone: 'apricot', message: 'Signs of parenting burnout 🌷 — please prioritise your own wellbeing.' },
-  { min: 16, max: 20, tone: 'blush', message: "You're carrying a lot 💗 — reaching out to a specialist is a strong, caring step." },
+  { min: 0, max: 5, tone: 'sage', message: "You're doing beautifully 🌸, small check-ins keep it that way." },
+  { min: 6, max: 10, tone: 'butter', message: 'Some strain is showing 🌿, a small self-care pause can help.' },
+  { min: 11, max: 15, tone: 'apricot', message: 'Signs of parenting burnout 🌷, please prioritise your own wellbeing.' },
+  { min: 16, max: 20, tone: 'blush', message: "You're carrying a lot 💗, reaching out to a specialist is a strong, caring step." },
 ];
 
 const LAST_KEY_PREFIX = 'stress_check_last_';
@@ -78,7 +78,7 @@ export default function StressCheckScreen() {
   const router = useRouter();
   const dateKey = useMemo(() => todayLocalYMD(), []);
 
-  // Deterministic daily slice — offset +23 so it doesn't sync with other daily content.
+  // Deterministic daily slice, offset +23 so it doesn't sync with other daily content.
   const todaysQuestions = useMemo(
     () => pickDailySlice(QUESTION_POOL, NUM_QUESTIONS, 23),
     [dateKey], // eslint-disable-line react-hooks/exhaustive-deps
@@ -188,7 +188,7 @@ export default function StressCheckScreen() {
 
         <Text style={styles.h1}>PARENTING STRESS CHECK</Text>
         <Text style={styles.sub}>
-          Answer honestly — this is only for you. Takes about a minute.
+          Answer honestly, this is only for you. Takes about a minute.
         </Text>
 
         <View style={styles.dailyPill} testID="stress-daily-pill">

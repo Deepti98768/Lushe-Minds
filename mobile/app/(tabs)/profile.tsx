@@ -1,2 +1,2 @@
-// Profile tab — reuses the existing profile screen from /auth/profile.tsx.
+// Profile tab, reuses the existing profile screen from /auth/profile.tsx.
 export { default } from '../auth/profile';

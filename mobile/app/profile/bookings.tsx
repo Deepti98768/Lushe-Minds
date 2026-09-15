@@ -1,5 +1,5 @@
 /**
- * /profile/bookings — client-side history (Upcoming / Past / Cancelled).
+ * /profile/bookings, client-side history (Upcoming / Past / Cancelled).
  * Cancel + Reschedule are inline actions. Reschedule opens a bottom-sheet /
  * centered dialog with a reused day+slot picker.
  */
@@ -110,7 +110,7 @@ export default function BookingsScreen() {
           flashToast('sage', 'Session cancelled');
           load(tab);
         } catch {
-          flashToast('rose', 'Could not cancel — please retry');
+          flashToast('rose', 'Could not cancel, please retry');
         }
       };
 
@@ -233,7 +233,7 @@ function EmptyState({ tab }: { tab: Tab }) {
   const copy: Record<Tab, { emoji: string; text: string }> = {
     upcoming: { emoji: '🌸', text: 'No upcoming sessions yet' },
     past: { emoji: '🌿', text: 'No past sessions yet' },
-    cancelled: { emoji: '🌷', text: 'Nothing cancelled — beautifully steady 💖' },
+    cancelled: { emoji: '🌷', text: 'Nothing cancelled, beautifully steady 💖' },
   };
   return (
     <View
@@ -485,7 +485,7 @@ function RescheduleModal({
             {loading ? (
               <ActivityIndicator style={{ marginTop: spacing.md }} color={colors.ink} />
             ) : slots.length === 0 ? (
-              <Text style={styles.rsEmpty}>No slots for this day — try another.</Text>
+              <Text style={styles.rsEmpty}>No slots for this day, try another.</Text>
             ) : (
               <View style={styles.rsSlots} testID="reschedule-slot-grid">
                 {slots.map((s) => {

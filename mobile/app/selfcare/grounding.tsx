@@ -139,7 +139,7 @@ export default function GroundingScreen() {
                   <Ionicons name="arrow-forward" size={16} color={colors.ink} />
                 </Pressable>
                 <Text style={styles.skipHint}>
-                  You can leave fields blank — just noticing is enough.
+                  You can leave fields blank, just noticing is enough.
                 </Text>
               </View>
             ) : (

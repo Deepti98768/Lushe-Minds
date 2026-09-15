@@ -1,5 +1,5 @@
 /**
- * /booking/duration-mode — pick duration + mode with live price.
+ * /booking/duration-mode, pick duration + mode with live price.
  */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {

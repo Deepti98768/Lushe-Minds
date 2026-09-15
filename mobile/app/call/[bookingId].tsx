@@ -1,12 +1,12 @@
 /**
- * /call/[bookingId] — voice/video call room via Jitsi Meet WebView (Phase 4).
+ * /call/[bookingId], voice/video call room via Jitsi Meet WebView (Phase 4).
  *
  * States:
  *   - not_yet → pastel countdown card
  *   - open    → full-screen WebView loaded with jitsi URL + "Waiting for peer" chip
  *   - closed  → sage read-only "Session ended" card
  *
- * No custom in-call controls — Jitsi's own toolbar handles mic / camera / hangup.
+ * No custom in-call controls, Jitsi's own toolbar handles mic / camera / hangup.
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -84,7 +84,7 @@ export default function CallScreen() {
   useEffect(() => {
     if (!booking || !sessionRes || !windowSnap) return;
     if (sessionRes.window_status !== windowSnap.status) {
-      // window transitioned — re-fetch to pick up (or clear) session_url.
+      // window transitioned, re-fetch to pick up (or clear) session_url.
       initialLoad();
     }
   }, [booking, sessionRes, windowSnap, initialLoad]);
@@ -262,7 +262,7 @@ function OpenState({
   if (Platform.OS === 'web') {
     return (
       <View style={{ flex: 1 }}>
-        {/* @ts-expect-error — plain HTML iframe on web only */}
+        {/* @ts-expect-error, plain HTML iframe on web only */}
         <iframe
           data-testid="call-webview"
           src={url}
@@ -275,7 +275,7 @@ function OpenState({
         >
           <Text style={styles.waitingText}>
             {stillWaiting
-              ? `Still waiting — you can also try reaching out later`
+              ? `Still waiting, you can also try reaching out later`
               : `Waiting for ${peerFirstName}…`}
           </Text>
         </View>
@@ -316,7 +316,7 @@ function OpenState({
       >
         <Text style={styles.waitingText}>
           {stillWaiting
-            ? `Still waiting — you can also try reaching out later`
+            ? `Still waiting, you can also try reaching out later`
             : `Waiting for ${peerFirstName}…`}
         </Text>
       </View>

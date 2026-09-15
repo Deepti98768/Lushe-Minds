@@ -1,10 +1,10 @@
 /**
- * LUSHE MINDS — Crash telemetry "black box recorder".
+ * LUSHE MINDS, Crash telemetry "black box recorder".
  *
  * On any uncaught JS error (via ErrorBoundary or ErrorUtils.setGlobalHandler)
  * we persist the error info to AsyncStorage BEFORE React unmounts. On the
  * next successful boot, RootLayout can read + display it for 5 seconds so
- * the user (or beta tester) can screenshot the actual crash reason —
+ * the user (or beta tester) can screenshot the actual crash reason,
  * something you *cannot* recover otherwise once a native crash kills the app.
  *
  * Keys:
@@ -37,7 +37,7 @@ export async function recordCrash(
     };
     await AsyncStorage.setItem(KEY, JSON.stringify(record));
   } catch {
-    // swallow — we cannot afford to throw inside a crash handler
+    // swallow, we cannot afford to throw inside a crash handler
   }
 }
 

@@ -6,7 +6,7 @@ import { getTodaysQuote } from '@/constants/quotes';
 
 // Rotate the pastel accent per app-open so it always feels fresh.
 const TONE_POOL: Tone[] = ['blush', 'mint', 'lavender', 'sky', 'apricot', 'dustyLilac'];
-// Pixels per second for the crawl — slow, meditative pace.
+// Pixels per second for the crawl, slow, meditative pace.
 const PX_PER_SEC = 40;
 
 export default function MarqueeTicker() {
@@ -16,10 +16,10 @@ export default function MarqueeTicker() {
   );
   const t = tones[tone];
 
-  // Today's quote — global (dayOfYear % 50). Repeat the quote enough times so
-  // the scrolling row is much wider than the screen and never runs out.
+  // Today's quote, global (dayOfYear % 50). Repeat many times so the row is
+  // wide enough that the seamless loop never runs out.
   const quote = useMemo(() => getTodaysQuote(), []);
-  const line = useMemo(() => `${quote}   ·   `.repeat(6), [quote]);
+  const line = useMemo(() => `${quote}   ·   `.repeat(10), [quote]);
 
   const anim = useRef(new Animated.Value(0)).current;
   const [halfWidth, setHalfWidth] = useState(0);
@@ -28,7 +28,7 @@ export default function MarqueeTicker() {
     if (halfWidth <= 0) return;
     // Reset to 0 and animate to -halfWidth, then loop seamlessly. Because the
     // two copies below are identical side-by-side, at -halfWidth we're at the
-    // exact same visual position as 0 — hence a perfectly continuous crawl.
+    // exact same visual position as 0, hence a perfectly continuous crawl.
     anim.setValue(0);
     const duration = Math.max(8000, (halfWidth / PX_PER_SEC) * 1000);
     const loop = Animated.loop(
@@ -55,21 +55,21 @@ export default function MarqueeTicker() {
         <Animated.View
           style={{ flexDirection: 'row', transform: [{ translateX: anim }] }}
         >
-          {/* Copy A — measure its width to know one "loop distance" */}
-          <View onLayout={(e) => setHalfWidth(e.nativeEvent.layout.width)}>
-            <Text style={[styles.text, { color: colors.ink }]} numberOfLines={1}>
+          {/* Copy A, measure its width to know one "loop distance" */}
+          <View style={{ flexShrink: 0 }} onLayout={(e) => setHalfWidth(e.nativeEvent.layout.width)}>
+            <Text style={[styles.text, { color: colors.ink }]}>
               {line}
             </Text>
           </View>
-          {/* Copy B — identical, sits immediately after A for seamless wrap */}
-          <View>
-            <Text style={[styles.text, { color: colors.ink }]} numberOfLines={1}>
+          {/* Copy B, identical, sits immediately after A for seamless wrap */}
+          <View style={{ flexShrink: 0 }}>
+            <Text style={[styles.text, { color: colors.ink }]}>
               {line}
             </Text>
           </View>
         </Animated.View>
       </View>
-      {/* Fade edges — subtle */}
+      {/* Fade edges, subtle */}
       <View pointerEvents="none" style={[styles.edgeLeft, { backgroundColor: 'rgba(255,255,255,0.85)' }]} />
       <View pointerEvents="none" style={[styles.edgeRight, { backgroundColor: 'rgba(255,255,255,0.85)' }]} />
     </View>

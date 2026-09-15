@@ -1,5 +1,5 @@
 /**
- * /booking/start — invisible router.
+ * /booking/start, invisible router.
  * - If not signed in → redirect to /auth/welcome
  * - If serviceId only → /booking/select-therapist
  * - If therapistId only → /booking/select-service
@@ -27,7 +27,7 @@ export default function BookingStart() {
       router.replace('/auth/welcome' as any);
       return;
     }
-    // Therapists cannot book — send them home.
+    // Therapists cannot book, send them home.
     if (user?.role === 'therapist') {
       router.replace('/(tabs)');
       return;
@@ -43,7 +43,7 @@ export default function BookingStart() {
       } else if (therapistId) {
         router.replace(`/booking/select-service?therapistId=${encodeURIComponent(therapistId as string)}` as any);
       } else {
-        // Neither — pick service first from the Services tab.
+        // Neither, pick service first from the Services tab.
         router.replace('/(tabs)/services' as any);
       }
     })();

@@ -1,5 +1,5 @@
 /**
- * Chat window helpers — compute session-window status from a booking's
+ * Chat window helpers, compute session-window status from a booking's
  * scheduled time + duration. Mirrors backend `compute_window`:
  * opens = scheduled - 5min, closes = scheduled + duration + 15min.
  */
@@ -67,7 +67,7 @@ export function formatCountdown(totalSeconds: number): string {
   return `${secs}s`;
 }
 
-/** Compact form for card subtitles — no seconds. */
+/** Compact form for card subtitles, no seconds. */
 export function formatCountdownCompact(totalSeconds: number): string {
   if (totalSeconds <= 0) return 'now';
   const s = Math.floor(totalSeconds);

@@ -231,7 +231,7 @@ export default function EditAvailabilityScreen() {
 
               {/* Blackout dates */}
               <Text style={styles.sectionH}>BLACKOUT DATES</Text>
-              <Text style={styles.helpText}>Days this specialist is off — no bookings allowed.</Text>
+              <Text style={styles.helpText}>Days this specialist is off, no bookings allowed.</Text>
               <View style={styles.blackoutInputRow}>
                 <TextInput
                   testID="blackout-input"

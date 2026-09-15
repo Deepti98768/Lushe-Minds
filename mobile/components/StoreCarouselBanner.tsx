@@ -28,7 +28,7 @@ export default function StoreCarouselBanner() {
       const r = await api.storeProducts(true);
       setProducts(r.products.slice(0, 10));
     } catch {
-      // silent — carousel simply shows empty
+      // silent, carousel simply shows empty
     } finally {
       setLoaded(true);
     }

@@ -7,7 +7,7 @@ import { ImageBackground, StyleSheet, View } from 'react-native';
  * Renders a soft pastel rainbow watercolor image beneath a 55% white overlay
  * so cards and text stay readable while the ambient illustration (hearts,
  * clouds, sparkles, flowers) shows through more prominently across the
- * entire canvas — top, middle, and bottom.
+ * entire canvas, top, middle, and bottom.
  *
  * Usage:
  *   <AppBackground>

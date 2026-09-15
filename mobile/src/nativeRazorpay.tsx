@@ -1,5 +1,5 @@
 /**
- * LUSHE MINDS — Native Razorpay Checkout host.
+ * LUSHE MINDS, Native Razorpay Checkout host.
  *
  * On native (iOS/Android/APK/Expo Go), we render Razorpay Standard Checkout
  * inside a full-screen <Modal><WebView>. The WebView loads a tiny HTML page
@@ -8,8 +8,8 @@
  * `window.ReactNativeWebView.postMessage`.
  *
  * Public API:
- *   • <NativeRazorpayHost /> — mount ONCE in the root layout. Owns the modal.
- *   • openNativeRazorpay(opts) → Promise<RazorpaySuccess> — imperative call
+ *   • <NativeRazorpayHost />, mount ONCE in the root layout. Owns the modal.
+ *   • openNativeRazorpay(opts) → Promise<RazorpaySuccess>, imperative call
  *     from any checkout handler. Resolves on `handler` success, rejects on
  *     `payment.failed` or on user dismiss.
  *
@@ -61,7 +61,7 @@ function buildHtml(opts: RazorpayOpenOpts): string {
     prefill: opts.prefill || {},
     themeColor: opts.themeColor || '#F4BEC3',
   };
-  // NOTE: keep the inline script small — Razorpay checkout injects its own
+  // NOTE: keep the inline script small, Razorpay checkout injects its own
   // fullscreen iframe, so our body only needs a soft loading placeholder.
   return `<!doctype html>
 <html><head><meta charset="utf-8"/>

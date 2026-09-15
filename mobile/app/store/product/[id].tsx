@@ -151,7 +151,7 @@ export default function ProductDetailScreen() {
             <Text style={styles.deliveryNote}>
               {owned
                 ? 'You own this. Tap Play in App to open your item instantly.'
-                : 'Digital delivery — play in-app the moment payment succeeds.'}
+                : 'Digital delivery, play in-app the moment payment succeeds.'}
             </Text>
           </>
         )}

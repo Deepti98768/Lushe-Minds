@@ -148,7 +148,7 @@ export default function EditProductScreen() {
             : 'image/jpeg');
         const formData = new FormData();
         if (Platform.OS === 'web') {
-          // Browsers cannot serialise `{uri, name, type}` — fetch the blob first.
+          // Browsers cannot serialise `{uri, name, type}`, fetch the blob first.
           const resp = await fetch(asset.uri);
           const blob = await resp.blob();
           formData.append('file', blob, guessedName);
@@ -176,7 +176,7 @@ export default function EditProductScreen() {
     }
   }, [imageUrls.length]);
 
-  // Category's declared content_type — informs the file picker filter.
+  // Category's declared content_type, informs the file picker filter.
   const categoryContentType: CategoryContentType = useMemo(() => {
     const cat = categories.find((c) => c.id === categoryId);
     const t = (cat?.content_type as CategoryContentType | undefined) || 'mixed';
@@ -379,7 +379,7 @@ export default function EditProductScreen() {
                 })}
               </View>
 
-              <Text style={styles.label}>Early access (optional) — ISO date</Text>
+              <Text style={styles.label}>Early access (optional), ISO date</Text>
               <TextInput
                 testID="edit-available-from"
                 value={availableFrom}
@@ -394,7 +394,7 @@ export default function EditProductScreen() {
                 If set to a future ISO date, only LM Plus members see the product until this date.
               </Text>
 
-              <Text style={styles.label}>Gallery images (up to 5) — first is the thumbnail</Text>
+              <Text style={styles.label}>Gallery images (up to 5), first is the thumbnail</Text>
               <View style={styles.galleryWrap}>
                 {imageUrls.map((u) => (
                   <View key={u} style={styles.galleryItem} testID={`gallery-item-${u}`}>
@@ -434,7 +434,7 @@ export default function EditProductScreen() {
               <Text style={styles.label}>Product content file</Text>
               <Text style={styles.hint}>
                 {categoryContentType === 'mixed'
-                  ? 'This category accepts any content — audio, video, PDF, or images.'
+                  ? 'This category accepts any content, audio, video, PDF, or images.'
                   : `This category accepts ${categoryContentType.toUpperCase()} files only (${EXT_BY_TYPE[categoryContentType].join(', ')}).`}
               </Text>
               {digitalUrl ? (

@@ -7,7 +7,7 @@ const raw =
   '';
 
 if (!raw) {
-  // Hard-fail loudly rather than silently talking to some default host —
+  // Hard-fail loudly rather than silently talking to some default host,
   // that behaviour caused hours of "stale APK" debugging in the past.
   // eslint-disable-next-line no-console
   console.error(
@@ -20,7 +20,7 @@ if (!raw) {
 
 export const API_BASE = raw.replace(/\/+$/, '');
 /**
- * Last 3 characters of the resolved backend host — used by the on-screen
+ * Last 3 characters of the resolved backend host, used by the on-screen
  * debug footer so users/testers can tell at a glance which environment
  * the installed APK is talking to.
  *
@@ -81,7 +81,7 @@ async function deleteJson<T>(path: string): Promise<T> {
 }
 
 async function postFormData<T>(path: string, formData: FormData): Promise<T> {
-  // Do NOT set Content-Type — fetch/undici must inject its own boundary.
+  // Do NOT set Content-Type, fetch/undici must inject its own boundary.
   return request<T>(path, {
     method: 'POST',
     body: formData as any,
@@ -426,6 +426,10 @@ export const api = {
     deleteJson<{ ok: boolean }>(`/forum/posts/${postId}`),
   forumDeleteReply: (replyId: string) =>
     deleteJson<{ ok: boolean }>(`/forum/replies/${replyId}`),
+  forumEditPost: (postId: string, body: { title?: string; body?: string }) =>
+    patchJson<{ post: ForumPost }>(`/forum/posts/${postId}`, body),
+  forumEditReply: (replyId: string, body: { body: string }) =>
+    patchJson<{ reply: ForumReply }>(`/forum/replies/${replyId}`, body),
 
   // ---------- Store categories ----------
   storeCategoriesList: (includeInactive = false) =>

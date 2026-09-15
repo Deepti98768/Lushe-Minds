@@ -27,8 +27,7 @@ import StoreCarouselBanner from '@/components/StoreCarouselBanner';
 import LmPlusHomePill from '@/components/LmPlusHomePill';
 import MarqueeTicker from '@/components/home/MarqueeTicker';
 import AppBackground from '@/components/ui/AppBackground';
-import { API_HOST_TAIL, api, DailyContent, DailyItemType, MoodKey, ReactionKind } from '@/src/api';
-import Constants from 'expo-constants';
+import { api, DailyContent, DailyItemType, MoodKey, ReactionKind } from '@/src/api';
 import {
   MeltdownSosBanner,
   TrendingForumCard,
@@ -39,9 +38,6 @@ import {
 } from '@/components/home/HomeParentingSections';
 import { tones, Tone, colors, spacing, font, radius, shadow } from '@/src/theme';
 import { useAuth } from '@/src/auth';
-
-const APP_VERSION: string =
-  (Constants.expoConfig?.version as string | undefined) ?? '1.0.0';
 
 // ---------- constants ----------
 const MOOD_OPTIONS: { key: MoodKey; emoji: string; label: string }[] = [
@@ -163,7 +159,7 @@ export default function HomeScreen() {
 function ClientHome() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { user: authUser, signedIn } = useAuth();
+  const { user: authUser, signedIn, refresh } = useAuth();
 
   // ---------- Mood state ----------
   const dateKey = useMemo(() => todayLocal(), []);
@@ -276,16 +272,28 @@ function ClientHome() {
   const submitName = useCallback(async () => {
     const trimmed = nameDraft.trim().slice(0, 40);
     if (!trimmed) return;
+    // Optimistic local update — the greeting must change within ~100ms.
+    setName(trimmed);
+    setNameEditing(false);
+    setNameDraft('');
+    Keyboard.dismiss();
+    // Persist locally (AsyncStorage) so signed-out users keep the name.
     try {
       await AsyncStorage.setItem(NAME_KEY, trimmed);
     } catch {
       // ignore
     }
-    setName(trimmed);
-    setNameEditing(false);
-    setNameDraft('');
-    Keyboard.dismiss();
-  }, [nameDraft]);
+    // For signed-in users, also persist to the backend + refresh useAuth().user
+    // so `authUser.first_name` reflects the new value everywhere immediately.
+    if (signedIn) {
+      try {
+        await api.patchMe({ first_name: trimmed });
+        await refresh();
+      } catch {
+        // Non-fatal — local greeting is already updated.
+      }
+    }
+  }, [nameDraft, signedIn, refresh]);
 
   // Scroll-to-daily support (triggered by "Daily wellness tip" recommendation buttons)
   const scrollRef = useRef<ScrollView | null>(null);
@@ -321,7 +329,7 @@ function ClientHome() {
       if (rec.action === 'comingSoon' || (!rec.route && !rec.action)) {
         // Only "Share kindness with someone" and "Learn something new" hit this branch.
         // TODO(kindness-feature) / TODO(learning-nuggets): route to real screens later.
-        Alert.alert(rec.label, "Coming soon — we'll bring this to life in the next update ✨");
+        Alert.alert(rec.label, "Coming soon, we'll bring this to life in the next update ✨");
         return;
       }
       if (rec.route) {
@@ -391,14 +399,14 @@ function ClientHome() {
             Nurturing Minds, Strengthening Human Connections
           </Text>
 
-          {/* Marquee ticker — soft rotating affirmations */}
+          {/* Marquee ticker, soft rotating affirmations */}
           <MarqueeTicker />
 
           {/* ------------------ App Description Card ------------------ */}
           <View style={styles.appDescCard} testID="home-app-description">
             <Text style={styles.appDescTitle}>WHO ARE WE?</Text>
             <Text style={styles.appDescBody}>
-              A gentle, psychology-backed companion for parents. Understand your child&apos;s emotions, ease your own overwhelm, and grow together — one mindful moment at a time.
+              A gentle, psychology-backed companion for parents. Understand your child&apos;s emotions, ease your own overwhelm, and grow together, one mindful moment at a time.
             </Text>
           </View>
 
@@ -489,7 +497,7 @@ function ClientHome() {
                 ) : (
                   <View style={styles.greetingLineRow}>
                     <Text style={styles.greetingSmall} testID="greeting-line">
-                      {greetingFor(authUser?.first_name || name)}
+                      {greetingFor(name || authUser?.first_name || null)}
                     </Text>
                     <Pressable
                       testID="edit-name-btn"
@@ -703,16 +711,7 @@ function ClientHome() {
           />
 
           {/* Weekly Mood Chart removed from home per V1 UX pass. */}
-          {/* Upcoming Appointments block removed for V1 — LM Consult hidden. */}
-
-          {/* Diagnostic footer — visible on every install. The last 3 chars
-              of the backend host tell testers/support at a glance which
-              backend the APK is talking to:
-                  "com" → preview.emergentagent.com (fresh data)
-                  "ost" → mindful-india-5.emergent.host (production snapshot) */}
-          <Text style={styles.envFooter} testID="home-env-footer">
-            v{APP_VERSION} · env:{API_HOST_TAIL}
-          </Text>
+          {/* Upcoming Appointments block removed for V1, LM Consult hidden. */}
 
           <View style={{ height: spacing.xxl }} />
         </ScrollView>
@@ -739,7 +738,7 @@ function AnimatedMoodEmoji({ moodId, emoji }: { moodId: MoodKey; emoji: string }
         }),
       );
     } else if (moodId === 'happy') {
-      // laugh bounce — 0 → 1 (up + tilt right) → 0 (down + tilt left) → cycles
+      // laugh bounce, 0 → 1 (up + tilt right) → 0 (down + tilt left) → cycles
       loop = Animated.loop(
         Animated.sequence([
           Animated.timing(anim, { toValue: 1, duration: 175, easing: Easing.out(Easing.quad), useNativeDriver: true }),
@@ -749,7 +748,7 @@ function AnimatedMoodEmoji({ moodId, emoji }: { moodId: MoodKey; emoji: string }
         ]),
       );
     } else if (moodId === 'calm') {
-      // slow breath — 0 ↔ 1
+      // slow breath, 0 ↔ 1
       loop = Animated.loop(
         Animated.sequence([
           Animated.timing(anim, { toValue: 1, duration: 1300, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
@@ -757,7 +756,7 @@ function AnimatedMoodEmoji({ moodId, emoji }: { moodId: MoodKey; emoji: string }
         ]),
       );
     } else if (moodId === 'okay') {
-      // subtle sway — -1 → 1 → -1
+      // subtle sway, -1 → 1 → -1
       anim.setValue(-1);
       loop = Animated.loop(
         Animated.sequence([
@@ -766,7 +765,7 @@ function AnimatedMoodEmoji({ moodId, emoji }: { moodId: MoodKey; emoji: string }
         ]),
       );
     } else if (moodId === 'anxious') {
-      // tremble — -1 ↔ 1 very quick
+      // tremble, -1 ↔ 1 very quick
       anim.setValue(-1);
       loop = Animated.loop(
         Animated.sequence([
@@ -775,7 +774,7 @@ function AnimatedMoodEmoji({ moodId, emoji }: { moodId: MoodKey; emoji: string }
         ]),
       );
     } else if (moodId === 'sad') {
-      // gentle sink — 0 ↔ 1
+      // gentle sink, 0 ↔ 1
       loop = Animated.loop(
         Animated.sequence([
           Animated.timing(anim, { toValue: 1, duration: 1400, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
@@ -982,7 +981,7 @@ function ReactionChip({
   const pressScale = useRef(new Animated.Value(1)).current;
   const idleBob = useRef(new Animated.Value(0)).current; // -1..0
 
-  // Idle bob loop — kicks in after mount + stagger
+  // Idle bob loop, kicks in after mount + stagger
   useEffect(() => {
     if (!ENABLE_REACTION_IDLE_FLOAT) return;
     let cancelled = false;
@@ -1422,14 +1421,5 @@ const styles = StyleSheet.create({
     opacity: 0.8,
   },
 
-  // Diagnostic env footer — very subtle grey
-  envFooter: {
-    marginTop: spacing.md,
-    fontFamily: font.regular,
-    fontSize: 10,
-    color: colors.mist,
-    opacity: 0.6,
-    textAlign: 'center',
-    letterSpacing: 0.5,
-  },
+  // Diagnostic env footer style removed (footer deleted).
 });

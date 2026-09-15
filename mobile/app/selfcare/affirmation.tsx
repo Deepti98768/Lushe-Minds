@@ -213,10 +213,10 @@ export default function AffirmationScreen() {
               {taps === 0 ? (
                 <Text style={styles.tapHint}>Tap the first dot when you're ready.</Text>
               ) : taps < 3 ? (
-                <Text style={styles.tapHint}>Say it slowly — {3 - taps} more.</Text>
+                <Text style={styles.tapHint}>Say it slowly, {3 - taps} more.</Text>
               ) : (
                 <View style={styles.completeRow}>
-                  <Text style={styles.completeText}>Well done — carry this with you 🌸</Text>
+                  <Text style={styles.completeText}>Well done, carry this with you 🌸</Text>
                   <Pressable testID="affirmation-reset" onPress={onReset} style={styles.resetBtn}>
                     <Ionicons name="refresh" size={13} color={colors.ink} />
                     <Text style={styles.resetText}>Repeat again</Text>

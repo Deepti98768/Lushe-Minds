@@ -26,7 +26,7 @@ export default function ManageReflectionsScreen() {
 
   const load = useCallback(async () => {
     try {
-      const r = await fetch(`${API_BASE}/reflections/admin`, { headers: authHeaders });
+      const r = await fetch(`${API_BASE}/api/reflections/admin`, { headers: authHeaders });
       const d = await r.json();
       setItems(d.reflections || []);
     } catch (e: any) {
@@ -41,7 +41,7 @@ export default function ManageReflectionsScreen() {
     if (!prompt.trim()) return Alert.alert('Add a prompt first');
     setBusy(true);
     try {
-      const r = await fetch(`${API_BASE}/reflections`, {
+      const r = await fetch(`${API_BASE}/api/reflections`, {
         method: 'POST',
         headers: authHeaders,
         body: JSON.stringify({ prompt: prompt.trim(), order: ((items?.length ?? 0) + 1) * 10, is_active: true }),
@@ -63,7 +63,7 @@ export default function ManageReflectionsScreen() {
       {
         text: 'Delete', style: 'destructive', onPress: async () => {
           try {
-            await fetch(`${API_BASE}/reflections/${r.id}`, { method: 'DELETE', headers: authHeaders });
+            await fetch(`${API_BASE}/api/reflections/${r.id}`, { method: 'DELETE', headers: authHeaders });
             await load();
           } catch (e: any) {
             Alert.alert('Delete failed', String(e?.message ?? e));

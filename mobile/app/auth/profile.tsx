@@ -98,7 +98,7 @@ export default function ProfileScreen() {
     const message =
       "You'll return to guest mode. Your saved journey stays safe and will come back when you sign in.";
 
-    // On web, Alert.alert only renders the message + a single "OK" — the
+    // On web, Alert.alert only renders the message + a single "OK", the
     // destructive callback never fires. Use window.confirm as a fallback.
     if (Platform.OS === 'web') {
       const ok = typeof window !== 'undefined' && window.confirm(`Sign out?\n\n${message}`);
@@ -121,7 +121,7 @@ export default function ProfileScreen() {
   }
 
   if (!user) {
-    // Guest — send them to welcome instead of stranding them here.
+    // Guest, send them to welcome instead of stranding them here.
     return (
       <LinearGradient
         colors={[tones.cream.base, tones.blush.wash]}
@@ -241,7 +241,7 @@ export default function ProfileScreen() {
               <Text style={styles.readTextMuted}>No sign-in identifier on file.</Text>
             ) : null}
 
-            {/* Interest area — hide for therapist accounts */}
+            {/* Interest area, hide for therapist accounts */}
             {!isTherapist ? (
               <>
                 <Text style={[styles.sectionEyebrow, { marginTop: spacing.md }]}>
@@ -301,7 +301,7 @@ export default function ProfileScreen() {
             </Pressable>
           </View>
 
-          {/* My Bookings removed for V1 — Consult flow is disabled. */}
+          {/* My Bookings removed for V1, Consult flow is disabled. */}
 
           {/* My Store Orders */}
           <Pressable
@@ -639,7 +639,7 @@ export default function ProfileScreen() {
         <Pressable style={styles.crisisOverlay} onPress={() => setShowCrisis(false)}>
           <Pressable style={[styles.crisisSheet, { paddingBottom: insets.bottom + spacing.md }]}>
             <Text style={styles.crisisTitle}>Crisis Support · India</Text>
-            <Text style={styles.crisisSub}>You&apos;re not alone. Reach out — help is a call away.</Text>
+            <Text style={styles.crisisSub}>You&apos;re not alone. Reach out, help is a call away.</Text>
             {CRISIS_LINES.map((line) => (
               <Pressable
                 key={line.name}

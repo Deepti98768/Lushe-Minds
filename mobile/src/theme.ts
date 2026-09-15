@@ -1,5 +1,5 @@
 /**
- * LUSHE MINDS — Pastel Color-Therapy Design System
+ * LUSHE MINDS, Pastel Color-Therapy Design System
  *
  * Rule: Each functional area of the app uses ONE consistent pastel tone
  * across all its screens (color therapy). Different sections use different pastels.
@@ -19,11 +19,11 @@ export type Tone =
   | 'apricot';
 
 export interface ToneShades {
-  /** Soft pastel base — cards, chips, backgrounds */
+  /** Soft pastel base, cards, chips, backgrounds */
   base: string;
-  /** Slightly deeper — button primary, active states */
+  /** Slightly deeper, button primary, active states */
   deep: string;
-  /** Very soft tint — screen backgrounds within a section */
+  /** Very soft tint, screen backgrounds within a section */
   wash: string;
   /** Border / divider within the tone */
   border: string;
@@ -53,7 +53,7 @@ export const tones: Record<Tone, ToneShades> = {
   apricot:    buildTone('#FCD5B4', '#F5B98A', '#FDE7D3', '#EEBF97'),
 };
 
-/** Semantic mapping — which section uses which tone */
+/** Semantic mapping, which section uses which tone */
 export const sectionTone = {
   services: 'mint' as Tone,          // Services / Child Psychology vertical
   specialists: 'blush' as Tone,      // Specialists / Therapist area
@@ -115,7 +115,7 @@ export const font = {
   semibold: 'PlayfairDisplay_600SemiBold',
   bold: 'PlayfairDisplay_700Bold',
   extrabold: 'PlayfairDisplay_700Bold',
-  // Sans-serif fallback — used for small UI labels / input fields where a serif looks awkward.
+  // Sans-serif fallback, used for small UI labels / input fields where a serif looks awkward.
   sans: 'Nunito_600SemiBold',
   sansRegular: 'Nunito_400Regular',
   sansBold: 'Nunito_700Bold',

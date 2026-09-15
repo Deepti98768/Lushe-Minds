@@ -1,11 +1,11 @@
 /**
- * Razorpay Standard Checkout — cross-platform helper.
+ * Razorpay Standard Checkout, cross-platform helper.
  *
  * Web (Expo Web preview): dynamically loads checkout.razorpay.com/v1/checkout.js
  * and opens the widget in-page. Resolves with the signed payment details.
  *
  * Native (iOS/Android via Expo Go): falls back to a WebView modal (opened by
- * caller — this helper doesn't drive the WebView) OR returns `mode: 'unsupported'`
+ * caller, this helper doesn't drive the WebView) OR returns `mode: 'unsupported'`
  * so the checkout screen shows a friendly message. This is because bundling the
  * real `react-native-razorpay` native module isn't possible inside Expo Go.
  */
@@ -52,7 +52,7 @@ function ensureScriptLoaded(): Promise<void> {
 
 export async function openRazorpayCheckout(opts: RazorpayOpenOpts): Promise<RazorpaySuccess> {
   if (Platform.OS !== 'web') {
-    // Native path — delegate to the WebView-hosted Razorpay Standard Checkout
+    // Native path, delegate to the WebView-hosted Razorpay Standard Checkout
     // rendered by <NativeRazorpayHost /> in the root layout.
     const { openNativeRazorpay } = await import('./nativeRazorpay');
     return openNativeRazorpay(opts);

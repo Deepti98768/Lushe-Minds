@@ -127,7 +127,7 @@ export default function ManageSosScreen() {
               testID="sos-text"
               value={text}
               onChangeText={setText}
-              placeholder="Full script text — what to say/do in the moment…"
+              placeholder="Full script text, what to say/do in the moment…"
               placeholderTextColor={colors.mist}
               multiline
               numberOfLines={4}

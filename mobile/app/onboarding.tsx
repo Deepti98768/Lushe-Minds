@@ -57,7 +57,7 @@ export default function OnboardingScreen() {
   const [idx, setIdx] = useState(0);
   const slide = SLIDES[idx];
 
-  // Animation refs — reset each time the slide changes.
+  // Animation refs, reset each time the slide changes.
   const opacity = useRef(new Animated.Value(0)).current;
   const translateY = useRef(new Animated.Value(24)).current;
   const scale = useRef(new Animated.Value(0.9)).current;
@@ -109,7 +109,7 @@ export default function OnboardingScreen() {
         </Pressable>
       </View>
 
-      {/* Body — tap anywhere except CTA to advance */}
+      {/* Body, tap anywhere except CTA to advance */}
       <Pressable style={styles.tapArea} onPress={next} testID="onboarding-tap-area">
         <View style={styles.center}>
           {/* Illustration blob */}
@@ -139,7 +139,7 @@ export default function OnboardingScreen() {
         </View>
       </Pressable>
 
-      {/* CTA — only on last slide */}
+      {/* CTA, only on last slide */}
       <View style={[styles.footer, { paddingBottom: insets.bottom + spacing.lg, paddingHorizontal: spacing.lg }]}>
         {idx === SLIDES.length - 1 ? (
           <Animated.View style={animatedStyle}>

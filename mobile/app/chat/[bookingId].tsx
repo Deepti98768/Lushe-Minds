@@ -1,5 +1,5 @@
 /**
- * /chat/[bookingId] — real-time chat screen (Phase 3B).
+ * /chat/[bookingId], real-time chat screen (Phase 3B).
  *
  * - Sky pastel tone (Phase 0 design system).
  * - Header shows peer name/emoji + live window status pill (ticks every second).
@@ -178,7 +178,7 @@ export default function ChatScreen() {
           const data = JSON.parse(String(evt.data));
           if (data.type === 'message') {
             const m = data.message as ChatMessage;
-            // Skip echo of our own message — optimistic bubble + POST response
+            // Skip echo of our own message, optimistic bubble + POST response
             // already handle it. Otherwise we'd render it twice.
             if (m.sender_id === userIdRef.current) return;
             setMessages((prev) => {
@@ -624,7 +624,7 @@ export default function ChatScreen() {
                 <ActivityIndicator size="small" color={colors.mist} />
               </View>
             ) : hasMoreOlder ? null : (
-              <Text style={styles.historyStart}>— beginning of chat —</Text>
+              <Text style={styles.historyStart}>— beginning of chat,</Text>
             )
           }
           ListFooterComponent={
@@ -848,7 +848,7 @@ function MessageBubble({
           style={[styles.retryChip, { backgroundColor: tones.rose.base, borderColor: tones.rose.deep }]}
         >
           <Ionicons name="refresh" size={12} color={colors.ink} />
-          <Text style={styles.retryChipText}>Not sent — tap to retry</Text>
+          <Text style={styles.retryChipText}>Not sent, tap to retry</Text>
         </Pressable>
       ) : null}
     </View>

@@ -26,7 +26,7 @@ export default function StoreEntryCard() {
       <View style={{ flex: 1 }}>
         <Text style={styles.eyebrow}>LM STORE</Text>
         <Text style={styles.title}>Curated wellness tools for you &amp; your child</Text>
-        <Text style={styles.sub}>Books · comics · printables — digital-first, gently priced.</Text>
+        <Text style={styles.sub}>Books · comics · printables, digital-first, gently priced.</Text>
       </View>
       <View style={styles.cta}>
         <Text style={styles.ctaText}>Explore</Text>

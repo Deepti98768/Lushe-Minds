@@ -31,7 +31,7 @@ export function MeltdownSosBanner() {
       <View style={{ flex: 1 }}>
         <Text style={styles.sosTitle}>IS YOUR CHILD HAVING A MELTDOWN TODAY?</Text>
         <Text style={styles.sosSub}>
-          Take a deep breath. You&apos;ve got this. Try any of these gentle, psychology-backed scripts to calm the storm — for your child and for you.
+          Take a deep breath. You&apos;ve got this. Try any of these gentle, psychology-backed scripts to calm the storm, for your child and for you.
         </Text>
         <View style={styles.sosCtaRow}>
           <Text style={styles.sosCtaText}>Open Scripts →</Text>

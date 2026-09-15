@@ -1,5 +1,5 @@
 /**
- * Booking helper — date + price + IST formatting utilities.
+ * Booking helper, date + price + IST formatting utilities.
  * Client-side pricing is ONLY for display. Server owns the amount.
  */
 import { BookingDuration, BookingMode, Service } from './api';

@@ -1,4 +1,4 @@
-"""LUSHE MINDS — Simple ordered-list collections.
+"""LUSHE MINDS— Simple ordered-list collections.
 
 Two flavours living in one file (identical CRUD pattern):
   - SOS scripts (`sos_scripts`)
@@ -51,7 +51,7 @@ SOS_SEED = [
     },
     {
         "title": "The Elephant Breath",
-        "script_text": "When words fail, offer a physical anchor: \"Let's take three big elephant breaths together.\" Model it — big inhale, arms up like a trunk, slow exhale, arms down.",
+        "script_text": "When words fail, offer a physical anchor: \"Let's take three big elephant breaths together.\" Model it, big inhale, arms up like a trunk, slow exhale, arms down.",
     },
     {
         "title": "Safe Space Pause",

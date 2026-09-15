@@ -129,7 +129,7 @@ export default function ResetPasswordScreen() {
             ) : (
               <View style={styles.verifiedRow} testID="reset-verified">
                 <Ionicons name="checkmark-circle" size={18} color={tones.sage.deep} />
-                <Text style={styles.verifiedText}>Code verified — set your new password.</Text>
+                <Text style={styles.verifiedText}>Code verified, set your new password.</Text>
               </View>
             )}
 

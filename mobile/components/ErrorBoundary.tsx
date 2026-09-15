@@ -7,7 +7,7 @@ type Props = { children: React.ReactNode };
 type State = { hasError: boolean; error: Error | null };
 
 /**
- * Root ErrorBoundary — catches ANY JS error during initial render or effects
+ * Root ErrorBoundary, catches ANY JS error during initial render or effects
  * and shows a friendly message instead of crashing the native process back
  * to the launcher / Play Store.
  *
@@ -46,7 +46,7 @@ export default class ErrorBoundary extends React.Component<Props, State> {
         <Text style={styles.emoji}>🌸</Text>
         <Text style={styles.title}>Something went wrong</Text>
         <Text style={styles.sub}>
-          We hit an unexpected error while starting the app. Please try again — if it keeps happening, reinstall or update the app.
+          We hit an unexpected error while starting the app. Please try again, if it keeps happening, reinstall or update the app.
         </Text>
         <ScrollView style={styles.errBox} contentContainerStyle={{ padding: 12 }}>
           <Text style={styles.errText}>{msg}</Text>
