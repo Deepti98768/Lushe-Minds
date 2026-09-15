@@ -399,6 +399,30 @@ export default function ProfileScreen() {
 
           {isOwnerAdmin ? (
             <Pressable
+              testID="profile-lmplus-categories-admin"
+              onPress={() => router.push('/plus/admin/manage-categories' as any)}
+              style={({ pressed }) => [
+                styles.linkRow,
+                {
+                  backgroundColor: tones.lavender.base,
+                  borderColor: tones.lavender.deep,
+                  transform: [{ scale: pressed ? 0.99 : 1 }],
+                },
+              ]}
+            >
+              <View style={[styles.linkRowIcon, { backgroundColor: tones.lavender.wash, borderColor: tones.lavender.deep }]}>
+                <Text style={{ fontSize: 18 }}>🗂️</Text>
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.linkRowTitle}>LM Plus Categories</Text>
+                <Text style={styles.linkRowSub}>Manage the library category tree</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={colors.ink} />
+            </Pressable>
+          ) : null}
+
+          {isOwnerAdmin ? (
+            <Pressable
               testID="profile-content-admin"
               onPress={() => router.push('/plus/admin/manage-content' as any)}
               style={({ pressed }) => [
@@ -414,8 +438,8 @@ export default function ProfileScreen() {
                 <Text style={{ fontSize: 18 }}>📚</Text>
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={styles.linkRowTitle}>Content Library Admin</Text>
-                <Text style={styles.linkRowSub}>Manage LM Plus meditations, worksheets, guides</Text>
+                <Text style={styles.linkRowTitle}>LM Plus Content</Text>
+                <Text style={styles.linkRowSub}>Add & manage videos, audio, PDFs, articles</Text>
               </View>
               <Ionicons name="chevron-forward" size={18} color={colors.ink} />
             </Pressable>

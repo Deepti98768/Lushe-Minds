@@ -56,7 +56,12 @@ from store_categories import (
     seed_store_categories,
     ensure_category_indexes,
 )
-from plus_content import build_plus_router, seed_plus_content, ensure_plus_content_indexes
+from plus_content import build_plus_router, seed_plus_content, ensure_plus_content_indexes  # noqa: F401 (legacy, kept for reference)
+from lm_plus import (
+    build_lm_plus_router,
+    ensure_lm_plus_indexes,
+    wipe_legacy_lm_plus,
+)
 from forgot_password import (
     build_router as build_forgot_password_router,
     ensure_indexes as ensure_forgot_pw_indexes,
@@ -119,6 +124,7 @@ api_router.include_router(build_legal_router(lambda: db))
 api_router.include_router(build_forum_router(lambda: db))
 api_router.include_router(build_categories_router(lambda: db))
 api_router.include_router(build_plus_router(lambda: db))
+api_router.include_router(build_lm_plus_router(lambda: db))
 api_router.include_router(build_forgot_password_router(lambda: db))
 api_router.include_router(build_sos_router(lambda: db))
 api_router.include_router(build_reflections_router(lambda: db))
@@ -838,11 +844,19 @@ async def on_startup():
         logger.exception("Store categories seed failed: %s", e)
     try:
         await ensure_plus_content_indexes(db)
-        created_plus = await seed_plus_content(db)
-        if created_plus:
-            logger.info("Seeded LM Plus content: %s", ", ".join(created_plus))
+        # Legacy seed disabled: LM Plus V2 starts empty per user request.
+        # created_plus = await seed_plus_content(db)
+        # if created_plus:
+        #     logger.info("Seeded LM Plus content: %s", ", ".join(created_plus))
     except Exception as e:
         logger.exception("LM Plus content seed failed: %s", e)
+    try:
+        await ensure_lm_plus_indexes(db)
+        wiped = await wipe_legacy_lm_plus(db)
+        if wiped:
+            logger.info("LM Plus V2: wiped %d legacy docs", wiped)
+    except Exception as e:
+        logger.exception("LM Plus V2 setup failed: %s", e)
     try:
         await ensure_forgot_pw_indexes(db)
     except Exception as e:

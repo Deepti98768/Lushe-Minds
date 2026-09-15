@@ -1,140 +1,200 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
-  ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, Text, View,
+  ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Stack, useRouter } from 'expo-router';
+import { Stack, useRouter, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 
-import PastelButton from '@/components/PastelButton';
-import { api, PlusContentItem } from '@/src/api';
+import { API_BASE } from '@/src/api';
 import { useAuth } from '@/src/auth';
+import PastelButton from '@/components/PastelButton';
 import { tones, colors, spacing, font, radius, shadow } from '@/src/theme';
+import { LmPlusCategory, LmPlusContent } from '@/src/lmPlus';
 
-const TYPE_LABEL: Record<string, { emoji: string; label: string }> = {
-  meditation: { emoji: '🎧', label: 'Guided meditation' },
-  worksheet: { emoji: '📄', label: 'Worksheet' },
-  guide: { emoji: '📘', label: 'Guide' },
+const TYPE_META: Record<string, { emoji: string; label: string }> = {
+  text: { emoji: '📄', label: 'Article' },
   video: { emoji: '🎥', label: 'Video' },
+  audio: { emoji: '🎧', label: 'Audio' },
+  pdf: { emoji: '📑', label: 'PDF' },
 };
 
-export default function ContentLibraryScreen() {
+type ProgressItem = { progress: { content_id: string; progress_value: number; progress_total: number }, content: LmPlusContent };
+type DownloadItem = { download: { content_id: string }, content: LmPlusContent };
+
+export default function LmPlusHomeScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { signedIn, hydrated } = useAuth();
-  const [items, setItems] = useState<PlusContentItem[]>([]);
+  const { token, signedIn, hydrated, user } = useAuth();
+  const [categories, setCategories] = useState<LmPlusCategory[] | null>(null);
+  const [hasSub, setHasSub] = useState(false);
+  const [continueItems, setContinueItems] = useState<ProgressItem[]>([]);
+  const [downloads, setDownloads] = useState<DownloadItem[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [locked, setLocked] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const r = await api.plusContentList();
-      setItems(r.items);
-      setLocked(false);
-      setError(null);
-    } catch (e: any) {
-      const msg = e?.message || '';
-      if (/403|LM Plus/i.test(msg)) {
-        setLocked(true);
+      // Categories (public).
+      const cr = await fetch(`${API_BASE}/api/lm-plus/categories`);
+      const cd = await cr.json();
+      setCategories(cd.categories || []);
+
+      // Subscription check via content endpoint's has_active_lm_plus flag.
+      if (token) {
+        const ctr = await fetch(`${API_BASE}/api/lm-plus/content`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        const ctd = await ctr.json();
+        setHasSub(Boolean(ctd.has_active_lm_plus));
+
+        // Continue watching + downloads.
+        const [pr, dr] = await Promise.all([
+          fetch(`${API_BASE}/api/lm-plus/progress/mine`, { headers: { Authorization: `Bearer ${token}` } }),
+          fetch(`${API_BASE}/api/lm-plus/downloads/mine`, { headers: { Authorization: `Bearer ${token}` } }),
+        ]);
+        if (pr.ok) {
+          const pd = await pr.json();
+          setContinueItems(pd.items || []);
+        }
+        if (dr.ok) {
+          const dd = await dr.json();
+          setDownloads(dd.items || []);
+        }
       } else {
-        setError(msg || 'Could not load library.');
+        setHasSub(false);
+        setContinueItems([]);
+        setDownloads([]);
       }
+    } catch {
+      // ignore, show empty state
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [token]);
 
   useEffect(() => { if (hydrated) load(); }, [hydrated, load]);
+  useFocusEffect(useCallback(() => { if (hydrated) load(); }, [hydrated, load]));
 
   if (!hydrated) return null;
 
-  if (!signedIn) {
+  const isOwnerAdmin = (user?.email || '').toLowerCase() === 'deepthi@lushemindsapp.com';
+  const rootCats = (categories || []).filter((c) => !c.parent_id && c.is_active);
+
+  const renderMiniCard = (it: LmPlusContent) => {
+    const meta = TYPE_META[it.content_type] || TYPE_META.text;
     return (
-      <View style={[styles.container, { paddingTop: insets.top + spacing.md, backgroundColor: tones.dustyLilac.wash }]}>
-        <Stack.Screen options={{ title: 'LM Plus Library' }} />
-        <View style={{ padding: spacing.lg }}>
-          <Text style={styles.err}>Please sign in to access the LM Plus content library.</Text>
-          <PastelButton tone="dustyLilac" label="Sign in" onPress={() => router.push('/auth/signin' as any)} testID="library-signin" style={{ marginTop: spacing.md }} />
+      <Pressable
+        key={it.id}
+        testID={`lmplus-mini-${it.id}`}
+        onPress={() => router.push(`/plus/play/${it.id}` as any)}
+        style={styles.miniCard}
+      >
+        <View style={styles.miniEmoji}>
+          <Text style={{ fontSize: 22 }}>{meta.emoji}</Text>
         </View>
-      </View>
+        <Text style={styles.miniTitle} numberOfLines={2}>{it.title}</Text>
+        <Text style={styles.miniType}>{meta.label}</Text>
+      </Pressable>
     );
-  }
+  };
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top + spacing.md, backgroundColor: tones.dustyLilac.wash }]} testID="plus-content-library">
-      <Stack.Screen options={{ title: 'LM Plus Library' }} />
+    <View style={[styles.container, { paddingTop: insets.top + spacing.md, backgroundColor: tones.dustyLilac.wash }]} testID="lm-plus-home">
+      <Stack.Screen options={{ title: 'LM Plus' }} />
       <ScrollView contentContainerStyle={{ padding: spacing.lg, paddingBottom: 60 }}>
-        <Pressable onPress={() => router.back()} style={styles.backBtn} hitSlop={8}>
-          <Ionicons name="chevron-back" size={20} color={colors.ink} />
-          <Text style={styles.backText}>Back</Text>
-        </Pressable>
+        <View style={styles.headerRow}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.h1}>🌸 LM PLUS</Text>
+            <Text style={styles.sub}>Exclusive library of guides, meditations, videos & tools.</Text>
+          </View>
+          {isOwnerAdmin ? (
+            <Pressable
+              testID="lmplus-admin-shortcut"
+              onPress={() => router.push('/plus/admin/manage-categories' as any)}
+              style={styles.adminBtn}
+            >
+              <Ionicons name="settings-outline" size={16} color={colors.ink} />
+              <Text style={styles.adminBtnText}>Manage</Text>
+            </Pressable>
+          ) : null}
+        </View>
 
-        <Text style={styles.h1}>LM PLUS LIBRARY</Text>
-        <Text style={styles.sub}>Exclusive meditations, worksheets & guides for members.</Text>
-
-        {loading ? (
-          <ActivityIndicator color={colors.mist} style={{ marginTop: 40 }} />
-        ) : locked ? (
-          <View style={styles.lockedCard} testID="library-locked">
-            <Text style={styles.lockedEmoji}>🔒</Text>
-            <Text style={styles.lockedTitle}>Members-only content</Text>
-            <Text style={styles.lockedSub}>
-              Subscribe to LM Plus (₹399/mo) to unlock guided meditations, printables and Deepthi&apos;s expert guides.
+        {signedIn ? (
+          <View style={[styles.statusChip, { backgroundColor: hasSub ? tones.sage.base : tones.apricot.base, borderColor: hasSub ? tones.sage.deep : tones.apricot.deep }]}>
+            <Text style={styles.statusChipText}>
+              {hasSub ? '✨ LM Plus active' : '🔒 Not subscribed'}
             </Text>
+          </View>
+        ) : null}
+
+        {!signedIn ? (
+          <View style={styles.lockedCard}>
+            <Text style={styles.lockedTitle}>Sign in to access LM Plus</Text>
+            <PastelButton
+              tone="dustyLilac"
+              label="Sign in"
+              onPress={() => router.push('/auth/signin' as any)}
+              testID="lmplus-signin"
+              style={{ marginTop: spacing.sm }}
+            />
+          </View>
+        ) : null}
+
+        {loading ? <ActivityIndicator color={colors.mist} style={{ marginTop: 30 }} /> : null}
+
+        {signedIn && continueItems.length > 0 ? (
+          <>
+            <Text style={styles.sectionH}>▶️ CONTINUE WATCHING</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingRight: spacing.lg }}>
+              {continueItems.slice(0, 5).map((p) => renderMiniCard(p.content))}
+            </ScrollView>
+          </>
+        ) : null}
+
+        {signedIn && downloads.length > 0 ? (
+          <>
+            <Text style={styles.sectionH}>⬇️ DOWNLOADED</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingRight: spacing.lg }}>
+              {downloads.slice(0, 10).map((d) => renderMiniCard(d.content))}
+            </ScrollView>
+          </>
+        ) : null}
+
+        <Text style={styles.sectionH}>📚 CATEGORIES</Text>
+        {!loading && rootCats.length === 0 ? (
+          <Text style={styles.empty}>Library is being curated. Check back soon ✨</Text>
+        ) : (
+          <View style={styles.grid}>
+            {rootCats.map((cat) => (
+              <Pressable
+                key={cat.id}
+                testID={`lmplus-cat-${cat.id}`}
+                onPress={() => router.push(`/plus/category/${cat.id}` as any)}
+                style={({ pressed }) => [styles.catTile, { transform: [{ scale: pressed ? 0.98 : 1 }] }]}
+              >
+                <Text style={styles.catEmoji}>{cat.icon_emoji}</Text>
+                <Text style={styles.catName} numberOfLines={2}>{cat.name}</Text>
+                <Text style={styles.catCount}>{cat.item_count ?? 0} items</Text>
+              </Pressable>
+            ))}
+          </View>
+        )}
+
+        {signedIn && !hasSub ? (
+          <View style={styles.lockedCard}>
+            <Text style={styles.lockedEmoji}>🔒</Text>
+            <Text style={styles.lockedTitle}>Unlock the full library</Text>
+            <Text style={styles.lockedSub}>Subscribe to LM Plus for full access to premium content.</Text>
             <PastelButton
               tone="dustyLilac"
               label="Get LM Plus"
               onPress={() => router.push('/subscription/plan' as any)}
-              testID="library-subscribe"
-              style={{ marginTop: spacing.md }}
+              testID="lmplus-subscribe-cta"
+              style={{ marginTop: spacing.sm }}
             />
           </View>
-        ) : error ? (
-          <Text style={styles.err}>{error}</Text>
-        ) : items.length === 0 ? (
-          <Text style={styles.empty}>New content coming soon ✨</Text>
-        ) : (
-          <View style={{ gap: spacing.md, marginTop: spacing.md }}>
-            {items.map((it) => {
-              const meta = TYPE_LABEL[it.type] || TYPE_LABEL.guide;
-              return (
-                <Pressable
-                  key={it.id}
-                  testID={`library-item-${it.id}`}
-                  onPress={() => Linking.openURL(it.url).catch(() => {})}
-                  style={({ pressed }) => [
-                    styles.card,
-                    { transform: [{ scale: pressed ? 0.99 : 1 }] },
-                  ]}
-                >
-                  <View style={styles.emojiBox}>
-                    <Text style={{ fontSize: 28 }}>{meta.emoji}</Text>
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <View style={styles.rowInline}>
-                      <View style={styles.typePill}>
-                        <Text style={styles.typePillText}>{meta.label}</Text>
-                      </View>
-                      {it.is_featured ? (
-                        <View style={styles.featuredPill}>
-                          <Text style={styles.featuredText}>★ Featured</Text>
-                        </View>
-                      ) : null}
-                    </View>
-                    <Text style={styles.itemTitle} numberOfLines={2}>{it.title}</Text>
-                    <Text style={styles.itemDesc} numberOfLines={2}>{it.description}</Text>
-                    <View style={styles.openRow}>
-                      <Text style={styles.openText}>Open</Text>
-                      <Ionicons name="arrow-forward" size={12} color={colors.ink} />
-                    </View>
-                  </View>
-                </Pressable>
-              );
-            })}
-          </View>
-        )}
+        ) : null}
       </ScrollView>
     </View>
   );
@@ -142,42 +202,51 @@ export default function ContentLibraryScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  backBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, marginBottom: spacing.sm },
-  backText: { fontFamily: font.semibold, fontSize: 13, color: colors.ink },
+  headerRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md, marginBottom: spacing.sm },
   h1: { fontFamily: font.extrabold, fontSize: 24, letterSpacing: 1, color: colors.ink },
   sub: { fontFamily: font.sansRegular, fontSize: 12, color: colors.mist, marginTop: 4 },
-  err: { fontFamily: font.semibold, fontSize: 13, color: '#B04747', marginTop: 20 },
-  empty: { fontFamily: font.regular, fontSize: 13, color: colors.mist, marginTop: 20, fontStyle: 'italic' },
+  adminBtn: {
+    flexDirection: 'row', alignItems: 'center', gap: 4,
+    paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999,
+    borderWidth: 1, borderColor: tones.dustyLilac.deep, backgroundColor: tones.dustyLilac.base,
+  },
+  adminBtnText: { fontFamily: font.bold, fontSize: 11, color: colors.ink },
+  statusChip: {
+    alignSelf: 'flex-start',
+    paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999,
+    borderWidth: 1, marginTop: spacing.sm,
+  },
+  statusChipText: { fontFamily: font.bold, fontSize: 11, color: colors.ink },
+  sectionH: {
+    marginTop: spacing.lg, marginBottom: spacing.sm,
+    fontFamily: font.bold, fontSize: 11, letterSpacing: 1.2, color: colors.mist,
+  },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  catTile: {
+    width: '48%', backgroundColor: '#FFFFFF', borderRadius: radius.xl, borderWidth: 1,
+    borderColor: tones.dustyLilac.border, padding: spacing.md, ...shadow.soft,
+    minHeight: 120,
+  },
+  catEmoji: { fontSize: 30 },
+  catName: { fontFamily: font.extrabold, fontSize: 14, color: colors.ink, marginTop: 8 },
+  catCount: { fontFamily: font.semibold, fontSize: 11, color: colors.mist, marginTop: 4 },
+  miniCard: {
+    width: 140, backgroundColor: '#FFFFFF', borderRadius: radius.lg, borderWidth: 1,
+    borderColor: tones.dustyLilac.border, padding: spacing.sm, ...shadow.soft,
+  },
+  miniEmoji: {
+    height: 60, borderRadius: radius.md, backgroundColor: tones.dustyLilac.wash,
+    alignItems: 'center', justifyContent: 'center', marginBottom: 6,
+  },
+  miniTitle: { fontFamily: font.bold, fontSize: 12, color: colors.ink, minHeight: 32 },
+  miniType: { fontFamily: font.semibold, fontSize: 10, color: colors.mist, marginTop: 2 },
+  empty: { fontFamily: font.regular, fontSize: 13, color: colors.mist, marginTop: 8, fontStyle: 'italic', textAlign: 'center' },
   lockedCard: {
     marginTop: spacing.lg, padding: spacing.lg,
     backgroundColor: '#FFFFFF', borderRadius: radius.xl, borderWidth: 1,
     borderColor: tones.dustyLilac.deep, alignItems: 'center', ...shadow.card,
   },
-  lockedEmoji: { fontSize: 46 },
-  lockedTitle: { fontFamily: font.extrabold, fontSize: 18, color: colors.ink, marginTop: 8 },
-  lockedSub: { fontFamily: font.regular, fontSize: 13, color: colors.ink, opacity: 0.75, textAlign: 'center', marginTop: 6, lineHeight: 19 },
-  card: {
-    flexDirection: 'row', gap: spacing.md, padding: spacing.md,
-    borderRadius: radius.xl, borderWidth: 1, borderColor: tones.dustyLilac.border,
-    backgroundColor: '#FFFFFF', ...shadow.soft,
-  },
-  emojiBox: {
-    width: 56, height: 56, borderRadius: 14, alignItems: 'center', justifyContent: 'center',
-    backgroundColor: tones.dustyLilac.wash, borderWidth: 1, borderColor: tones.dustyLilac.border,
-  },
-  rowInline: { flexDirection: 'row', gap: 6, alignItems: 'center', flexWrap: 'wrap' },
-  typePill: {
-    paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999,
-    backgroundColor: tones.dustyLilac.base, borderWidth: 1, borderColor: tones.dustyLilac.deep,
-  },
-  typePillText: { fontFamily: font.bold, fontSize: 10, color: '#4B3D6B', letterSpacing: 0.4 },
-  featuredPill: {
-    paddingHorizontal: 6, paddingVertical: 2, borderRadius: 999,
-    backgroundColor: '#FFF6D6', borderWidth: 1, borderColor: '#E6C879',
-  },
-  featuredText: { fontFamily: font.extrabold, fontSize: 9, color: '#6B4E00', letterSpacing: 0.5 },
-  itemTitle: { fontFamily: font.extrabold, fontSize: 15, color: colors.ink, marginTop: 4 },
-  itemDesc: { fontFamily: font.regular, fontSize: 12, color: colors.ink, opacity: 0.72, marginTop: 2, lineHeight: 17 },
-  openRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 6 },
-  openText: { fontFamily: font.bold, fontSize: 12, color: colors.ink },
+  lockedEmoji: { fontSize: 36 },
+  lockedTitle: { fontFamily: font.extrabold, fontSize: 16, color: colors.ink, marginTop: 6, textAlign: 'center' },
+  lockedSub: { fontFamily: font.regular, fontSize: 12, color: colors.mist, textAlign: 'center', marginTop: 4 },
 });
