@@ -34,11 +34,11 @@ export default function SignIn() {
         if (!pwOk) throw new Error('Please satisfy all password rules.');
         const res = await api.emailSignup({ email: email.trim(), password, first_name: firstName.trim(), device_id: getDeviceId() });
         await signInWithResponse(res, { remember });
-        navigate('/');
+        navigate(res.is_new_user ? '/interest-picker' : '/', { replace: true });
       } else {
         const res = await api.emailLogin({ email: email.trim(), password });
         await signInWithResponse(res, { remember });
-        navigate('/');
+        navigate('/', { replace: true });
       }
     } catch (e) {
       const msg = String(e?.message || '');

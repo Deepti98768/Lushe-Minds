@@ -6,6 +6,7 @@ const TOOLS = [
   { key: 'age-guides', emoji: '🧩', title: 'Age-Based Behavior Guides', sub: 'Quick psychology-backed tips for each stage of childhood.', tone: 'sky', route: '/parents/age-guides' },
   { key: 'scripts', emoji: '💬', title: '"What to Say" Script Generator', sub: 'Warm phrases you can use in tricky parenting moments.', tone: 'butter', route: '/parents/scripts' },
   { key: 'milestones', emoji: '📈', title: 'Child Milestone Checklist', sub: 'Gentle developmental markers by age bracket.', tone: 'sage', route: '/parents/milestones' },
+  { key: 'sos-scripts', emoji: '🆘', title: 'Meltdown SOS Scripts', sub: 'Quick 10-second scripts for big emotions — help now.', tone: 'rose', route: '/parents/sos-scripts' },
   { key: 'connection-card', emoji: '✨', title: 'Daily Family Connection Card', sub: 'A warm prompt to spark real conversation tonight.', tone: 'lilac', route: '/parents/connection-card' },
 ];
 

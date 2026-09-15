@@ -194,20 +194,401 @@ function MilestonesAdmin() {
     renderItem={(m,onDel) => (<div key={m.id} className="flex items-center gap-3 bg-white border rounded-xl p-3"><div className="flex-1"><p className="font-bold text-sm">{m.title}</p><p className="text-[10px] text-mist">{m.bracket} · {m.category}</p></div><button onClick={onDel} className="text-rose-deep"><Trash2 className="w-4 h-4" /></button></div>)} />;
 }
 
-/* LM Plus Categories */
+/* LM Plus Categories - Full Nested Tree with Edit Modal */
 function PlusCategoriesAdmin() {
-  const [name, setName] = useState(''); const [emoji, setEmoji] = useState('');
-  const create = async () => { if (!name) return; await api.lmPlusCatCreate({name,icon_emoji:emoji,is_active:true}); setName('');setEmoji(''); window.location.reload(); };
-  return <CrudList title="📚 LM Plus Categories" loadFn={() => api.lmPlusCategories().then(r => r.categories||[])} deleteFn={(id) => api.lmPlusCatDelete(id)}
-    renderItem={(c,onDel) => (<div key={c.id} className="flex items-center gap-3 bg-white border rounded-xl p-3"><span>{c.icon_emoji}</span><div className="flex-1"><p className="font-bold text-sm">{c.name}</p><p className="text-[10px] text-mist">{c.parent_id?'Sub':'Root'} · {c.item_count??0} items</p></div><button onClick={onDel} className="text-rose-deep"><Trash2 className="w-4 h-4" /></button></div>)}>
-    <div className="flex gap-2 mt-4"><input value={emoji} onChange={e=>setEmoji(e.target.value)} placeholder="Emoji" className="w-16 border rounded-xl px-2 py-2 text-sm bg-cream-wash" /><input value={name} onChange={e=>setName(e.target.value)} placeholder="Name" className="flex-1 border rounded-xl px-3 py-2 text-sm bg-cream-wash" /><button onClick={create} className="px-3 py-2 rounded-full bg-lilac-deep text-xs font-bold">Add</button></div>
-  </CrudList>;
+  const [cats, setCats] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [modalOpen, setModalOpen] = useState(false);
+  const [form, setForm] = useState({});
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const r = await api.lmPlusAdminCategories();
+      setCats(r.categories || []);
+    } catch { setCats([]); }
+    finally { setLoading(false); }
+  }, []);
+
+  useEffect(() => { load(); }, [load]);
+
+  const rootCats = (cats || []).filter(c => !c.parent_id);
+  const childrenOf = (pid) => (cats || []).filter(c => c.parent_id === pid);
+
+  const openCreate = (parentId = null) => {
+    setForm({ name: '', description: '', icon_emoji: '🌸', parent_id: parentId, order: ((cats?.length ?? 0) * 10) + 10, is_active: true });
+    setError(null);
+    setModalOpen(true);
+  };
+
+  const openEdit = (c) => {
+    setForm({ ...c, editingId: c.id });
+    setError(null);
+    setModalOpen(true);
+  };
+
+  const save = async () => {
+    if (!(form.name || '').trim()) { setError('Name is required'); return; }
+    setBusy(true); setError(null);
+    try {
+      const body = { name: (form.name || '').trim(), description: (form.description || '').trim(), icon_emoji: (form.icon_emoji || '🌸').trim(), parent_id: form.parent_id || null, order: form.order ?? 100, is_active: form.is_active ?? true };
+      if (form.editingId) await api.lmPlusAdminCatUpdate(form.editingId, body);
+      else await api.lmPlusAdminCatCreate(body);
+      setModalOpen(false);
+      await load();
+    } catch (e) { setError(e?.message || 'Save failed'); }
+    finally { setBusy(false); }
+  };
+
+  const remove = async (c) => {
+    if (!confirm(`Delete "${c.name}"? Sub-categories will be deactivated.`)) return;
+    try { await api.lmPlusAdminCatDelete(c.id); await load(); } catch {}
+  };
+
+  return (
+    <AdminShell title="📚 LM Plus Categories">
+      <div className="flex items-center gap-3 mb-4">
+        <button onClick={() => openCreate(null)} data-testid="lmplus-cat-add-root" className="flex items-center gap-1 px-3 py-1.5 rounded-full bg-lilac-deep border border-lilac-deep text-xs font-bold hover:brightness-95">
+          <Plus className="w-3 h-3" />Add Root Category
+        </button>
+        <Link to="/admin/plus-content" className="text-xs font-bold text-mist hover:text-ink">📚 Manage Content →</Link>
+      </div>
+
+      <p className="text-xs font-bold text-mist mb-2">All categories ({cats?.length ?? 0})</p>
+
+      {loading ? <p className="text-mist text-sm">Loading…</p> : !cats || cats.length === 0 ? (
+        <div className="text-center py-8 bg-white rounded-card border">
+          <p className="text-mist text-sm">No categories yet.</p>
+          <button onClick={() => openCreate(null)} data-testid="lmplus-cat-add-first" className="mt-3 px-4 py-2 rounded-full bg-lilac-deep text-xs font-bold">+ Add your first category</button>
+        </div>
+      ) : (
+        <div className="space-y-1.5">
+          {rootCats.map(c => (
+            <div key={c.id}>
+              <CatRow c={c} onEdit={openEdit} onDelete={remove} onAddChild={() => openCreate(c.id)} />
+              {childrenOf(c.id).map(child => (
+                <div key={child.id} className="ml-8">
+                  <CatRow c={child} onEdit={openEdit} onDelete={remove} isChild />
+                </div>
+              ))}
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Edit/Create Modal */}
+      {modalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/40 flex items-end sm:items-center justify-center" onClick={() => setModalOpen(false)}>
+          <div className="bg-white w-full max-w-md rounded-t-2xl sm:rounded-2xl p-6 space-y-3 anim-fade-up" data-testid="cat-form-modal" onClick={e => e.stopPropagation()}>
+            <h2 className="font-extrabold text-lg">{form.editingId ? 'Edit category' : 'New category'}</h2>
+            <label className="block"><span className="text-[10px] font-bold tracking-wider text-mist uppercase">Name</span>
+              <input value={form.name || ''} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} data-testid="cat-form-name" placeholder="e.g. Meditations" className="mt-1 w-full border border-butter-border rounded-xl px-3 py-2.5 text-sm bg-cream-wash focus:outline-none focus:ring-2 focus:ring-lilac-deep" />
+            </label>
+            <label className="block"><span className="text-[10px] font-bold tracking-wider text-mist uppercase">Icon emoji</span>
+              <input value={form.icon_emoji || ''} onChange={e => setForm(f => ({ ...f, icon_emoji: e.target.value }))} data-testid="cat-form-emoji" placeholder="🌸" maxLength={4} className="mt-1 w-20 border border-butter-border rounded-xl px-3 py-2.5 text-lg bg-cream-wash focus:outline-none focus:ring-2 focus:ring-lilac-deep" />
+            </label>
+            <label className="block"><span className="text-[10px] font-bold tracking-wider text-mist uppercase">Description</span>
+              <textarea value={form.description || ''} onChange={e => setForm(f => ({ ...f, description: e.target.value }))} data-testid="cat-form-desc" placeholder="Short description" rows={2} className="mt-1 w-full border border-butter-border rounded-xl px-3 py-2.5 text-sm bg-cream-wash resize-none focus:outline-none focus:ring-2 focus:ring-lilac-deep" />
+            </label>
+            <label className="block"><span className="text-[10px] font-bold tracking-wider text-mist uppercase">Order (lower = higher up)</span>
+              <input type="number" value={form.order ?? 100} onChange={e => setForm(f => ({ ...f, order: parseInt(e.target.value, 10) || 0 }))} data-testid="cat-form-order" className="mt-1 w-24 border border-butter-border rounded-xl px-3 py-2.5 text-sm bg-cream-wash focus:outline-none focus:ring-2 focus:ring-lilac-deep" />
+            </label>
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-bold tracking-wider text-mist uppercase">Active</span>
+              <button onClick={() => setForm(f => ({ ...f, is_active: !f.is_active }))} data-testid="cat-form-active"
+                className={`w-10 h-5 rounded-full transition-colors ${form.is_active ? 'bg-lilac-deep' : 'bg-gray-300'} relative`}>
+                <span className={`absolute top-0.5 w-4 h-4 rounded-full bg-white shadow transition-transform ${form.is_active ? 'translate-x-5' : 'translate-x-0.5'}`} />
+              </button>
+            </div>
+            <p className="text-[10px] text-mist italic">{form.parent_id ? 'Sub-category of parent.' : 'Top-level category.'}</p>
+            {error && <p className="text-xs text-red-600 font-semibold">{error}</p>}
+            <div className="flex gap-2 pt-2">
+              <button onClick={() => setModalOpen(false)} data-testid="cat-form-cancel" className="px-4 py-2.5 rounded-full border border-gray-300 text-sm font-semibold">Cancel</button>
+              <button onClick={save} disabled={busy} data-testid="cat-form-save" className="flex-1 py-2.5 rounded-full bg-lilac-deep font-bold text-sm disabled:opacity-50">{busy ? 'Saving…' : form.editingId ? 'Save' : 'Create'}</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </AdminShell>
+  );
 }
 
-/* LM Plus Content */
+function CatRow({ c, onEdit, onDelete, onAddChild, isChild }) {
+  return (
+    <div data-testid={`cat-row-${c.id}`} className={`flex items-center gap-2 p-2.5 rounded-xl border mb-1 ${!c.is_active ? 'opacity-50' : ''} ${isChild ? 'bg-lavender-wash border-lavender-border' : 'bg-white border-lilac-border'}`}>
+      <span className="text-xl">{c.icon_emoji}</span>
+      <div className="flex-1 min-w-0">
+        <p className="font-extrabold text-sm truncate">{c.name}{!c.is_active ? ' · (deleted)' : ''}</p>
+        <p className="text-[10px] text-mist truncate">{c.description || `${c.item_count ?? 0} items · order ${c.order}`}</p>
+      </div>
+      {c.is_active && (
+        <>
+          {onAddChild && <button onClick={onAddChild} data-testid={`cat-add-child-${c.id}`} className="w-7 h-7 rounded-full bg-sage-base border border-sage-deep flex items-center justify-center hover:bg-sage-deep transition-colors"><Plus className="w-3 h-3" /></button>}
+          <button onClick={() => onEdit(c)} data-testid={`cat-edit-${c.id}`} className="w-7 h-7 rounded-full bg-white border border-lilac-border flex items-center justify-center hover:bg-lilac-wash"><Edit className="w-3 h-3" /></button>
+          <button onClick={() => onDelete(c)} data-testid={`cat-delete-${c.id}`} className="w-7 h-7 rounded-full bg-[#F6C8D0] border border-rose-deep flex items-center justify-center hover:bg-rose-deep"><Trash2 className="w-3 h-3" /></button>
+        </>
+      )}
+    </div>
+  );
+}
+
+/* LM Plus Content - Full Admin with Filters, Form Modal, Upload */
+const CONTENT_TYPES = [
+  { key: 'text', emoji: '📄', label: 'Text' },
+  { key: 'video', emoji: '🎥', label: 'Video' },
+  { key: 'audio', emoji: '🎧', label: 'Audio' },
+  { key: 'pdf', emoji: '📑', label: 'PDF' },
+];
+
 function PlusContentAdmin() {
-  return <CrudList title="🌸 LM Plus Content" loadFn={() => api.lmPlusContent().then(r => r.items||[])} deleteFn={(id) => api.lmPlusContentDelete(id)}
-    renderItem={(i,onDel) => (<div key={i.id} className="flex items-center gap-3 bg-white border rounded-xl p-3"><div className="flex-1"><p className="font-bold text-sm">{i.title}</p><p className="text-[10px] text-mist">{i.content_type} · {i.is_premium?'Premium':'Free'}</p></div><button onClick={onDel} className="text-rose-deep"><Trash2 className="w-4 h-4" /></button></div>)} />;
+  const [items, setItems] = useState(null);
+  const [cats, setCats] = useState([]);
+  const [filterCat, setFilterCat] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [modalOpen, setModalOpen] = useState(false);
+  const [form, setForm] = useState({});
+  const [uploading, setUploading] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const [catRes, contentRes] = await Promise.all([
+        api.lmPlusAdminCategories().catch(() => ({ categories: [] })),
+        api.lmPlusAdminContentList(filterCat).catch(() => ({ items: [] })),
+      ]);
+      setCats((catRes.categories || []).filter(c => c.is_active));
+      setItems(contentRes.items || []);
+    } catch {} finally { setLoading(false); }
+  }, [filterCat]);
+
+  useEffect(() => { load(); }, [load]);
+
+  const catName = (id) => cats.find(c => c.id === id)?.name || 'Unknown';
+
+  const openCreate = () => {
+    setForm({ title: '', description: '', category_id: filterCat || (cats[0]?.id ?? ''), content_type: 'text', source_type: 'external', is_premium: true, order: 100, is_active: true, body_text: '', external_url: '', thumbnail_url: '' });
+    setError(null);
+    setModalOpen(true);
+  };
+
+  const openEdit = (it) => {
+    setForm({ ...it, editingId: it.id });
+    setError(null);
+    setModalOpen(true);
+  };
+
+  const uploadFile = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 50 * 1024 * 1024) { setError('File too large (max 50 MB). Use External URL for larger files.'); return; }
+    const allowed = { video: ['video/'], audio: ['audio/'], pdf: ['application/pdf'] };
+    const types = allowed[form.content_type] || [];
+    if (types.length > 0 && !types.some(t => file.type.startsWith(t))) { setError(`Invalid file type for ${form.content_type}. Expected: ${types.join(', ')}`); return; }
+    setUploading(true); setError(null);
+    try {
+      const fd = new FormData();
+      fd.append('file', file);
+      fd.append('content_type', form.content_type);
+      const r = await api.lmPlusAdminUpload(fd);
+      setForm(f => ({ ...f, file_url: r.file_url || r.url, file_size_bytes: r.file_size_bytes }));
+    } catch (e) { setError(e?.message || 'Upload failed'); }
+    finally { setUploading(false); }
+  };
+
+  const save = async () => {
+    if (!(form.title || '').trim()) { setError('Title is required'); return; }
+    if (!form.category_id) { setError('Category is required'); return; }
+    if (form.content_type === 'text' && !(form.body_text || '').trim()) { setError('Body text is required for text content'); return; }
+    if (form.content_type !== 'text' && form.source_type === 'upload' && !form.file_url) { setError('Please upload a file first'); return; }
+    if (form.content_type !== 'text' && form.source_type === 'external' && !(form.external_url || '').trim()) { setError('External URL is required'); return; }
+    setBusy(true); setError(null);
+    try {
+      const body = {
+        title: (form.title || '').trim(), description: (form.description || '').trim(),
+        category_id: form.category_id, content_type: form.content_type,
+        source_type: form.content_type === 'text' ? 'external' : form.source_type,
+        file_url: form.file_url || null, external_url: form.external_url || null,
+        body_text: form.body_text || null, thumbnail_url: form.thumbnail_url || null,
+        duration_seconds: form.duration_seconds ?? null, file_size_bytes: form.file_size_bytes ?? null,
+        is_premium: form.is_premium ?? true, order: form.order ?? 100, is_active: form.is_active ?? true,
+      };
+      if (form.editingId) await api.lmPlusAdminContentUpdate(form.editingId, body);
+      else await api.lmPlusAdminContentCreate(body);
+      setModalOpen(false);
+      await load();
+    } catch (e) { setError(e?.message || 'Save failed'); }
+    finally { setBusy(false); }
+  };
+
+  const remove = async (it) => {
+    if (!confirm(`Delete "${it.title}"?`)) return;
+    try { await api.lmPlusAdminContentDelete(it.id); await load(); } catch {}
+  };
+
+  return (
+    <AdminShell title="🌸 LM Plus Content">
+      <div className="flex items-center gap-3 mb-4 flex-wrap">
+        <button onClick={openCreate} disabled={cats.length === 0} data-testid="lmplus-content-add" className="flex items-center gap-1 px-3 py-1.5 rounded-full bg-lilac-deep border border-lilac-deep text-xs font-bold hover:brightness-95 disabled:opacity-40">
+          <Plus className="w-3 h-3" />Add Content
+        </button>
+        {cats.length === 0 ? (
+          <Link to="/admin/plus-categories" className="text-xs font-bold text-red-500">⚠️ Create a category first →</Link>
+        ) : (
+          <Link to="/admin/plus-categories" data-testid="lmplus-jump-cats" className="text-xs font-bold text-mist hover:text-ink">🗂️ Manage Categories →</Link>
+        )}
+      </div>
+
+      {/* Category filter chips */}
+      <p className="text-[10px] font-bold tracking-wider text-mist uppercase mb-1.5">Filter by category</p>
+      <div className="flex gap-1.5 flex-wrap mb-4">
+        <button onClick={() => setFilterCat(null)} className={`px-3 py-1.5 rounded-full border text-[11px] font-semibold ${filterCat === null ? 'bg-lilac-deep border-lilac-deep' : 'bg-white border-lilac-border hover:bg-lilac-wash'}`}>All</button>
+        {cats.map(c => (
+          <button key={c.id} onClick={() => setFilterCat(c.id)} data-testid={`filter-cat-${c.id}`}
+            className={`px-3 py-1.5 rounded-full border text-[11px] font-semibold ${filterCat === c.id ? 'bg-lilac-deep border-lilac-deep' : 'bg-white border-lilac-border hover:bg-lilac-wash'}`}>
+            {c.icon_emoji} {c.name}
+          </button>
+        ))}
+      </div>
+
+      <p className="text-xs font-bold text-mist mb-2">Content ({items?.length ?? 0})</p>
+
+      {loading ? <p className="text-mist text-sm">Loading…</p> : !items || items.length === 0 ? (
+        <p className="text-mist text-sm italic text-center py-4">No content yet. Tap + to add.</p>
+      ) : (
+        <div className="space-y-1.5">
+          {items.map(it => {
+            const meta = CONTENT_TYPES.find(t => t.key === it.content_type);
+            return (
+              <div key={it.id} data-testid={`content-row-${it.id}`} className={`flex items-center gap-2.5 bg-white border border-lilac-border rounded-xl p-2.5 ${!it.is_active ? 'opacity-50' : ''}`}>
+                <div className="w-10 h-10 rounded-lg bg-lilac-wash border border-lilac-border flex items-center justify-center text-lg shrink-0">{meta?.emoji || '📄'}</div>
+                <div className="flex-1 min-w-0">
+                  <div className="flex gap-1.5 items-center flex-wrap">
+                    <span className="px-2 py-0.5 rounded-full bg-lilac-base border border-lilac-deep text-[10px] font-bold">{meta?.label}</span>
+                    {it.is_premium ? <span className="text-[10px] font-bold text-[#7A3E52]">🔒 Premium</span> : <span className="text-[10px] font-bold text-[#5A7A3E]">🌸 Free</span>}
+                  </div>
+                  <p className="font-extrabold text-sm truncate mt-0.5">{it.title}</p>
+                  <p className="text-[10px] text-mist">{catName(it.category_id)}</p>
+                </div>
+                {it.is_active && (
+                  <>
+                    <button onClick={() => openEdit(it)} data-testid={`content-edit-${it.id}`} className="w-7 h-7 rounded-full bg-white border border-lilac-border flex items-center justify-center hover:bg-lilac-wash"><Edit className="w-3 h-3" /></button>
+                    <button onClick={() => remove(it)} data-testid={`content-delete-${it.id}`} className="w-7 h-7 rounded-full bg-[#F6C8D0] border border-rose-deep flex items-center justify-center hover:bg-rose-deep"><Trash2 className="w-3 h-3" /></button>
+                  </>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Content Form Modal */}
+      {modalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/40 flex items-end sm:items-center justify-center" onClick={() => setModalOpen(false)}>
+          <div className="bg-white w-full max-w-lg rounded-t-2xl sm:rounded-2xl p-6 max-h-[90vh] overflow-y-auto anim-fade-up" data-testid="content-form-modal" onClick={e => e.stopPropagation()}>
+            <h2 className="font-extrabold text-lg mb-3">{form.editingId ? 'Edit content' : 'New content'}</h2>
+
+            <label className="block mb-2"><span className="text-[10px] font-bold tracking-wider text-mist uppercase">Title</span>
+              <input value={form.title || ''} onChange={e => setForm(f => ({ ...f, title: e.target.value }))} data-testid="ct-form-title" placeholder="e.g. 5-Minute Calm Breath" className="mt-1 w-full border border-butter-border rounded-xl px-3 py-2.5 text-sm bg-cream-wash focus:outline-none focus:ring-2 focus:ring-lilac-deep" />
+            </label>
+
+            <label className="block mb-2"><span className="text-[10px] font-bold tracking-wider text-mist uppercase">Description</span>
+              <textarea value={form.description || ''} onChange={e => setForm(f => ({ ...f, description: e.target.value }))} data-testid="ct-form-desc" placeholder="Short summary" rows={2} className="mt-1 w-full border border-butter-border rounded-xl px-3 py-2.5 text-sm bg-cream-wash resize-none focus:outline-none focus:ring-2 focus:ring-lilac-deep" />
+            </label>
+
+            <div className="mb-2">
+              <span className="text-[10px] font-bold tracking-wider text-mist uppercase">Category</span>
+              <div className="flex gap-1.5 flex-wrap mt-1">
+                {cats.map(c => (
+                  <button key={c.id} onClick={() => setForm(f => ({ ...f, category_id: c.id }))} data-testid={`ct-form-cat-${c.id}`}
+                    className={`px-2.5 py-1.5 rounded-full border text-[11px] font-semibold ${form.category_id === c.id ? 'bg-lilac-deep border-lilac-deep' : 'bg-white border-lilac-border hover:bg-lilac-wash'}`}>
+                    {c.icon_emoji} {c.name}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="mb-2">
+              <span className="text-[10px] font-bold tracking-wider text-mist uppercase">Content type</span>
+              <div className="flex gap-1.5 flex-wrap mt-1">
+                {CONTENT_TYPES.map(t => (
+                  <button key={t.key} onClick={() => setForm(f => ({ ...f, content_type: t.key, source_type: t.key === 'text' ? 'external' : (f.source_type || 'external') }))} data-testid={`ct-form-type-${t.key}`}
+                    className={`px-2.5 py-1.5 rounded-full border text-[11px] font-semibold ${form.content_type === t.key ? 'bg-lilac-deep border-lilac-deep' : 'bg-white border-lilac-border hover:bg-lilac-wash'}`}>
+                    {t.emoji} {t.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {form.content_type === 'text' ? (
+              <label className="block mb-2"><span className="text-[10px] font-bold tracking-wider text-mist uppercase">Body text</span>
+                <textarea value={form.body_text || ''} onChange={e => setForm(f => ({ ...f, body_text: e.target.value }))} data-testid="ct-form-body" placeholder="Paste article body here…" rows={6} className="mt-1 w-full border border-butter-border rounded-xl px-3 py-2.5 text-sm bg-cream-wash resize-y focus:outline-none focus:ring-2 focus:ring-lilac-deep" />
+              </label>
+            ) : (
+              <>
+                <div className="mb-2">
+                  <span className="text-[10px] font-bold tracking-wider text-mist uppercase">Source</span>
+                  <div className="flex gap-1.5 mt-1">
+                    {['upload', 'external'].map(s => (
+                      <button key={s} onClick={() => setForm(f => ({ ...f, source_type: s }))} data-testid={`ct-form-source-${s}`}
+                        className={`px-2.5 py-1.5 rounded-full border text-[11px] font-semibold ${form.source_type === s ? 'bg-lilac-deep border-lilac-deep' : 'bg-white border-lilac-border hover:bg-lilac-wash'}`}>
+                        {s === 'upload' ? '📤 Upload (≤50MB)' : '🔗 External URL'}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {form.source_type === 'upload' ? (
+                  <div className="mb-2">
+                    <input type="file" onChange={uploadFile} disabled={uploading} data-testid="ct-form-pick"
+                      accept={form.content_type === 'video' ? 'video/*' : form.content_type === 'audio' ? 'audio/*' : 'application/pdf'}
+                      className="text-sm" />
+                    {uploading && <p className="text-xs text-mist mt-1">Uploading…</p>}
+                    {form.file_url && <p className="text-[10px] text-mist mt-1 truncate">✓ {form.file_url}</p>}
+                  </div>
+                ) : (
+                  <label className="block mb-2"><span className="text-[10px] font-bold tracking-wider text-mist uppercase">External URL</span>
+                    <input value={form.external_url || ''} onChange={e => setForm(f => ({ ...f, external_url: e.target.value }))} data-testid="ct-form-external"
+                      placeholder={form.content_type === 'video' ? 'YouTube/Vimeo/MP4 URL' : form.content_type === 'audio' ? 'SoundCloud/MP3 URL' : 'PDF URL'}
+                      className="mt-1 w-full border border-butter-border rounded-xl px-3 py-2.5 text-sm bg-cream-wash focus:outline-none focus:ring-2 focus:ring-lilac-deep" />
+                  </label>
+                )}
+              </>
+            )}
+
+            <label className="block mb-2"><span className="text-[10px] font-bold tracking-wider text-mist uppercase">Thumbnail URL (optional)</span>
+              <input value={form.thumbnail_url || ''} onChange={e => setForm(f => ({ ...f, thumbnail_url: e.target.value }))} data-testid="ct-form-thumb" placeholder="https://…" className="mt-1 w-full border border-butter-border rounded-xl px-3 py-2.5 text-sm bg-cream-wash focus:outline-none focus:ring-2 focus:ring-lilac-deep" />
+            </label>
+
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-[10px] font-bold tracking-wider text-mist uppercase">Premium (LM Plus only)</span>
+              <button onClick={() => setForm(f => ({ ...f, is_premium: !f.is_premium }))} data-testid="ct-form-premium"
+                className={`w-10 h-5 rounded-full transition-colors ${form.is_premium ? 'bg-lilac-deep' : 'bg-gray-300'} relative`}>
+                <span className={`absolute top-0.5 w-4 h-4 rounded-full bg-white shadow transition-transform ${form.is_premium ? 'translate-x-5' : 'translate-x-0.5'}`} />
+              </button>
+            </div>
+
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-[10px] font-bold tracking-wider text-mist uppercase">Active</span>
+              <button onClick={() => setForm(f => ({ ...f, is_active: !f.is_active }))} data-testid="ct-form-active"
+                className={`w-10 h-5 rounded-full transition-colors ${form.is_active ? 'bg-lilac-deep' : 'bg-gray-300'} relative`}>
+                <span className={`absolute top-0.5 w-4 h-4 rounded-full bg-white shadow transition-transform ${form.is_active ? 'translate-x-5' : 'translate-x-0.5'}`} />
+              </button>
+            </div>
+
+            {error && <p className="text-xs text-red-600 font-semibold">{error}</p>}
+            <div className="flex gap-2 pt-2">
+              <button onClick={() => setModalOpen(false)} data-testid="ct-form-cancel" className="px-4 py-2.5 rounded-full border border-gray-300 text-sm font-semibold">Cancel</button>
+              <button onClick={save} disabled={busy} data-testid="ct-form-save" className="flex-1 py-2.5 rounded-full bg-lilac-deep font-bold text-sm disabled:opacity-50">{busy ? 'Saving…' : form.editingId ? 'Save' : 'Create'}</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </AdminShell>
+  );
 }
 
 /* Legal Admin */

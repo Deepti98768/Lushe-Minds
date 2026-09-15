@@ -21,3 +21,28 @@
   - `yarn build` → dist/ with PWA service worker (376KB JS gzipped to 107KB)
 - **Files created**: 28 source files, 7 public assets, 5 config files
 - **Dependencies**: react, react-dom, react-router-dom, lucide-react, vite, @vitejs/plugin-react, tailwindcss, postcss, autoprefixer, vite-plugin-pwa
+
+## Iteration 8 — Phase 2: Self Care Sub-pages + IndexedDB Offline Downloads + Vite allowedHosts Fix
+- **Commit**: dac4ab3
+- **Date**: 2026-09-15
+- **Changes**:
+  - **Fix 1 (Vite allowedHosts)**: Verified `allowedHosts: true` in vite.config.js, created frontend supervisor config, server returns 200
+  - **Self Care Sub-pages (6 pages)**:
+    - `Journal.jsx` — Gratitude journal with today editor, save to backend (`POST /api/gratitude`, `GET /api/gratitude`), localStorage cache, history grouped by date
+    - `Breathing.jsx` — Box breathing 4-4-4-4 with CSS-animated circle, 1/3/5 min durations, start/pause/reset, completion card
+    - `Grounding.jsx` — 5-4-3-2-1 stepper (see/touch/hear/smell/taste), text inputs per step, progress bar, completion screen
+    - `Affirmation.jsx` — Daily affirmation from API (`GET /api/daily-content`), write your own + repeat 3x with dot taps, localStorage persistence
+    - `Kindness.jsx` — Today's prompt from API (`GET /api/self-care/kindness`), mark done, show another (`GET /api/self-care/kindness/random`), journey counter, localStorage
+    - `Learning.jsx` — Today's nugget from API (`GET /api/self-care/learning`), show another (`GET /api/self-care/learning/random`), save/unsave to localStorage, collapsible saved list
+  - **API additions in api.js**: `listGratitude`, `saveGratitude`, `kindnessRandom`, `kindnessComplete`, `learningRandom` + updated `kindnessToday`/`learningToday` with query params
+  - **Routes**: 6 new routes registered in App.jsx (`/selfcare/journal`, `/selfcare/breathing`, `/selfcare/grounding`, `/selfcare/affirmation`, `/selfcare/kindness`, `/selfcare/learning`)
+  - **IndexedDB Offline Downloads**:
+    - `yarn add idb` (idb@8.0.3)
+    - Created `/src/lib/offlineStore.js` — saveOffline, getOfflineBlob, getOfflineMeta, listOffline, isOffline, removeOffline, getOfflineUrl
+    - Updated `PlusPlayer.jsx` — Download/Remove buttons, offline-first blob URL playback, progress tracking preserved
+    - Updated `PlusHome.jsx` — "Downloaded" section showing cached content with size, remove button
+  - **Frontend supervisor config**: Created `/etc/supervisor/conf.d/frontend.conf` for Vite dev server
+- **Files modified**: api.js, App.jsx, PlusHome.jsx, PlusPlayer.jsx
+- **Files created**: Journal.jsx, Breathing.jsx, Grounding.jsx, Affirmation.jsx, Kindness.jsx, Learning.jsx, offlineStore.js, frontend.conf
+- **Dependencies added**: idb@8.0.3
+- **Mobile files referenced**: selfcare/journal.tsx, selfcare/breathing.tsx, selfcare/grounding.tsx, selfcare/affirmation.tsx, selfcare/kindness.tsx, selfcare/learning.tsx

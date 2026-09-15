@@ -20,6 +20,9 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [token, _setToken] = useState(null);
   const [hydrated, setHydrated] = useState(false);
+  const [authLoading, setAuthLoading] = useState(false);
+  const [authError, setAuthError] = useState(null);
+  const [pendingNewUser, setPendingNewUser] = useState(false);
   const tokenRef = useRef(null);
 
   useEffect(() => {
@@ -28,11 +31,32 @@ export function AuthProvider({ children }) {
     const sessionId = url.searchParams.get('session_id');
     if (sessionId) {
       url.searchParams.delete('session_id');
-      window.history.replaceState({}, '', url.pathname);
+      window.history.replaceState({}, '', url.pathname + url.search);
+      setAuthLoading(true);
+      setAuthError(null);
       api.googleSessionExchange(sessionId, getDeviceId())
-        .then(res => { tokenRef.current = res.token; setToken(res.token); _setToken(res.token); setUser(res.user); tokenSet(res.token); })
-        .catch(() => {})
-        .finally(() => setHydrated(true));
+        .then(res => {
+          tokenRef.current = res.token;
+          setToken(res.token);
+          _setToken(res.token);
+          setUser(res.user);
+          tokenSet(res.token);
+          if (res.is_new_user) {
+            setPendingNewUser(true);
+          }
+        })
+        .catch(err => {
+          const msg = String(err?.message || '');
+          if (msg.includes('502') || msg.includes('Bad Gateway')) {
+            setAuthError('Google sign-in is temporarily unavailable. Please try again.');
+          } else if (msg.includes('401')) {
+            setAuthError('Google session expired. Please sign in again.');
+          } else {
+            setAuthError('Google sign-in failed. Please try again.');
+          }
+          console.error('[Auth] Google session exchange failed:', msg);
+        })
+        .finally(() => { setAuthLoading(false); setHydrated(true); });
       return;
     }
 
@@ -71,9 +95,10 @@ export function AuthProvider({ children }) {
 
   const value = useMemo(() => ({
     user, token, hydrated, signedIn: !!user,
+    authLoading, authError, pendingNewUser, setPendingNewUser,
     signInWithResponse, signOut, refresh, getDeviceId,
     isAdmin: (user?.email || '').toLowerCase() === 'deepthi@lushemindsapp.com',
-  }), [user, token, hydrated, signInWithResponse, signOut, refresh]);
+  }), [user, token, hydrated, authLoading, authError, pendingNewUser, signInWithResponse, signOut, refresh]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

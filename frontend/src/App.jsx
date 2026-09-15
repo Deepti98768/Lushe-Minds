@@ -1,6 +1,10 @@
-import { Routes, Route } from 'react-router-dom';
+import { Routes, Route, Navigate } from 'react-router-dom';
 import Layout from './components/Layout';
+import { useAuth } from './auth';
 import Home from './pages/Home';
+import Welcome from './pages/Welcome';
+import Onboarding from './pages/Onboarding';
+import InterestPicker from './pages/InterestPicker';
 import SignIn from './pages/SignIn';
 import ForgotPassword from './pages/ForgotPassword';
 import Profile from './pages/Profile';
@@ -32,12 +36,28 @@ import Subscription from './pages/Subscription';
 import Legal from './pages/Legal';
 import Contact from './pages/Contact';
 import Admin from './pages/Admin';
+import AuthCallback from './pages/AuthCallback';
+
+/* Redirect new Google users to interest-picker */
+function AuthRedirectGuard() {
+  const { pendingNewUser, setPendingNewUser, hydrated } = useAuth();
+  if (!hydrated) return null;
+  if (pendingNewUser) {
+    setPendingNewUser(false);
+    return <Navigate to="/interest-picker" replace />;
+  }
+  return <Home />;
+}
 
 export default function App() {
   return (
     <Routes>
       <Route element={<Layout />}>
-        <Route index element={<Home />} />
+        <Route index element={<AuthRedirectGuard />} />
+        <Route path="welcome" element={<Welcome />} />
+        <Route path="onboarding" element={<Onboarding />} />
+        <Route path="interest-picker" element={<InterestPicker />} />
+        <Route path="auth/callback" element={<AuthCallback />} />
         <Route path="selfcare" element={<SelfCare />} />
         <Route path="selfcare/journal" element={<Journal />} />
         <Route path="selfcare/breathing" element={<Breathing />} />
