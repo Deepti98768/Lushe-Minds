@@ -81,8 +81,14 @@ export const api = {
   // Parents
   connectionCardToday: (p) => { const q = new URLSearchParams(); if (p?.date) q.set('date', p.date); return req(`/parents-corner/daily-card?${q}`); },
   connectionCardRandom: () => req('/parents-corner/daily-card/random'),
-  kindnessToday: () => req('/self-care/kindness'),
-  learningToday: () => req('/self-care/learning'),
+  kindnessToday: (p) => { const q = new URLSearchParams(); if (p?.date) q.set('date', p.date); if (p?.tz_offset_minutes !== undefined) q.set('tz_offset_minutes', String(p.tz_offset_minutes)); return req(`/self-care/kindness?${q}`); },
+  kindnessRandom: () => req('/self-care/kindness/random'),
+  kindnessComplete: (b) => post('/self-care/kindness/complete', b),
+  learningToday: (p) => { const q = new URLSearchParams(); if (p?.date) q.set('date', p.date); if (p?.tz_offset_minutes !== undefined) q.set('tz_offset_minutes', String(p.tz_offset_minutes)); return req(`/self-care/learning?${q}`); },
+  learningRandom: () => req('/self-care/learning/random'),
+  // Gratitude journal
+  listGratitude: (deviceId, limit = 60) => req(`/gratitude?device_id=${encodeURIComponent(deviceId)}&limit=${limit}`),
+  saveGratitude: (b) => post('/gratitude', b),
   // LM Plus
   lmPlusCategories: () => req('/lm-plus/categories'),
   lmPlusCategory: (id) => req(`/lm-plus/categories/${id}`),

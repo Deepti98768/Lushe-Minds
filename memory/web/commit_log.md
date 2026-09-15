@@ -1,16 +1,23 @@
-## Iteration 6 — Static Marketing Site for Razorpay Activation
-- **Commit**: 57ba8d1
-- **Date**: 2026-08-08
+## Iteration 7 — Full PWA Build (Vite + React)
+- **Commit**: cea525c
+- **Date**: 2026-09-15
 - **Changes**:
-  - Replaced CRA stub with Vite 8 + React 19 + Tailwind 3.4 static marketing site
-  - 5 pages: Landing (/), Privacy (/privacy), Terms (/terms), Refund (/refund), Contact (/contact)
-  - Landing: hero with rainbow watercolor bg, feature grid (4 cards), How It Works (3 steps), LM Plus teaser, Meet the Expert (Deepthi), CTA
-  - Legal pages: verbatim content baked from backend /api/legal/{key} endpoints — verified 100% match
-  - Contact: email, support hours, emergency notice
-  - Shared Layout with sticky nav, mobile hamburger menu, footer with legal links + social placeholders
-  - SEO: meta tags per page, robots.txt, sitemap.xml, favicon (lotus icon)
-  - Design: Playfair Display + Nunito fonts, pastel palette (lavender/butter/mint/sky/blush/coral), navy text, off-white bg
-  - Build: `yarn build` produces dist/ (257KB JS + 15KB CSS gzipped to ~86KB)
-  - Dev server: Vite on port 3000
-- **Files modified**: All frontend/ files (complete rewrite from CRA to Vite)
-- **Files created**: index.html, vite.config.js, tailwind.config.js, postcss.config.js, src/main.jsx, src/App.jsx, src/index.css, src/components/Layout.jsx, src/components/SEO.jsx, src/pages/Landing.jsx, src/pages/Privacy.jsx, src/pages/Terms.jsx, src/pages/Refund.jsx, src/pages/Contact.jsx, public/robots.txt, public/sitemap.xml, public/favicon.ico, public/icon-192.png, public/icon-512.png, public/rainbow_watercolor.jpg, README.md
+  - Complete rebuild of `/app/frontend/` as Vite 8 + React 19 PWA (replaced CRA/marketing stub)
+  - 30+ pages mirroring the Expo mobile app 1:1
+  - PWA: manifest.json, service worker (Workbox), install prompt + iOS instructions
+  - Auth: Email/password sign-in/up + Google OAuth (Emergent redirect) + Forgot Password
+  - Home: Greeting with editable name, marquee ticker, mood tracker, SOS banner, daily poll, 1-minute reflection, trending forum
+  - Store: Product list, product detail with media player, Razorpay checkout, order success, my orders
+  - Forum: Post list with category filter, post detail with replies, create/edit/delete (posts + replies)
+  - Parents Corner: 5 tools (Stress Check, Age Guides, Scripts, Milestones, SOS, Connection Card)
+  - Self Care: 6 tools (Journal, Breathing, Grounding, Affirmation, Kindness, Learning)
+  - LM Plus: Categories grid, content list, unified player (video/audio/PDF/text), progress tracking, subscription gate
+  - Subscription: LM Plus Razorpay checkout
+  - Admin Hub: 12 CRUD panels (Store Products, Store Categories, Store Orders, Polls, Reflections, SOS, Age Guides, Stress Check, Milestones, LM Plus Categories, LM Plus Content, Legal)
+  - Legal: Dynamic from API (privacy/terms/refund)
+  - Profile: View/edit, sign out
+  - Contact: Email, hours, emergency
+  - Tailwind 3.4 with full pastel color system from mobile theme.ts
+  - `yarn build` → dist/ with PWA service worker (376KB JS gzipped to 107KB)
+- **Files created**: 28 source files, 7 public assets, 5 config files
+- **Dependencies**: react, react-dom, react-router-dom, lucide-react, vite, @vitejs/plugin-react, tailwindcss, postcss, autoprefixer, vite-plugin-pwa

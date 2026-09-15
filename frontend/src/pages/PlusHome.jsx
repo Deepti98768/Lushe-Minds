@@ -1,7 +1,9 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { Download, Trash2 } from 'lucide-react';
 import { api } from '../api';
 import { useAuth } from '../auth';
+import { listOffline, removeOffline } from '../lib/offlineStore';
 
 const TYPE_META = { text: { emoji: '📄', label: 'Article' }, video: { emoji: '🎥', label: 'Video' }, audio: { emoji: '🎧', label: 'Audio' }, pdf: { emoji: '📑', label: 'PDF' } };
 
@@ -11,6 +13,7 @@ export default function PlusHome() {
   const [categories, setCategories] = useState([]);
   const [hasSub, setHasSub] = useState(false);
   const [continueItems, setContinueItems] = useState([]);
+  const [downloads, setDownloads] = useState([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -19,8 +22,14 @@ export default function PlusHome() {
       api.lmPlusCategories().then(r => setCategories((r.categories || []).filter(c => !c.parent_id && c.is_active))),
       signedIn ? api.lmPlusContent().then(r => setHasSub(!!r.has_active_lm_plus)).catch(() => {}) : Promise.resolve(),
       signedIn ? api.lmPlusProgressMine().then(r => setContinueItems(r.items || [])).catch(() => {}) : Promise.resolve(),
+      listOffline().then(setDownloads).catch(() => {}),
     ]).finally(() => setLoading(false));
   }, [hydrated, signedIn, token]);
+
+  const handleRemoveDownload = useCallback(async (contentId) => {
+    await removeOffline(contentId);
+    setDownloads(prev => prev.filter(d => d.id !== contentId));
+  }, []);
 
   return (
     <div className="anim-fade-up" data-testid="lm-plus-home">
@@ -55,6 +64,35 @@ export default function PlusHome() {
                   <p className="text-xs font-bold truncate">{p.content?.title}</p>
                   <p className="text-[10px] text-mist mt-0.5">{meta.label}</p>
                 </Link>
+              );
+            })}
+          </div>
+        </>
+      )}
+
+      {/* Downloaded section */}
+      {downloads.length > 0 && (
+        <>
+          <h2 className="text-xs font-bold text-mist tracking-wider mt-4 mb-3" data-testid="lmplus-downloaded-heading">
+            <Download className="w-3.5 h-3.5 inline mr-1" /> DOWNLOADED ({downloads.length})
+          </h2>
+          <div className="flex gap-3 overflow-x-auto pb-2 mb-4">
+            {downloads.map(d => {
+              const meta = TYPE_META[d.content_type] || TYPE_META.text;
+              return (
+                <div key={d.id} className="w-40 flex-shrink-0 bg-white border border-sage-deep/30 rounded-xl p-3 shadow-sm" data-testid={`lmplus-dl-${d.id}`}>
+                  <Link to={`/plus/play/${d.id}`} className="block">
+                    <div className="h-14 rounded-lg bg-sage-wash flex items-center justify-center mb-2">
+                      <span className="text-xl">{meta.emoji}</span>
+                    </div>
+                    <p className="text-xs font-bold truncate">{d.title}</p>
+                    <p className="text-[10px] text-mist mt-0.5">{meta.label} · {(d.size / (1024 * 1024)).toFixed(1)}MB</p>
+                  </Link>
+                  <button onClick={() => handleRemoveDownload(d.id)} data-testid={`lmplus-dl-remove-${d.id}`}
+                    className="flex items-center gap-1 text-[10px] text-mist mt-1.5 hover:text-red-500 transition-colors">
+                    <Trash2 className="w-3 h-3" /> Remove
+                  </button>
+                </div>
               );
             })}
           </div>

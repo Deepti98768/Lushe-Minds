@@ -5,6 +5,12 @@ import SignIn from './pages/SignIn';
 import ForgotPassword from './pages/ForgotPassword';
 import Profile from './pages/Profile';
 import SelfCare from './pages/SelfCare';
+import Journal from './pages/selfcare/Journal';
+import Breathing from './pages/selfcare/Breathing';
+import Grounding from './pages/selfcare/Grounding';
+import Affirmation from './pages/selfcare/Affirmation';
+import Kindness from './pages/selfcare/Kindness';
+import Learning from './pages/selfcare/Learning';
 import ParentsCorner from './pages/ParentsCorner';
 import StressCheck from './pages/StressCheck';
 import AgeGuides from './pages/AgeGuides';
@@ -33,6 +39,12 @@ export default function App() {
       <Route element={<Layout />}>
         <Route index element={<Home />} />
         <Route path="selfcare" element={<SelfCare />} />
+        <Route path="selfcare/journal" element={<Journal />} />
+        <Route path="selfcare/breathing" element={<Breathing />} />
+        <Route path="selfcare/grounding" element={<Grounding />} />
+        <Route path="selfcare/affirmation" element={<Affirmation />} />
+        <Route path="selfcare/kindness" element={<Kindness />} />
+        <Route path="selfcare/learning" element={<Learning />} />
         <Route path="parents" element={<ParentsCorner />} />
         <Route path="parents/stress-check" element={<StressCheck />} />
         <Route path="parents/age-guides" element={<AgeGuides />} />
