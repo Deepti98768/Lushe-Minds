@@ -28,6 +28,6 @@ export default function AppBackground({ children, style, testID }: Props) {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: '#FFFFFF' },
+  root: { flex: 1, backgroundColor: '#FFF6E9' },
   content: { flex: 1 },
 });

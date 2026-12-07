@@ -14,9 +14,11 @@ export default function SectionHeader({ title, subtitle, eyebrow, align = 'left'
   return (
     <View style={[styles.wrap, { alignItems: align === 'center' ? 'center' : 'flex-start' }]} testID={testID}>
       {eyebrow ? <Text style={[typography.small, styles.eyebrow]}>{eyebrow.toUpperCase()}</Text> : null}
-      <Text style={[typography.h1, { textAlign: align }]}>{title}</Text>
+      {/* Brand refresh (Dec-7): section titles render in olive for the
+          editorial / storybook feel. Subtitle keeps warm brown for warmth. */}
+      <Text style={[typography.h1, { textAlign: align, color: colors.heading }]}>{title}</Text>
       {subtitle ? (
-        <Text style={[typography.body, styles.subtitle, { textAlign: align, color: colors.mist }]}>
+        <Text style={[typography.body, styles.subtitle, { textAlign: align, color: colors.bodyWarm }]}>
           {subtitle}
         </Text>
       ) : null}

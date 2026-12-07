@@ -75,25 +75,40 @@ export const sectionTone = {
 };
 
 export const colors = {
-  ink: '#3D3B4B',        // primary text
-  mist: '#8C8A9A',       // secondary text
-  cloud: '#FFFFFF',      // surface
-  shadow: 'rgba(61, 59, 75, 0.08)',
-  overlay: 'rgba(61, 59, 75, 0.35)',
-  // Semantic brand tokens (Dec 7 brand update). Prefer these in new
-  // components. Existing pastel screens continue to work untouched.
-  primary: '#FF7A4D',          // brand coral — primary CTAs
+  // Core text tokens — shifted to warm palette on Dec-7 brand refresh.
+  // Existing screens consume `colors.ink` / `colors.mist` / `colors.cloud`
+  // directly, so updating these values gives an app-wide warm shift
+  // without touching screen code.
+  ink: '#3A2A1A',        // primary text — deep warm brown (was #3D3B4B)
+  mist: '#7B4A2D',       // secondary text — warm brown (was #8C8A9A)
+  cloud: '#FFFFFF',      // surface (unchanged — white cards on cream canvas)
+  shadow: 'rgba(58, 42, 26, 0.08)',
+  overlay: 'rgba(58, 42, 26, 0.35)',
+
+  // Semantic tokens — new components should read these preferentially.
+  background: '#FFF6E9',       // cream app canvas
+  surface: '#FFFFFF',          // white card surface on cream
+  surfaceAlt: '#FFF1DB',       // slightly warmer surface for alt rows
+  textPrimary: '#3A2A1A',      // deep warm brown
+  textSecondary: '#7B4A2D',    // warm brown
+  textOnDark: '#FFF6E9',       // cream text on olive / coral chips
+  border: '#E6DBC6',           // warm beige border
+
+  primary: '#FF7A4D',          // coral — primary CTAs
   primaryOn: '#FFFFFF',
-  secondary: '#4E6B15',        // brand olive — secondary / outlined CTAs
-  secondaryOn: '#FFFFFF',
+  primaryText: '#FFFFFF',      // alias
+  secondary: '#4E6B15',        // olive — brand-dominant / secondary actions
+  secondaryOn: '#FFF6E9',
+  secondaryText: '#FFF6E9',    // alias
   heading: '#4E6B15',          // section headings / H1 / tab labels
-  bodyWarm: '#7B4A2D',         // optional warm brown for body copy
-  accent: '#FFC82C',           // warm-yellow accents (dividers, chips)
-  surfaceWarm: '#FFF6E9',      // brand cream — card backgrounds
+  bodyWarm: '#7B4A2D',         // warm brown body copy
+  accent: '#FFC82C',           // warm yellow accents
+  surfaceWarm: '#FFF6E9',      // brand cream — card backgrounds (legacy alias)
   info: '#B8E1E3',             // soft blue-green callout
   success: '#4E6B15',          // olive
   warning: '#FFC82C',          // warm yellow
   error: '#FF7A4D',            // coral reads as "attention"
+  danger: '#D14B2C',           // deeper coral for destructive actions
 };
 
 /**

@@ -5,7 +5,7 @@ export default function ProfileStackLayout() {
     <Stack
       screenOptions={{
         headerShown: false,
-        contentStyle: { backgroundColor: '#FFF5E1' },
+        contentStyle: { backgroundColor: '#FFF6E9' },
       }}
     />
   );
