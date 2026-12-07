@@ -391,13 +391,19 @@ function ClientHome() {
             )}
           </View>
 
-          {/* Brand logo, image contains wordmark + tagline "Little Minds, Big Feelings" baked in */}
+          {/* Brand header, transparent icon + two-tone wordmark in brand palette.
+              No background box or card — icon PNG has transparency so it blends
+              with whatever sits behind the header. */}
           <View style={styles.brandLogoWrap} testID="home-brand-logo-wrap">
             <Image
-              source={require('@/assets/brand-logo-full.png')}
+              source={require('@/assets/images/brand-icon-transparent.png')}
               style={styles.brandLogo}
-              accessibilityLabel="LUSHE MINDS, Little Minds Big Feelings"
+              accessibilityLabel="LUSHE MINDS icon"
             />
+            <Text style={styles.brandWordmark} numberOfLines={1} adjustsFontSizeToFit>
+              <Text style={{ color: '#4E6B15' }}>Lushe </Text>
+              <Text style={{ color: '#FF7A4D' }}>Minds</Text>
+            </Text>
           </View>
 
           {/* Marquee ticker, soft rotating affirmations */}
@@ -1078,14 +1084,23 @@ const styles = StyleSheet.create({
   },
   brandDot: { width: 16, height: 16, borderRadius: 999 },
   brandLogoWrap: {
+    flexDirection: 'row',
     alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 4,
     marginTop: 4,
     marginBottom: spacing.sm,
   },
   brandLogo: {
-    width: 110,
-    height: 110,
+    width: 44,
+    height: 44,
     resizeMode: 'contain',
+  },
+  brandWordmark: {
+    fontFamily: font.extrabold,
+    fontSize: 26,
+    letterSpacing: 0.5,
+    flexShrink: 1,
   },
   wordmark: {
     fontFamily: font.extrabold,
