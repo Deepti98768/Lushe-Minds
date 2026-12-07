@@ -48,7 +48,14 @@ export default function PastelButton({
         <Text
           style={[
             typography.bodyMd,
-            { color: isPrimary ? colors.ink : t.onBase, fontSize: size === 'lg' ? 16 : 14 },
+            {
+              // For the brand tone the deep color is coral/olive (dark enough
+              // for white text). Everything else keeps dark ink on pastel.
+              color: isPrimary
+                ? (tone === 'brand' ? '#FFFFFF' : colors.ink)
+                : t.onBase,
+              fontSize: size === 'lg' ? 16 : 14,
+            },
           ]}
         >
           {label}

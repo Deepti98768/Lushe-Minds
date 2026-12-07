@@ -16,7 +16,8 @@ export type Tone =
   | 'sage'
   | 'cream'
   | 'dustyLilac'
-  | 'apricot';
+  | 'apricot'
+  | 'brand';
 
 export interface ToneShades {
   /** Soft pastel base, cards, chips, backgrounds */
@@ -51,6 +52,11 @@ export const tones: Record<Tone, ToneShades> = {
   cream:      buildTone('#FFF5E1', '#F7E7C0', '#FFFAEC', '#F0DFB7'),
   dustyLilac: buildTone('#D6C6E1', '#B9A4CB', '#EBE2F1', '#C2B0D2'),
   apricot:    buildTone('#FCD5B4', '#F5B98A', '#FDE7D3', '#EEBF97'),
+  // Brand tone, warm coral primary mapped into the ToneShades shape so
+  // existing <PastelButton tone="brand" ... /> and other tone-aware
+  // components render in the new brand palette without any component
+  // rewrites. White `onBase` because coral/olive are dark enough.
+  brand:      buildTone('#FF7A4D', '#E85E31', '#FFF6E9', '#F7B199', '#FFFFFF'),
 };
 
 /** Semantic mapping, which section uses which tone */
@@ -74,6 +80,20 @@ export const colors = {
   cloud: '#FFFFFF',      // surface
   shadow: 'rgba(61, 59, 75, 0.08)',
   overlay: 'rgba(61, 59, 75, 0.35)',
+  // Semantic brand tokens (Dec 7 brand update). Prefer these in new
+  // components. Existing pastel screens continue to work untouched.
+  primary: '#FF7A4D',          // brand coral — primary CTAs
+  primaryOn: '#FFFFFF',
+  secondary: '#4E6B15',        // brand olive — secondary / outlined CTAs
+  secondaryOn: '#FFFFFF',
+  heading: '#4E6B15',          // section headings / H1 / tab labels
+  bodyWarm: '#7B4A2D',         // optional warm brown for body copy
+  accent: '#FFC82C',           // warm-yellow accents (dividers, chips)
+  surfaceWarm: '#FFF6E9',      // brand cream — card backgrounds
+  info: '#B8E1E3',             // soft blue-green callout
+  success: '#4E6B15',          // olive
+  warning: '#FFC82C',          // warm yellow
+  error: '#FF7A4D',            // coral reads as "attention"
 };
 
 /**

@@ -95,10 +95,12 @@ export default function SignInScreen() {
     setGoogleBusy(true);
     try {
       // Platform-specific redirect URL (per Emergent Auth playbook).
+      // Both platforms must land on the /auth OAuth handler route — it
+      // parses `session_id` from the URL hash and completes the exchange.
       const redirectUrl =
         Platform.OS === 'web'
           ? // eslint-disable-next-line no-undef
-            (typeof window !== 'undefined' ? window.location.origin + '/' : '')
+            (typeof window !== 'undefined' ? window.location.origin + '/auth' : '')
           : Linking.createURL('auth');
       const authUrl = `https://auth.emergentagent.com/?redirect=${encodeURIComponent(redirectUrl)}`;
 
@@ -342,12 +344,12 @@ function PrimaryBtn({ label, onPress, busy, testID, disabled }: { label: string;
       onPress={onPress}
       disabled={busy || disabled}
       style={[styles.primaryBtn, {
-        backgroundColor: tones.blush.deep,
-        borderColor: tones.blush.deep,
+        backgroundColor: tones.brand.deep,
+        borderColor: tones.brand.deep,
         opacity: busy || disabled ? 0.55 : 1,
       }]}
     >
-      {busy ? <ActivityIndicator color={colors.ink} /> : <Text style={styles.primaryText}>{label}</Text>}
+      {busy ? <ActivityIndicator color="#FFFFFF" /> : <Text style={[styles.primaryText, { color: '#FFFFFF' }]}>{label}</Text>}
     </Pressable>
   );
 }

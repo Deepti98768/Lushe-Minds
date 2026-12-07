@@ -168,7 +168,7 @@ export default function SubscriptionPlanScreen() {
               ))}
             </View>
             <PastelButton
-              tone="blush"
+              tone="brand"
               label={processing ? 'Processing…' : 'Become an LM PLUS member'}
               onPress={onSubscribe}
               disabled={processing}

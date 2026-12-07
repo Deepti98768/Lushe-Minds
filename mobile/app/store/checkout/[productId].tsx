@@ -127,7 +127,7 @@ export default function CheckoutScreen() {
             ) : null}
 
             <PastelButton
-              tone="butter"
+              tone="brand"
               label={processing ? 'Processing…' : `Pay ${formatInrFromPaise(product.price_paise)}`}
               onPress={onPay}
               disabled={processing}

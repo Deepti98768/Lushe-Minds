@@ -1,59 +1,33 @@
 import React from 'react';
-import { ImageBackground, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 /**
- * Shared app-wide background for the main tab screens + Profile.
+ * Shared app-wide background wrapper.
  *
- * Renders a soft pastel rainbow watercolor image beneath a 55% white overlay
- * so cards and text stay readable while the ambient illustration (hearts,
- * clouds, sparkles, flowers) shows through more prominently across the
- * entire canvas, top, middle, and bottom.
+ * Renders a plain white canvas beneath child content. Previously showed
+ * a soft rainbow-watercolor ImageBackground; swapped to solid white per
+ * the Dec-7 brand direction. Keeps the same component API so every
+ * screen that imported <AppBackground> continues to work unchanged.
  *
- * Usage:
- *   <AppBackground>
- *     ...existing screen content...
- *   </AppBackground>
- *
- * The component is `flex: 1` and forwards `style` for the outer wrapper.
+ * Card backgrounds, hero gradients, and pastel widgets still render on
+ * top using their own styling.
  */
 type Props = {
   children: React.ReactNode;
   style?: any;
-  overlayOpacity?: number;
+  overlayOpacity?: number; // kept for API compat, ignored
   testID?: string;
 };
 
-const BG_SRC = require('../../assets/backgrounds/rainbow_watercolor.jpg');
-
-export default function AppBackground({
-  children,
-  style,
-  overlayOpacity = 0.55,
-  testID,
-}: Props) {
+export default function AppBackground({ children, style, testID }: Props) {
   return (
-    <ImageBackground
-      source={BG_SRC}
-      resizeMode="cover"
-      imageStyle={styles.image}
-      style={[styles.root, style]}
-      testID={testID ?? 'app-background'}
-    >
-      <View
-        pointerEvents="none"
-        style={[styles.overlay, { backgroundColor: `rgba(255,255,255,${overlayOpacity})` }]}
-      />
+    <View style={[styles.root, style]} testID={testID ?? 'app-background'}>
       <View style={styles.content}>{children}</View>
-    </ImageBackground>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1 },
-  image: { opacity: 1 },
-  overlay: {
-    position: 'absolute',
-    top: 0, right: 0, bottom: 0, left: 0,
-  },
+  root: { flex: 1, backgroundColor: '#FFFFFF' },
   content: { flex: 1 },
 });
