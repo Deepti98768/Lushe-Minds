@@ -76,6 +76,20 @@ export const colors = {
   overlay: 'rgba(61, 59, 75, 0.35)',
 };
 
+/**
+ * Warm brand palette, used ONLY for LM Plus promotional elements and
+ * brand hero sections (welcome, about). Pastel tokens continue to govern
+ * all other screens. Do NOT use these as global replacements.
+ */
+export const brand = {
+  olive: '#4E6B15',
+  coral: '#FF7A4D',
+  warmYellow: '#FFC82C',
+  cream: '#FFF6E9',
+  brown: '#7B4A2D',
+  softBlueGreen: '#B8E1E3',
+};
+
 export const spacing = {
   xs: 4,
   sm: 8,

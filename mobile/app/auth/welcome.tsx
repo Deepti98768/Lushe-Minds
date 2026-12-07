@@ -27,14 +27,15 @@ export default function WelcomeScreen() {
             LUSHE MINDS
           </Text>
         </View>
-        <Text style={styles.slogan}>Nurturing Minds, Strengthening Human Connections</Text>
+        <Text style={styles.slogan}>Little Minds, Big Feelings</Text>
 
         <View style={styles.heroCard} testID="welcome-hero">
           <Text style={styles.heroEmoji}>🌸</Text>
-          <Text style={styles.heroTitle}>SIGN IN TO SAVE YOUR JOURNEY.</Text>
+          <Text style={styles.heroTitle}>UNDERSTAND THEIR WHY.</Text>
           <Text style={styles.heroBody}>
-            Your mood check-ins, gratitude notes, and small acts of kindness will follow you across
-            devices. You can also continue as a guest, nothing changes.
+            Child development & parenting education, from child psychologist Deepthi Santosh.
+            Sign in to save your check-ins, journal, and learning journey across devices,
+            or continue as a guest.
           </Text>
         </View>
 

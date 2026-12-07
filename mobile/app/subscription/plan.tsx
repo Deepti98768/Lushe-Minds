@@ -111,7 +111,7 @@ export default function SubscriptionPlanScreen() {
         </Pressable>
 
         <Text style={styles.h1}>LM PLUS</Text>
-        <Text style={styles.sub}>Recurring monthly membership, cancel anytime. Renews at ₹399 every 30 days.</Text>
+        <Text style={styles.sub}>A little more understanding changes everything. Thoughtfully designed courses on child development, behaviour, emotions and parenting, from child psychologist Deepthi Santosh. Learn the WHY behind little minds.</Text>
 
         {loading ? (
           <ActivityIndicator color={colors.mist} style={{ marginTop: 40 }} />

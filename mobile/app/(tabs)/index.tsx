@@ -25,6 +25,7 @@ import UpcomingBookingCard from '@/components/UpcomingBookingCard';
 import EmotionalCardOfDay from '@/components/EmotionalCardOfDay';
 import StoreCarouselBanner from '@/components/StoreCarouselBanner';
 import LmPlusHomePill from '@/components/LmPlusHomePill';
+import LmPlusHeroCard from '@/components/LmPlusHeroCard';
 import MarqueeTicker from '@/components/home/MarqueeTicker';
 import AppBackground from '@/components/ui/AppBackground';
 import { api, DailyContent, DailyItemType, MoodKey, ReactionKind } from '@/src/api';
@@ -399,14 +400,34 @@ function ClientHome() {
             Nurturing Minds, Strengthening Human Connections
           </Text>
 
+          {/* Brand positioning sub-tagline */}
+          <Text
+            testID="home-brand-tagline"
+            style={{
+              fontFamily: font.semibold,
+              fontSize: 13,
+              letterSpacing: 2,
+              color: colors.mist,
+              textAlign: 'center',
+              textTransform: 'uppercase',
+              marginTop: 2,
+              marginBottom: spacing.sm,
+            }}
+          >
+            Little Minds, Big Feelings
+          </Text>
+
           {/* Marquee ticker, soft rotating affirmations */}
           <MarqueeTicker />
+
+          {/* LM Plus promotional hero card, prominent, warm brand palette */}
+          <LmPlusHeroCard />
 
           {/* ------------------ App Description Card ------------------ */}
           <View style={styles.appDescCard} testID="home-app-description">
             <Text style={styles.appDescTitle}>WHO ARE WE?</Text>
             <Text style={styles.appDescBody}>
-              A gentle, psychology-backed companion for parents. Understand your child&apos;s emotions, ease your own overwhelm, and grow together, one mindful moment at a time.
+              Lushe Minds is a child development and parenting education platform. We help parents understand what&apos;s happening inside their children&apos;s minds, behaviour, emotions, developmental stages, and the needs underneath. Little Minds, Big Feelings.
             </Text>
           </View>
 
