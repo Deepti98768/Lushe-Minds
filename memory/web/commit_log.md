@@ -46,3 +46,30 @@
 - **Files created**: Journal.jsx, Breathing.jsx, Grounding.jsx, Affirmation.jsx, Kindness.jsx, Learning.jsx, offlineStore.js, frontend.conf
 - **Dependencies added**: idb@8.0.3
 - **Mobile files referenced**: selfcare/journal.tsx, selfcare/breathing.tsx, selfcare/grounding.tsx, selfcare/affirmation.tsx, selfcare/kindness.tsx, selfcare/learning.tsx
+
+## Iteration 9 — Phase 3: Full Parity Batch (Google Auth Fix, New Routes, LM Plus Admin, SOS)
+- **Commit**: 83d8899
+- **Date**: 2026-09-15
+- **Changes**:
+  - **Google Sign-In Fix (auth.jsx)**:
+    - Added `authLoading`, `authError`, `pendingNewUser` states to AuthProvider
+    - OAuth redirect now properly handles `is_new_user` → redirects to `/interest-picker`
+    - Error handling: no longer silently swallows errors; logs to console and shows user-facing error messages
+    - Error mapping: 502/Bad Gateway → temp unavailable, 401 → session expired, generic → sign-in failed
+  - **New Pages Created**:
+    - `Welcome.jsx` — Sign in / Continue as guest splash (matches mobile auth/welcome.tsx)
+    - `Onboarding.jsx` — 3-slide onboarding with dot pagination, skip, get-started CTA (matches mobile onboarding.tsx)
+    - `InterestPicker.jsx` — Parenting/Relationships/Personal Wellness picker with save to API (matches mobile auth/interest-picker.tsx)
+    - `AuthCallback.jsx` — OAuth loading spinner page with 20s timeout fallback (matches mobile auth/index.tsx)
+  - **New Routes in App.jsx**:
+    - `/welcome`, `/onboarding`, `/interest-picker`, `/auth/callback`
+    - `AuthRedirectGuard` component on `/` that auto-redirects new Google users to `/interest-picker`
+  - **SignIn.jsx**: Email signup now redirects to `/interest-picker` for new users (was always going to `/`)
+  - **ParentsCorner.jsx**: Added SOS Scripts tool card (6th tool, matching Home page pills)
+  - **LM Plus Admin Upgrade (Admin.jsx)**:
+    - `PlusCategoriesAdmin`: Full nested tree (root + children), create/edit modal with name/emoji/description/order/active/parent_id fields, add sub-category button, delete with confirm
+    - `PlusContentAdmin`: Category filter chips, full form modal with title/desc/category/content_type(text/video/audio/pdf)/source_type(upload≤50MB/external URL)/body text/thumbnail/premium toggle/active toggle, file upload with MIME & size validation, edit existing
+  - **API additions (api.js)**: `lmPlusAdminCategories`, `lmPlusAdminCatCreate`, `lmPlusAdminCatUpdate`, `lmPlusAdminCatDelete`, `lmPlusAdminContentList`, `lmPlusAdminContentCreate`, `lmPlusAdminContentUpdate`, `lmPlusAdminContentDelete`, `lmPlusAdminUpload`
+- **Files modified**: auth.jsx, App.jsx, api.js, SignIn.jsx, ParentsCorner.jsx, Admin.jsx
+- **Files created**: Welcome.jsx, Onboarding.jsx, InterestPicker.jsx, AuthCallback.jsx
+- **Mobile files referenced**: auth/welcome.tsx, onboarding.tsx, auth/interest-picker.tsx, auth/index.tsx, auth/signin.tsx, (tabs)/parents-corner.tsx, plus/admin/manage-categories.tsx, plus/admin/manage-content.tsx

@@ -31,6 +31,10 @@ dist/
 dist
 
 # Environment files (comprehensive coverage)
+.env
+.env.*
+!.env.example
+!.env.*.example
 
 *token.json*
 *credentials.json*
@@ -84,3 +88,8 @@ android-sdk/
 # Expo
 mobile/.expo/
 mobile/.metro-cache/
+*.env
+credentials.json
+*.key
+.credentials
+lushe-minds-backup.zip
