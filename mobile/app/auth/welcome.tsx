@@ -1,5 +1,5 @@
 import React from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
@@ -21,13 +21,13 @@ export default function WelcomeScreen() {
         contentContainerStyle={[styles.container, { paddingTop: insets.top + spacing.xl, paddingBottom: insets.bottom + spacing.xl }]}
         showsVerticalScrollIndicator={false}
       >
-        <View style={styles.brandRow}>
-          <View style={[styles.brandDot, { backgroundColor: tones.blush.deep }]} />
-          <Text style={styles.wordmark} numberOfLines={1} adjustsFontSizeToFit>
-            LUSHE MINDS
-          </Text>
+        <View style={styles.brandLogoWrap}>
+          <Image
+            source={require('@/assets/brand-logo-full.png')}
+            style={styles.brandLogo}
+            accessibilityLabel="LUSHE MINDS, Little Minds Big Feelings"
+          />
         </View>
-        <Text style={styles.slogan}>Little Minds, Big Feelings</Text>
 
         <View style={styles.heroCard} testID="welcome-hero">
           <Text style={styles.heroEmoji}>🌸</Text>
@@ -65,6 +65,8 @@ export default function WelcomeScreen() {
 
 const styles = StyleSheet.create({
   container: { paddingHorizontal: spacing.lg, flexGrow: 1 },
+  brandLogoWrap: { alignItems: 'center', marginBottom: spacing.md },
+  brandLogo: { width: 140, height: 140, resizeMode: 'contain' },
   brandRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: 4 },
   brandDot: { width: 16, height: 16, borderRadius: 999 },
   wordmark: { fontFamily: font.extrabold, fontSize: 26, letterSpacing: 3, color: colors.ink, flexShrink: 1 },

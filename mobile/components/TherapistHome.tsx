@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Modal, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Image, Modal, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
@@ -132,10 +132,11 @@ export default function TherapistHome({ user }: Props) {
       >
         {/* Brand */}
         <View style={styles.brandRow}>
-          <View style={[styles.brandDot, { backgroundColor: tones.lavender.deep }]} />
-          <Text style={styles.wordmark} numberOfLines={1} adjustsFontSizeToFit>
-            LUSHE MINDS
-          </Text>
+          <Image
+            source={require('@/assets/brand-logo-full.png')}
+            style={styles.brandLogo}
+            accessibilityLabel="LUSHE MINDS, Little Minds Big Feelings"
+          />
           <View style={{ flex: 1 }} />
           <Pressable
             testID="therapist-avatar"
@@ -376,6 +377,7 @@ export default function TherapistHome({ user }: Props) {
 
 const styles = StyleSheet.create({
   brandRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: 6 },
+  brandLogo: { width: 72, height: 72, resizeMode: 'contain' },
   brandDot: { width: 16, height: 16, borderRadius: 999 },
   wordmark: { fontFamily: font.extrabold, fontSize: 26, letterSpacing: 3, color: colors.ink, flexShrink: 1 },
   avatarCircle: {

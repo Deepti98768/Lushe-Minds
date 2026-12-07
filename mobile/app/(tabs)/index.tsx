@@ -4,6 +4,7 @@ import {
   Alert,
   Animated,
   Easing,
+  Image,
   Keyboard,
   KeyboardAvoidingView,
   Platform,
@@ -390,32 +391,14 @@ function ClientHome() {
             )}
           </View>
 
-          {/* Wordmark */}
-          <Text style={styles.wordmark} testID="home-wordmark">
-            LUSHE MINDS
-          </Text>
-
-          {/* Slogan */}
-          <Text style={styles.slogan} testID="home-slogan" numberOfLines={1} adjustsFontSizeToFit>
-            Nurturing Minds, Strengthening Human Connections
-          </Text>
-
-          {/* Brand positioning sub-tagline */}
-          <Text
-            testID="home-brand-tagline"
-            style={{
-              fontFamily: font.semibold,
-              fontSize: 13,
-              letterSpacing: 2,
-              color: colors.mist,
-              textAlign: 'center',
-              textTransform: 'uppercase',
-              marginTop: 2,
-              marginBottom: spacing.sm,
-            }}
-          >
-            Little Minds, Big Feelings
-          </Text>
+          {/* Brand logo, image contains wordmark + tagline "Little Minds, Big Feelings" baked in */}
+          <View style={styles.brandLogoWrap} testID="home-brand-logo-wrap">
+            <Image
+              source={require('@/assets/brand-logo-full.png')}
+              style={styles.brandLogo}
+              accessibilityLabel="LUSHE MINDS, Little Minds Big Feelings"
+            />
+          </View>
 
           {/* Marquee ticker, soft rotating affirmations */}
           <MarqueeTicker />
@@ -1094,6 +1077,16 @@ const styles = StyleSheet.create({
     marginBottom: spacing.sm,
   },
   brandDot: { width: 16, height: 16, borderRadius: 999 },
+  brandLogoWrap: {
+    alignItems: 'center',
+    marginTop: 4,
+    marginBottom: spacing.sm,
+  },
+  brandLogo: {
+    width: 110,
+    height: 110,
+    resizeMode: 'contain',
+  },
   wordmark: {
     fontFamily: font.extrabold,
     fontSize: 26,
