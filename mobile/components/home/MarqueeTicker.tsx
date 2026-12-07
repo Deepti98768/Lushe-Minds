@@ -55,15 +55,18 @@ export default function MarqueeTicker() {
         <Animated.View
           style={{ flexDirection: 'row', transform: [{ translateX: anim }] }}
         >
-          {/* Copy A, measure its width to know one "loop distance" */}
+          {/* Copy A, measure its width to know one "loop distance". Single-line
+              forced so the Text cannot wrap into multiple visual rows, which
+              previously looked like two messages moving in opposite directions
+              on some Android devices. */}
           <View style={{ flexShrink: 0 }} onLayout={(e) => setHalfWidth(e.nativeEvent.layout.width)}>
-            <Text style={[styles.text, { color: colors.ink }]}>
+            <Text numberOfLines={1} ellipsizeMode="clip" style={[styles.text, { color: colors.ink }]}>
               {line}
             </Text>
           </View>
           {/* Copy B, identical, sits immediately after A for seamless wrap */}
           <View style={{ flexShrink: 0 }}>
-            <Text style={[styles.text, { color: colors.ink }]}>
+            <Text numberOfLines={1} ellipsizeMode="clip" style={[styles.text, { color: colors.ink }]}>
               {line}
             </Text>
           </View>
